@@ -4,7 +4,7 @@
  * para revisarlas con el cliente. No consulta la API ni modifica nada.
  */
 
-import { FileBadge, UserCheck } from "lucide-react";
+import { Columns3, FileBadge, ListTodo, UserCheck } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import {
   type AccionesDocumento,
@@ -22,14 +22,19 @@ import {
   ENCABEZADOS_TABLA_DOCUMENTOS,
   ListaFilasDocumentos,
 } from "../components/domain/documentos/documento-vistas.js";
-import { SelectorVistaDocumentos } from "../components/domain/documentos/lista-documentos.js";
+import { OPCIONES_VISTA_DOCUMENTOS } from "../components/domain/documentos/lista-documentos.js";
 import {
   ItemPanelDocumento,
   ListaPanelDocumentos,
   PanelDocumentos,
 } from "../components/domain/documentos/panel-documentos.js";
+import {
+  VistaPorAtender,
+  VistaTablero,
+} from "../components/domain/documentos/vistas-exploratorias.js";
 import { AppShell } from "../components/layout/app-shell.js";
 import { Card, CardEncabezado } from "../components/ui/card.js";
+import { ControlSegmentado, type OpcionSegmentada } from "../components/ui/control-segmentado.js";
 import { PageHeader } from "../components/ui/page-header.js";
 import { TablaCompacta } from "../components/ui/tabla-compacta.js";
 import { useToast } from "../components/ui/toast.js";
@@ -233,8 +238,9 @@ const ACCION_EJEMPLO: Record<ClaveAccionDocumento, string> = {
   descargar: "Descargar",
 };
 
-function useAccionesEjemplo(nombre: string): AccionesDocumento {
-  const avisar = useToast();
+type Avisar = ReturnType<typeof useToast>;
+
+function accionesEjemplo(avisar: Avisar, nombre: string): AccionesDocumento {
   const accion = (k: ClaveAccionDocumento) => () =>
     avisar(`Ejemplo: «${ACCION_EJEMPLO[k]}» en ${nombre} (sin efecto)`, "aviso");
   return {
@@ -249,7 +255,7 @@ function useAccionesEjemplo(nombre: string): AccionesDocumento {
 }
 
 function ItemEjemplo({ modo, v }: { modo: ModoVistaDocumentos; v: DocumentoVista }) {
-  const acciones = useAccionesEjemplo(v.nombre);
+  const acciones = accionesEjemplo(useToast(), v.nombre);
   if (modo === "panel") return <ItemPanelDocumento acciones={acciones} vista={v} />;
   const Vista =
     modo === "tabla" ? DocumentoFilaTabla : modo === "filas" ? DocumentoFila : DocumentoTarjeta;
@@ -295,6 +301,15 @@ function Seccion({
   );
 }
 
+/** Las 4 vistas propuestas + 2 exploratorias que por ahora solo viven aquí. */
+type ModoEjemplo = ModoVistaDocumentos | "atender" | "tablero";
+
+const OPCIONES_EJEMPLO: ReadonlyArray<OpcionSegmentada<ModoEjemplo>> = [
+  ...OPCIONES_VISTA_DOCUMENTOS,
+  { valor: "atender", etiqueta: "Por atender", icono: <ListTodo size={13} /> },
+  { valor: "tablero", etiqueta: "Tablero", icono: <Columns3 size={13} /> },
+];
+
 function Caso({
   titulo,
   contexto,
@@ -309,7 +324,11 @@ function Caso({
     docs: DocumentoVista[];
   }>;
 }) {
-  const [modo, setModo] = useState<ModoVistaDocumentos>("filas");
+  const [modo, setModo] = useState<ModoEjemplo>("filas");
+  const avisar = useToast();
+  const todos = secciones.flatMap((s) =>
+    s.docs.map((vista) => ({ vista, acciones: accionesEjemplo(avisar, vista.nombre) })),
+  );
   const total = secciones.reduce((n, s) => n + s.docs.length, 0);
   const completos = secciones.reduce(
     (n, s) => n + s.docs.filter((d) => d.estado === "APROBADO").length,
@@ -318,16 +337,29 @@ function Caso({
   return (
     <Card>
       <CardEncabezado
-        accion={<SelectorVistaDocumentos modo={modo} onCambio={setModo} />}
+        accion={
+          <ControlSegmentado
+            etiqueta="Vista de ejemplo"
+            onCambio={setModo}
+            opciones={OPCIONES_EJEMPLO}
+            valor={modo}
+          />
+        }
         descripcion={`${contexto} · ${completos}/${total} documentos aprobados`}
         titulo={titulo}
       />
       <div className="space-y-5 p-4 md:p-5">
-        <PanelDocumentos activo={modo === "panel"}>
-          {secciones.map((s) => (
-            <Seccion key={s.titulo} modo={modo} {...s} />
-          ))}
-        </PanelDocumentos>
+        {modo === "atender" ? (
+          <VistaPorAtender items={todos} />
+        ) : modo === "tablero" ? (
+          <VistaTablero items={todos} />
+        ) : (
+          <PanelDocumentos activo={modo === "panel"}>
+            {secciones.map((s) => (
+              <Seccion key={s.titulo} modo={modo} {...s} />
+            ))}
+          </PanelDocumentos>
+        )}
       </div>
     </Card>
   );
@@ -340,12 +372,12 @@ export function PropuestasDocumentosPage() {
     <AppShell activo="/propuestas/documentos">
       <div className="space-y-5">
         <PageHeader
-          descripcion="Cuatro formas de mostrar los documentos de una etapa con los mismos datos de ejemplo. Cambie de vista en cada caso para comparar. Las acciones no tienen efecto."
+          descripcion="Seis formas de mostrar los documentos de una etapa con los mismos datos de ejemplo: cuatro propuestas y dos exploratorias de lectura fácil (Por atender y Tablero). Cambie de vista en cada caso para comparar. Las acciones no tienen efecto."
           migas={[{ etiqueta: "Inicio", href: "/admin" }, { etiqueta: "Propuestas de diseño" }]}
           titulo="Propuesta: documentos del expediente"
         />
         <Card className="p-4 text-xs text-grafito-700 md:px-5">
-          <p className="mb-1.5 font-bold text-navy-950">Qué se reduce en Filas, Tabla y Panel</p>
+          <p className="mb-1.5 font-bold text-navy-950">Qué cambia en cada propuesta</p>
           <ul className="list-disc space-y-0.5 pl-4">
             <li>Una línea por documento: nombre, estado y lo que falta, sin cuadros de aviso.</li>
             <li>
@@ -360,6 +392,11 @@ export function PropuestasDocumentosPage() {
               Panel: la lista solo dice qué falta; al elegir un documento, a la derecha aparecen su
               detalle y todas sus acciones.
             </li>
+            <li>
+              Por atender: agrupa por lo que hay que hacer y lo dice en una frase («Corrige 2
+              observaciones y vuelve a subirlo»), sin estados técnicos.
+            </li>
+            <li>Tablero: columnas por estado para ver el avance de la etapa de un vistazo.</li>
           </ul>
         </Card>
         <Caso

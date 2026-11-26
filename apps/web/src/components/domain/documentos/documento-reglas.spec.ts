@@ -4,10 +4,15 @@ import {
   accionesOrdenadas,
   accionPrincipal,
   avisoAbreviado,
+  columnaTablero,
   type DocumentoVista,
   etiquetaAccion,
+  grupoAtencion,
+  motivoEspera,
   type PermisosDocumento,
+  pasoSiguiente,
   textoAvisoCompleto,
+  unirLista,
 } from "./documento-reglas.js";
 
 const NINGUNO: PermisosDocumento = {
@@ -121,5 +126,47 @@ describe("accionesOrdenadas (panel lateral)", () => {
       "observaciones",
       "descargar",
     ]);
+  });
+});
+
+describe("Por atender: frases en lenguaje natural", () => {
+  it("une listas en castellano", () => {
+    expect(unirLista([])).toBe("");
+    expect(unirLista(["A"])).toBe("A");
+    expect(unirLista(["A", "B", "C"])).toBe("A, B y C");
+  });
+
+  it("dice qué hacer según lo pendiente y lo agrupa como 'atencion'", () => {
+    const obs = vista({ version: 1, observacionesPendientes: 2, permisos: { cargar: true } });
+    expect(pasoSiguiente(obs)).toMatchObject({
+      texto: "Corrige 2 observaciones y vuelve a subirlo.",
+      accion: "adjuntar",
+    });
+    const campos = vista({
+      versionFormato: 1,
+      aviso: { tono: "aviso", texto: "2 campos", detalle: ["Fecha", "Decreto"] },
+      permisos: { ver: true, editar: true },
+    });
+    expect(pasoSiguiente(campos)?.texto).toBe("Completa 2 datos: Fecha y Decreto.");
+    expect(pasoSiguiente(vista({ firma: true, permisos: { cargar: true } }))?.texto).toBe(
+      "Descarga el formato, fírmalo y adjúntalo.",
+    );
+    expect(grupoAtencion(obs)).toBe("atencion");
+  });
+
+  it("sin nada que hacer: aprobado → listo; si no, en espera con su motivo", () => {
+    expect(grupoAtencion(vista({ estado: "APROBADO", version: 1, permisos: { ver: true } }))).toBe(
+      "listo",
+    );
+    const bloqueado = vista({ permisos: { cargaBloqueada: true } });
+    expect(grupoAtencion(bloqueado)).toBe("espera");
+    expect(motivoEspera(bloqueado)).toMatch(/subetapa/);
+  });
+});
+
+describe("Tablero", () => {
+  it("ubica por estado y manda estados desconocidos a Pendientes", () => {
+    expect(columnaTablero(vista({ estado: "OBSERVADO" }))).toBe("OBSERVADO");
+    expect(columnaTablero(vista({ estado: "RECHAZADO" }))).toBe("PENDIENTE");
   });
 });

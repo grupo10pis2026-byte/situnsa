@@ -317,3 +317,91 @@ export function avisoAbreviado(a: AvisoDocumento | null): string | null {
 export function textoAvisoCompleto(a: AvisoDocumento): string {
   return a.detalle && a.detalle.length > 0 ? `${a.texto}: ${a.detalle.join(", ")}` : a.texto;
 }
+
+// ── Propuestas exploratorias: «Por atender» y «Tablero» ──────────────────
+
+const plural = (n: number, uno: string, varios: string) => (n === 1 ? uno : varios);
+
+/** Une una lista en castellano: «A», «A y B», «A, B y C». */
+export function unirLista(items: readonly string[]): string {
+  if (items.length <= 1) return items[0] ?? "";
+  return `${items.slice(0, -1).join(", ")} y ${items[items.length - 1]}`;
+}
+
+export interface PasoSiguiente {
+  /** Frase en lenguaje natural de lo que toca hacer. */
+  texto: string;
+  accion: ClaveAccionDocumento | null;
+  tono: "peligro" | "aviso" | "info" | "exito";
+}
+
+/**
+ * Lo que el rol actual tiene que hacer con el documento, dicho en una frase
+ * («Corrige 2 observaciones y vuelve a subirlo»). Null si no le toca nada.
+ */
+export function pasoSiguiente(v: DocumentoVista): PasoSiguiente | null {
+  const p = v.permisos;
+  const n = v.observacionesPendientes;
+  if (n > 0 && p.cargar) {
+    return {
+      texto: `Corrige ${n} ${plural(n, "observación", "observaciones")} y vuelve a subirlo.`,
+      accion: "adjuntar",
+      tono: "peligro",
+    };
+  }
+  if (v.aviso?.tono === "aviso" && (p.editar || p.detalle)) {
+    const campos = v.aviso.detalle ?? [];
+    const lista = campos.length > 0 && campos.length <= 3 ? `: ${unirLista(campos)}` : "";
+    const cuantos = campos.length || Number.parseInt(v.aviso.texto, 10) || 0;
+    return {
+      texto: `Completa ${cuantos} ${plural(cuantos, "dato", "datos")}${lista}.`,
+      accion: p.editar ? "editar" : "detalle",
+      tono: "aviso",
+    };
+  }
+  if (p.visar) {
+    return { texto: "Revísalo y da el V°B° si está conforme.", accion: "visar", tono: "exito" };
+  }
+  if (p.cargar && v.version === null && !p.ver) {
+    return {
+      texto: v.firma
+        ? "Descarga el formato, fírmalo y adjúntalo."
+        : "Adjunta el archivo (PDF o Word).",
+      accion: "adjuntar",
+      tono: "info",
+    };
+  }
+  return null;
+}
+
+export type GrupoAtencion = "atencion" | "espera" | "listo";
+
+/** Agrupa por lo que hay que hacer, no por estado técnico. */
+export function grupoAtencion(v: DocumentoVista): GrupoAtencion {
+  if (pasoSiguiente(v)) return "atencion";
+  if (v.estado === "APROBADO") return "listo";
+  return "espera";
+}
+
+/** Por qué un documento está «en espera» (nadie de este rol tiene que actuar). */
+export function motivoEspera(v: DocumentoVista): string {
+  if (v.permisos.cargaBloqueada) return "Se habilitará cuando el trámite llegue a su subetapa.";
+  if (v.estado === "OBSERVADO") return "Observado: esperando la corrección.";
+  if (v.estado === "CARGADO") return "Cargado: en revisión.";
+  if (v.versionFormato !== null) return "Generado: falta su aprobación.";
+  return "Pendiente: lo gestiona otra área.";
+}
+
+export type ColumnaTablero = "PENDIENTE" | "CARGADO" | "OBSERVADO" | "APROBADO";
+
+export const COLUMNAS_TABLERO: ReadonlyArray<{ estado: ColumnaTablero; titulo: string }> = [
+  { estado: "PENDIENTE", titulo: "Pendientes" },
+  { estado: "CARGADO", titulo: "En revisión" },
+  { estado: "OBSERVADO", titulo: "Observados" },
+  { estado: "APROBADO", titulo: "Aprobados" },
+];
+
+/** Columna del tablero según el estado (estados desconocidos → Pendientes). */
+export function columnaTablero(v: DocumentoVista): ColumnaTablero {
+  return COLUMNAS_TABLERO.find((c) => c.estado === v.estado)?.estado ?? "PENDIENTE";
+}
