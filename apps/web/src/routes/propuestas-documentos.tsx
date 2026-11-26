@@ -376,29 +376,6 @@ export function PropuestasDocumentosPage() {
           migas={[{ etiqueta: "Inicio", href: "/admin" }, { etiqueta: "Propuestas de diseño" }]}
           titulo="Propuesta: documentos del expediente"
         />
-        <Card className="p-4 text-xs text-grafito-700 md:px-5">
-          <p className="mb-1.5 font-bold text-navy-950">Qué cambia en cada propuesta</p>
-          <ul className="list-disc space-y-0.5 pl-4">
-            <li>Una línea por documento: nombre, estado y lo que falta, sin cuadros de aviso.</li>
-            <li>
-              Avisos abreviados («2 obs.», «3 campos»); el detalle aparece al pasar el cursor o al
-              hacer clic.
-            </li>
-            <li>
-              Una sola acción visible (la siguiente que toca hacer); las demás en el menú «⋯».
-            </li>
-            <li>Nombre oficial y código técnico en el tooltip del nombre, no en un subtítulo.</li>
-            <li>
-              Panel: la lista solo dice qué falta; al elegir un documento, a la derecha aparecen su
-              detalle y todas sus acciones.
-            </li>
-            <li>
-              Por atender: agrupa por lo que hay que hacer y lo dice en una frase («Corrige 2
-              observaciones y vuelve a subirlo»), sin estados técnicos.
-            </li>
-            <li>Tablero: columnas por estado para ver el avance de la etapa de un vistazo.</li>
-          </ul>
-        </Card>
         <Caso
           contexto="Vista de la Secretaría · Etapa 01, plan en revisión"
           secciones={[
