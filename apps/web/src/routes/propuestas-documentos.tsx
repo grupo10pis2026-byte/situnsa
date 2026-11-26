@@ -372,7 +372,6 @@ export function PropuestasDocumentosPage() {
     <AppShell activo="/propuestas/documentos">
       <div className="space-y-5">
         <PageHeader
-          descripcion="Seis formas de mostrar los documentos de una etapa con los mismos datos de ejemplo: cuatro propuestas y dos exploratorias de lectura fácil (Por atender y Tablero). Cambie de vista en cada caso para comparar. Las acciones no tienen efecto."
           migas={[{ etiqueta: "Inicio", href: "/admin" }, { etiqueta: "Propuestas de diseño" }]}
           titulo="Propuesta: documentos del expediente"
         />
