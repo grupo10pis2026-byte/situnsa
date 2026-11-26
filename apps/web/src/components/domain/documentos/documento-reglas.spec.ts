@@ -1,0 +1,108 @@
+import { describe, expect, it } from "vitest";
+import {
+  accionesDisponibles,
+  accionPrincipal,
+  avisoAbreviado,
+  type DocumentoVista,
+  etiquetaAccion,
+  type PermisosDocumento,
+  textoAvisoCompleto,
+} from "./documento-reglas.js";
+
+const NINGUNO: PermisosDocumento = {
+  ver: false,
+  editar: false,
+  cargar: false,
+  cargaBloqueada: false,
+  observaciones: false,
+  visar: false,
+  detalle: false,
+  descargar: false,
+};
+
+function vista(
+  over: Omit<Partial<DocumentoVista>, "permisos"> & { permisos?: Partial<PermisosDocumento> },
+) {
+  const { permisos, ...resto } = over;
+  return {
+    tipo: "ANEXO_17",
+    nombre: "Solicitud",
+    subtitulo: "",
+    estado: "PENDIENTE",
+    version: null,
+    versionFormato: null,
+    firma: false,
+    aviso: null,
+    observacionesPendientes: 0,
+    etiquetaEtapa: null,
+    error: null,
+    ocupado: { subiendo: false, visando: false, analizando: false },
+    ...resto,
+    permisos: { ...NINGUNO, ...permisos },
+  } satisfies DocumentoVista;
+}
+
+describe("accionPrincipal: la siguiente acción visible en filas y tabla", () => {
+  it("con observaciones pendientes y carga permitida, pide volver a subir", () => {
+    const v = vista({
+      version: 2,
+      observacionesPendientes: 1,
+      permisos: { ver: true, cargar: true, visar: true },
+    });
+    expect(accionPrincipal(v)).toBe("adjuntar");
+    expect(etiquetaAccion("adjuntar", v)).toBe("Volver a subir");
+  });
+
+  it("si puede visar (y no hay observaciones), el V°B° va primero", () => {
+    expect(
+      accionPrincipal(vista({ version: 1, permisos: { ver: true, cargar: true, visar: true } })),
+    ).toBe("visar");
+  });
+
+  it("sin archivo ni nada que ver, adjuntar; con algo que ver, ver", () => {
+    expect(accionPrincipal(vista({ permisos: { cargar: true } }))).toBe("adjuntar");
+    expect(
+      accionPrincipal(vista({ versionFormato: 1, permisos: { cargar: true, ver: true } })),
+    ).toBe("ver");
+  });
+
+  it("sin permisos no hay acción principal", () => {
+    expect(accionPrincipal(vista({}))).toBeNull();
+  });
+});
+
+describe("accionesDisponibles", () => {
+  it("respeta permisos y solo ofrece el detalle cuando hay campos por completar", () => {
+    const permisos = { ver: true, detalle: true, descargar: true };
+    expect(accionesDisponibles(vista({ permisos }))).toEqual(["ver", "descargar"]);
+    expect(
+      accionesDisponibles(
+        vista({
+          permisos,
+          aviso: { tono: "aviso", texto: "2 campos por completar", detalle: ["a", "b"] },
+        }),
+      ),
+    ).toEqual(["ver", "detalle", "descargar"]);
+  });
+});
+
+describe("avisoAbreviado", () => {
+  it("resume cada tono en una o dos palabras", () => {
+    expect(avisoAbreviado({ tono: "peligro", texto: "2 observaciones por corregir" })).toBe(
+      "2 obs.",
+    );
+    expect(
+      avisoAbreviado({ tono: "aviso", texto: "1 campo por completar", detalle: ["Fecha"] }),
+    ).toBe("1 campo");
+    expect(avisoAbreviado({ tono: "aviso", texto: "3 campos por completar" })).toBe("3 campos");
+    expect(avisoAbreviado({ tono: "exito", texto: "Todo conforme" })).toBe("Conforme");
+    expect(avisoAbreviado({ tono: "info", texto: "Descarga el formato…" })).toBe("Por adjuntar");
+    expect(avisoAbreviado(null)).toBeNull();
+  });
+
+  it("el texto completo incluye el detalle para el tooltip", () => {
+    expect(
+      textoAvisoCompleto({ tono: "aviso", texto: "2 campos por completar", detalle: ["A", "B"] }),
+    ).toBe("2 campos por completar: A, B");
+  });
+});

@@ -30,7 +30,11 @@ import { esStaff } from "../api/guard.js";
 import { useObservar } from "../api/seguimiento.js";
 import { useSession } from "../api/session.js";
 import { DatosForm } from "../components/domain/datos-form.js";
-import { DocumentoCard } from "../components/domain/documento-card.js";
+import {
+  ListaDocumentos,
+  SelectorVistaDocumentos,
+  useModoVistaDocumentos,
+} from "../components/domain/documentos/lista-documentos.js";
 import { MenuFechasDocumentos } from "../components/domain/menu-fechas-documentos.js";
 import { ModalModificarFormato } from "../components/domain/modal-modificar-formato.js";
 import { ModalVistaPreviaFormato } from "../components/domain/modal-vista-previa-formato.js";
@@ -500,6 +504,7 @@ function DocumentosTab({
 }) {
   const generar = useGenerarDocumentos(d.id);
   const avisar = useToast();
+  const [modo, setModo] = useModoVistaDocumentos();
   const [formatoAModificar, setFormatoAModificar] = useState<{
     tipo: string;
     nombre: string;
@@ -636,20 +641,24 @@ function DocumentosTab({
                   {totalCompletados}/{totalDocumentos} · {pct}%
                 </span>
               </span>
-              <span className="text-slate-400">|</span>
-              <span>
-                Requisitos:{" "}
-                <strong className="text-navy-900">
-                  {tesistaCompletados}/{docsTesista.length}
-                </strong>
-              </span>
-              <span className="text-slate-400">·</span>
-              <span>
-                Institucionales:{" "}
-                <strong className="text-navy-900">
-                  {institucionalesCompletados}/{docsInstitucionales.length}
-                </strong>
-              </span>
+              {modo === "tarjetas" && <span className="text-slate-400">|</span>}
+              {modo === "tarjetas" && (
+                <span>
+                  Requisitos:{" "}
+                  <strong className="text-navy-900">
+                    {tesistaCompletados}/{docsTesista.length}
+                  </strong>
+                </span>
+              )}
+              {modo === "tarjetas" && <span className="text-slate-400">·</span>}
+              {modo === "tarjetas" && (
+                <span>
+                  Institucionales:{" "}
+                  <strong className="text-navy-900">
+                    {institucionalesCompletados}/{docsInstitucionales.length}
+                  </strong>
+                </span>
+              )}
             </p>
             <div
               className="mt-2 h-2 w-56 overflow-hidden rounded-full bg-slate-200"
@@ -667,18 +676,21 @@ function DocumentosTab({
               />
             </div>
           </div>
-          {staff && (
-            <Button
-              variante="primario"
-              tamano="sm"
-              disabled={generar.isPending || d.estado === "ANULADO"}
-              onClick={() => void onGenerar()}
-              type="button"
-            >
-              <WandSparkles size={14} />
-              {generar.isPending ? "GENERANDO…" : "INSERTAR DATOS EN DOCUMENTOS"}
-            </Button>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            <SelectorVistaDocumentos modo={modo} onCambio={setModo} />
+            {staff && (
+              <Button
+                variante="primario"
+                tamano="sm"
+                disabled={generar.isPending || d.estado === "ANULADO"}
+                onClick={() => void onGenerar()}
+                type="button"
+              >
+                <WandSparkles size={14} />
+                {generar.isPending ? "GENERANDO…" : "INSERTAR DATOS EN DOCUMENTOS"}
+              </Button>
+            )}
+          </div>
         </div>
       </Card>
 
@@ -690,36 +702,36 @@ function DocumentosTab({
               <UserCheck size={16} className="text-navy-700" />
               Requisitos cargados por el postulante ({tesistaCompletados}/{docsTesista.length})
             </h3>
-            <p className="text-xs text-grafito-600">
-              Documentos de autoría, declaraciones juradas y requisitos que el tesista entrega
-              formalmente.
-            </p>
+            {modo === "tarjetas" && (
+              <p className="text-xs text-grafito-600">
+                Documentos de autoría, declaraciones juradas y requisitos que el tesista entrega
+                formalmente.
+              </p>
+            )}
           </div>
         </div>
 
         {docsTesista.length === 0 ? (
           <EmptyState titulo="No hay requisitos de postulante para esta etapa" />
         ) : (
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            {docsTesista.map((c) => (
-              <DocumentoCard
-                key={c.tipo}
-                documentoId={c.documentoId}
-                estado={c.estado}
-                expedienteId={d.id}
-                faltantes={c.faltantes}
-                nombre={c.nombre}
-                tipo={c.tipo}
-                version={c.version}
-                requeridoEn={c.requeridoEn}
-                subetapaActiva={d.subetapaActiva?.clave ?? null}
-                formato={generadoPorTipo.get(c.tipo) ?? null}
-                etapa={etapa}
-                onModificar={setFormatoAModificar}
-                onVistaPrevia={setFormatoAVer}
-              />
-            ))}
-          </div>
+          <ListaDocumentos
+            modo={modo}
+            documentos={docsTesista.map((c) => ({
+              documentoId: c.documentoId,
+              estado: c.estado,
+              expedienteId: d.id,
+              faltantes: c.faltantes,
+              nombre: c.nombre,
+              tipo: c.tipo,
+              version: c.version,
+              requeridoEn: c.requeridoEn,
+              subetapaActiva: d.subetapaActiva?.clave ?? null,
+              formato: generadoPorTipo.get(c.tipo) ?? null,
+              etapa: etapa,
+              onModificar: setFormatoAModificar,
+              onVistaPrevia: setFormatoAVer,
+            }))}
+          />
         )}
       </div>
 
@@ -732,38 +744,38 @@ function DocumentosTab({
               Formatos institucionales emitidos por la facultad ({institucionalesCompletados}/
               {docsInstitucionales.length})
             </h3>
-            <p className="text-xs text-grafito-600">
-              Actas, decretos y oficios oficiales generados con las plantillas oficiales de la
-              facultad.
-            </p>
+            {modo === "tarjetas" && (
+              <p className="text-xs text-grafito-600">
+                Actas, decretos y oficios oficiales generados con las plantillas oficiales de la
+                facultad.
+              </p>
+            )}
           </div>
         </div>
 
         {docsInstitucionales.length === 0 ? (
           <EmptyState titulo="No hay formatos institucionales para esta etapa" />
         ) : (
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            {docsInstitucionales.map((c) => (
-              <DocumentoCard
-                key={c.tipo}
-                documentoId={c.documentoId}
-                estado={c.estado}
-                expedienteId={d.id}
-                faltantes={c.faltantes}
-                nombre={c.nombre}
-                tipo={c.tipo}
-                version={c.version}
-                requeridoEn={c.requeridoEn}
-                subetapaActiva={d.subetapaActiva?.clave ?? null}
-                formato={c.formato ?? null}
-                etapa={etapa}
-                etiquetaEtapa={etiquetaEtapa}
-                permitirSubir={c.permitirSubir ?? true}
-                onModificar={setFormatoAModificar}
-                onVistaPrevia={setFormatoAVer}
-              />
-            ))}
-          </div>
+          <ListaDocumentos
+            modo={modo}
+            documentos={docsInstitucionales.map((c) => ({
+              documentoId: c.documentoId,
+              estado: c.estado,
+              expedienteId: d.id,
+              faltantes: c.faltantes,
+              nombre: c.nombre,
+              tipo: c.tipo,
+              version: c.version,
+              requeridoEn: c.requeridoEn,
+              subetapaActiva: d.subetapaActiva?.clave ?? null,
+              formato: c.formato ?? null,
+              etapa: etapa,
+              etiquetaEtapa: etiquetaEtapa,
+              permitirSubir: c.permitirSubir ?? true,
+              onModificar: setFormatoAModificar,
+              onVistaPrevia: setFormatoAVer,
+            }))}
+          />
         )}
       </div>
 

@@ -28,6 +28,7 @@ import { MiTramitePage } from "./routes/mi-tramite.js";
 import { MisPagosPage } from "./routes/mis-pagos.js";
 import { MisTalleresPage } from "./routes/mis-talleres.js";
 import { PagosTallerPage } from "./routes/pagos-taller.js";
+import { PropuestasDocumentosPage } from "./routes/propuestas-documentos.js";
 import { RegistroOficiosPage } from "./routes/registro-oficios.js";
 import { RestablecerPage } from "./routes/restablecer.js";
 import { SolicitudDetallePage } from "./routes/solicitudes.$id.js";
@@ -73,6 +74,12 @@ const formatosRoute = createRoute({
   path: "/formatos",
   beforeLoad: guard("/formatos"),
   component: FormatosPage,
+});
+const propuestasDocumentosRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/propuestas/documentos",
+  beforeLoad: guard("/propuestas/documentos"),
+  component: PropuestasDocumentosPage,
 });
 const registroOficiosRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -210,6 +217,7 @@ const routeTree = rootRoute.addChildren([
   restablecerRoute,
   configuracionRoute,
   formatosRoute,
+  propuestasDocumentosRoute,
   registroOficiosRoute,
   adminRoute,
   solicitudesRoute,

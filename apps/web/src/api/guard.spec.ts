@@ -15,6 +15,9 @@ describe("redirigirSiNoPuede", () => {
     expect(redirigirSiNoPuede("SECRETARIA", "/inscripciones")).toBeNull();
     expect(redirigirSiNoPuede("TESISTA", "/admin")).toBe("/mi-tramite");
     expect(redirigirSiNoPuede("ASESOR", "/talleres")).toBe("/asesor");
+    // Propuestas de diseño (datos de ejemplo): solo personal.
+    expect(redirigirSiNoPuede("SECRETARIA", "/propuestas/documentos")).toBeNull();
+    expect(redirigirSiNoPuede("TESISTA", "/propuestas/documentos")).toBe("/mi-tramite");
   });
   it("asesor y tesista acceden a sus portales; cruzados redirigen", () => {
     expect(redirigirSiNoPuede("ASESOR", "/asesor")).toBeNull();

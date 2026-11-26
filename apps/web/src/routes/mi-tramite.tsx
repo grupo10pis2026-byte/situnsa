@@ -13,7 +13,11 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useExpedienteDetalle, useListarExpedientes } from "../api/expedientes.js";
-import { DocumentoCard } from "../components/domain/documento-card.js";
+import {
+  ListaDocumentos,
+  SelectorVistaDocumentos,
+  useModoVistaDocumentos,
+} from "../components/domain/documentos/lista-documentos.js";
 import { PropuestaFechasCard } from "../components/domain/propuesta-fechas-card.js";
 import { SemaforoBadge } from "../components/domain/semaforo-badge.js";
 import { AppShell } from "../components/layout/app-shell.js";
@@ -57,6 +61,7 @@ export function MiTramitePage() {
   const query = useExpedienteDetalle(id ?? "", id !== undefined && id !== null);
 
   const [etapaSeleccionada, setEtapaSeleccionada] = useState<number>(1);
+  const [modo, setModo] = useModoVistaDocumentos();
 
   // Sincronizar la etapa seleccionada inicialmente con la etapa actual del expediente
   useEffect(() => {
@@ -440,32 +445,33 @@ export function MiTramitePage() {
                     <FileText size={16} className="text-navy-800" />
                     Documentos a presentar por el alumno ({docsTesista.length})
                   </h4>
-                  <p className="text-xs text-grafito-600">
-                    Archivos de tu autoría, solicitudes y declaraciones juradas que debes firmar y
-                    adjuntar en PDF. En caso de recibir observaciones a un documento, se mostrarán
-                    directamente en su tarjeta.
-                  </p>
+                  {modo === "tarjetas" && (
+                    <p className="text-xs text-grafito-600">
+                      Archivos de tu autoría, solicitudes y declaraciones juradas que debes firmar y
+                      adjuntar en PDF. En caso de recibir observaciones a un documento, se mostrarán
+                      directamente en su tarjeta.
+                    </p>
+                  )}
                 </div>
+                <SelectorVistaDocumentos modo={modo} onCambio={setModo} />
               </div>
 
-              <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
-                {docsTesista.map((c) => (
-                  <DocumentoCard
-                    key={c.tipo}
-                    documentoId={c.documentoId}
-                    estado={c.estado}
-                    expedienteId={d.id}
-                    faltantes={c.documentoId ? [] : ["Falta adjuntar el archivo"]}
-                    nombre={c.nombre}
-                    tipo={c.tipo}
-                    version={c.version}
-                    requeridoEn={c.requeridoEn}
-                    subetapaActiva={d.subetapaActiva?.clave ?? null}
-                    formato={generadoPorTipo.get(c.tipo) ?? null}
-                    permitirSubir={true}
-                  />
-                ))}
-              </div>
+              <ListaDocumentos
+                modo={modo}
+                documentos={docsTesista.map((c) => ({
+                  documentoId: c.documentoId,
+                  estado: c.estado,
+                  expedienteId: d.id,
+                  faltantes: c.documentoId ? [] : ["Falta adjuntar el archivo"],
+                  nombre: c.nombre,
+                  tipo: c.tipo,
+                  version: c.version,
+                  requeridoEn: c.requeridoEn,
+                  subetapaActiva: d.subetapaActiva?.clave ?? null,
+                  formato: generadoPorTipo.get(c.tipo) ?? null,
+                  permitirSubir: true,
+                }))}
+              />
             </div>
           ) : (
             /* 2. ETAPA SIN CARGA DOCUMENTAL: APARTADO EXCLUSIVO DE OBSERVACIONES Y ESTADO */
