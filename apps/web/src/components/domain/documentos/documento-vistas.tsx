@@ -54,7 +54,7 @@ export interface PropsVistaDocumento {
   children?: ReactNode;
 }
 
-const ICONOS: Record<ClaveAccionDocumento, ReactNode> = {
+export const ICONOS: Record<ClaveAccionDocumento, ReactNode> = {
   ver: <Eye size={14} />,
   editar: <Edit3 size={14} />,
   adjuntar: <UploadCloud size={14} />,
@@ -64,7 +64,7 @@ const ICONOS: Record<ClaveAccionDocumento, ReactNode> = {
   descargar: <Download size={14} />,
 };
 
-const MENSAJE_CARGA_BLOQUEADA =
+export const MENSAJE_CARGA_BLOQUEADA =
   "La carga se habilita cuando el expediente llegue a la subetapa que exige este documento.";
 
 function zonaProps(zona: PropsVistaDocumento["zona"]) {
@@ -262,13 +262,16 @@ export function DocumentoTarjeta({ vista: v, acciones: a, zona, children }: Prop
 
 // ── Piezas compartidas por fila y tabla ───────────────────────────────────
 
-/** Aviso abreviado: solo lo que exige acción; «conforme» queda como un check. */
-function IndicadorAviso({
+/**
+ * Aviso abreviado: solo lo que exige acción; «conforme» queda como un check.
+ * Sin `acciones` no es clicable (p. ej. dentro de una fila que ya es un botón).
+ */
+export function IndicadorAviso({
   vista: v,
   acciones: a,
 }: {
   vista: DocumentoVista;
-  acciones: AccionesDocumento;
+  acciones?: AccionesDocumento;
 }) {
   const aviso = v.aviso;
   if (!aviso) {
@@ -294,8 +297,9 @@ function IndicadorAviso({
       </Tooltip>
     );
   }
-  const onClick =
-    aviso.tono === "peligro" && v.permisos.observaciones
+  const onClick = !a
+    ? undefined
+    : aviso.tono === "peligro" && v.permisos.observaciones
       ? a.observaciones
       : aviso.tono === "aviso" && v.permisos.detalle
         ? a.detalle
@@ -316,7 +320,7 @@ function IndicadorAviso({
 }
 
 /** Nombre + firma + versión en una línea; el nombre oficial va al tooltip. */
-function NombreDocumento({ vista: v, denso }: { vista: DocumentoVista; denso?: boolean }) {
+export function NombreDocumento({ vista: v, denso }: { vista: DocumentoVista; denso?: boolean }) {
   const version = v.version ?? v.versionFormato;
   return (
     <div className="flex min-w-0 items-center gap-1.5">

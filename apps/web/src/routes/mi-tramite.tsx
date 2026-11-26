@@ -18,6 +18,7 @@ import {
   SelectorVistaDocumentos,
   useModoVistaDocumentos,
 } from "../components/domain/documentos/lista-documentos.js";
+import { PanelDocumentos } from "../components/domain/documentos/panel-documentos.js";
 import { PropuestaFechasCard } from "../components/domain/propuesta-fechas-card.js";
 import { SemaforoBadge } from "../components/domain/semaforo-badge.js";
 import { AppShell } from "../components/layout/app-shell.js";
@@ -438,41 +439,43 @@ export function MiTramitePage() {
         <div className="p-4 md:p-5 space-y-6">
           {docsTesista.length > 0 ? (
             /* 1. DOCUMENTOS A PRESENTAR POR EL ALUMNO (con observaciones en cada tarjeta) */
-            <div className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 pb-2">
-                <div>
-                  <h4 className="text-sm font-bold text-navy-950 flex items-center gap-1.5">
-                    <FileText size={16} className="text-navy-800" />
-                    Documentos a presentar por el alumno ({docsTesista.length})
-                  </h4>
-                  {modo === "tarjetas" && (
-                    <p className="text-xs text-grafito-600">
-                      Archivos de tu autoría, solicitudes y declaraciones juradas que debes firmar y
-                      adjuntar en PDF. En caso de recibir observaciones a un documento, se mostrarán
-                      directamente en su tarjeta.
-                    </p>
-                  )}
+            <PanelDocumentos activo={modo === "panel"}>
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 pb-2">
+                  <div>
+                    <h4 className="text-sm font-bold text-navy-950 flex items-center gap-1.5">
+                      <FileText size={16} className="text-navy-800" />
+                      Documentos a presentar por el alumno ({docsTesista.length})
+                    </h4>
+                    {modo === "tarjetas" && (
+                      <p className="text-xs text-grafito-600">
+                        Archivos de tu autoría, solicitudes y declaraciones juradas que debes firmar
+                        y adjuntar en PDF. En caso de recibir observaciones a un documento, se
+                        mostrarán directamente en su tarjeta.
+                      </p>
+                    )}
+                  </div>
+                  <SelectorVistaDocumentos modo={modo} onCambio={setModo} />
                 </div>
-                <SelectorVistaDocumentos modo={modo} onCambio={setModo} />
-              </div>
 
-              <ListaDocumentos
-                modo={modo}
-                documentos={docsTesista.map((c) => ({
-                  documentoId: c.documentoId,
-                  estado: c.estado,
-                  expedienteId: d.id,
-                  faltantes: c.documentoId ? [] : ["Falta adjuntar el archivo"],
-                  nombre: c.nombre,
-                  tipo: c.tipo,
-                  version: c.version,
-                  requeridoEn: c.requeridoEn,
-                  subetapaActiva: d.subetapaActiva?.clave ?? null,
-                  formato: generadoPorTipo.get(c.tipo) ?? null,
-                  permitirSubir: true,
-                }))}
-              />
-            </div>
+                <ListaDocumentos
+                  modo={modo}
+                  documentos={docsTesista.map((c) => ({
+                    documentoId: c.documentoId,
+                    estado: c.estado,
+                    expedienteId: d.id,
+                    faltantes: c.documentoId ? [] : ["Falta adjuntar el archivo"],
+                    nombre: c.nombre,
+                    tipo: c.tipo,
+                    version: c.version,
+                    requeridoEn: c.requeridoEn,
+                    subetapaActiva: d.subetapaActiva?.clave ?? null,
+                    formato: generadoPorTipo.get(c.tipo) ?? null,
+                    permitirSubir: true,
+                  }))}
+                />
+              </div>
+            </PanelDocumentos>
           ) : (
             /* 2. ETAPA SIN CARGA DOCUMENTAL: APARTADO EXCLUSIVO DE OBSERVACIONES Y ESTADO */
             <div className="space-y-4">

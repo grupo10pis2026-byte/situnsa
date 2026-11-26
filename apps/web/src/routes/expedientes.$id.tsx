@@ -35,6 +35,7 @@ import {
   SelectorVistaDocumentos,
   useModoVistaDocumentos,
 } from "../components/domain/documentos/lista-documentos.js";
+import { PanelDocumentos } from "../components/domain/documentos/panel-documentos.js";
 import { MenuFechasDocumentos } from "../components/domain/menu-fechas-documentos.js";
 import { ModalModificarFormato } from "../components/domain/modal-modificar-formato.js";
 import { ModalVistaPreviaFormato } from "../components/domain/modal-vista-previa-formato.js";
@@ -694,90 +695,92 @@ function DocumentosTab({
         </div>
       </Card>
 
-      {/* SECCIÓN 1: REQUISITOS DEL POSTULANTE */}
-      <div className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 pb-2">
-          <div>
-            <h3 className="text-sm font-bold text-navy-950 flex items-center gap-2">
-              <UserCheck size={16} className="text-navy-700" />
-              Requisitos cargados por el postulante ({tesistaCompletados}/{docsTesista.length})
-            </h3>
-            {modo === "tarjetas" && (
-              <p className="text-xs text-grafito-600">
-                Documentos de autoría, declaraciones juradas y requisitos que el tesista entrega
-                formalmente.
-              </p>
-            )}
+      <PanelDocumentos activo={modo === "panel"}>
+        {/* SECCIÓN 1: REQUISITOS DEL POSTULANTE */}
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 pb-2">
+            <div>
+              <h3 className="text-sm font-bold text-navy-950 flex items-center gap-2">
+                <UserCheck size={16} className="text-navy-700" />
+                Requisitos cargados por el postulante ({tesistaCompletados}/{docsTesista.length})
+              </h3>
+              {modo === "tarjetas" && (
+                <p className="text-xs text-grafito-600">
+                  Documentos de autoría, declaraciones juradas y requisitos que el tesista entrega
+                  formalmente.
+                </p>
+              )}
+            </div>
           </div>
+
+          {docsTesista.length === 0 ? (
+            <EmptyState titulo="No hay requisitos de postulante para esta etapa" />
+          ) : (
+            <ListaDocumentos
+              modo={modo}
+              documentos={docsTesista.map((c) => ({
+                documentoId: c.documentoId,
+                estado: c.estado,
+                expedienteId: d.id,
+                faltantes: c.faltantes,
+                nombre: c.nombre,
+                tipo: c.tipo,
+                version: c.version,
+                requeridoEn: c.requeridoEn,
+                subetapaActiva: d.subetapaActiva?.clave ?? null,
+                formato: generadoPorTipo.get(c.tipo) ?? null,
+                etapa: etapa,
+                onModificar: setFormatoAModificar,
+                onVistaPrevia: setFormatoAVer,
+              }))}
+            />
+          )}
         </div>
 
-        {docsTesista.length === 0 ? (
-          <EmptyState titulo="No hay requisitos de postulante para esta etapa" />
-        ) : (
-          <ListaDocumentos
-            modo={modo}
-            documentos={docsTesista.map((c) => ({
-              documentoId: c.documentoId,
-              estado: c.estado,
-              expedienteId: d.id,
-              faltantes: c.faltantes,
-              nombre: c.nombre,
-              tipo: c.tipo,
-              version: c.version,
-              requeridoEn: c.requeridoEn,
-              subetapaActiva: d.subetapaActiva?.clave ?? null,
-              formato: generadoPorTipo.get(c.tipo) ?? null,
-              etapa: etapa,
-              onModificar: setFormatoAModificar,
-              onVistaPrevia: setFormatoAVer,
-            }))}
-          />
-        )}
-      </div>
-
-      {/* SECCIÓN 2: FORMATOS Y ACTAS INSTITUCIONALES */}
-      <div className="space-y-3 pt-2">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 pb-2">
-          <div>
-            <h3 className="text-sm font-bold text-navy-950 flex items-center gap-2">
-              <FileBadge size={16} className="text-dorado-600" />
-              Formatos institucionales emitidos por la facultad ({institucionalesCompletados}/
-              {docsInstitucionales.length})
-            </h3>
-            {modo === "tarjetas" && (
-              <p className="text-xs text-grafito-600">
-                Actas, decretos y oficios oficiales generados con las plantillas oficiales de la
-                facultad.
-              </p>
-            )}
+        {/* SECCIÓN 2: FORMATOS Y ACTAS INSTITUCIONALES */}
+        <div className="space-y-3 pt-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 pb-2">
+            <div>
+              <h3 className="text-sm font-bold text-navy-950 flex items-center gap-2">
+                <FileBadge size={16} className="text-dorado-600" />
+                Formatos institucionales emitidos por la facultad ({institucionalesCompletados}/
+                {docsInstitucionales.length})
+              </h3>
+              {modo === "tarjetas" && (
+                <p className="text-xs text-grafito-600">
+                  Actas, decretos y oficios oficiales generados con las plantillas oficiales de la
+                  facultad.
+                </p>
+              )}
+            </div>
           </div>
-        </div>
 
-        {docsInstitucionales.length === 0 ? (
-          <EmptyState titulo="No hay formatos institucionales para esta etapa" />
-        ) : (
-          <ListaDocumentos
-            modo={modo}
-            documentos={docsInstitucionales.map((c) => ({
-              documentoId: c.documentoId,
-              estado: c.estado,
-              expedienteId: d.id,
-              faltantes: c.faltantes,
-              nombre: c.nombre,
-              tipo: c.tipo,
-              version: c.version,
-              requeridoEn: c.requeridoEn,
-              subetapaActiva: d.subetapaActiva?.clave ?? null,
-              formato: c.formato ?? null,
-              etapa: etapa,
-              etiquetaEtapa: etiquetaEtapa,
-              permitirSubir: c.permitirSubir ?? true,
-              onModificar: setFormatoAModificar,
-              onVistaPrevia: setFormatoAVer,
-            }))}
-          />
-        )}
-      </div>
+          {docsInstitucionales.length === 0 ? (
+            <EmptyState titulo="No hay formatos institucionales para esta etapa" />
+          ) : (
+            <ListaDocumentos
+              modo={modo}
+              documentos={docsInstitucionales.map((c) => ({
+                documentoId: c.documentoId,
+                estado: c.estado,
+                expedienteId: d.id,
+                faltantes: c.faltantes,
+                nombre: c.nombre,
+                tipo: c.tipo,
+                version: c.version,
+                requeridoEn: c.requeridoEn,
+                subetapaActiva: d.subetapaActiva?.clave ?? null,
+                formato: c.formato ?? null,
+                etapa: etapa,
+                etiquetaEtapa: etiquetaEtapa,
+                permitirSubir: c.permitirSubir ?? true,
+                onModificar: setFormatoAModificar,
+                onVistaPrevia: setFormatoAVer,
+              }))}
+            />
+          )}
+        </div>
+      </PanelDocumentos>
 
       <ModalModificarFormato
         abierto={!!formatoAModificar}

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   accionesDisponibles,
+  accionesOrdenadas,
   accionPrincipal,
   avisoAbreviado,
   type DocumentoVista,
@@ -104,5 +105,21 @@ describe("avisoAbreviado", () => {
     expect(
       textoAvisoCompleto({ tono: "aviso", texto: "2 campos por completar", detalle: ["A", "B"] }),
     ).toBe("2 campos por completar: A, B");
+  });
+});
+
+describe("accionesOrdenadas (panel lateral)", () => {
+  it("pone la acción principal primero y conserva el orden del resto", () => {
+    const v = vista({
+      version: 1,
+      permisos: { ver: true, cargar: true, observaciones: true, visar: true, descargar: true },
+    });
+    expect(accionesOrdenadas(v)).toEqual([
+      "visar",
+      "ver",
+      "adjuntar",
+      "observaciones",
+      "descargar",
+    ]);
   });
 });

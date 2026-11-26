@@ -174,12 +174,13 @@ export function resolverAvisoDocumento(e: {
 // ── Modelo de vista compartido por tarjeta, fila y tabla compacta ─────────
 
 /** Presentaciones intercambiables de la lista de documentos de una etapa. */
-export type ModoVistaDocumentos = "tarjetas" | "filas" | "tabla";
+export type ModoVistaDocumentos = "tarjetas" | "filas" | "tabla" | "panel";
 
 export const MODOS_VISTA_DOCUMENTOS: readonly ModoVistaDocumentos[] = [
   "tarjetas",
   "filas",
   "tabla",
+  "panel",
 ];
 
 /** Qué puede hacer el rol actual con este documento (la API revalida todo). */
@@ -263,6 +264,13 @@ export function accionPrincipal(v: DocumentoVista): ClaveAccionDocumento | null 
   if (p.ver) return "ver";
   if (p.cargar) return "adjuntar";
   return null;
+}
+
+/** Acciones en el orden del panel lateral: la principal primero. */
+export function accionesOrdenadas(v: DocumentoVista): ClaveAccionDocumento[] {
+  const principal = accionPrincipal(v);
+  const resto = accionesDisponibles(v).filter((k) => k !== principal);
+  return principal ? [principal, ...resto] : resto;
 }
 
 /** Etiqueta corta de cada acción (en filas y tabla no se usan mayúsculas sostenidas). */

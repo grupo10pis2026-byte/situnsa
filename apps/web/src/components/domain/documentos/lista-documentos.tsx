@@ -1,10 +1,10 @@
 /**
  * Lista de documentos de una etapa en la presentación elegida (tarjetas,
- * filas o tabla compacta) y el selector para alternarla. La elección se
+ * filas, tabla compacta o panel lateral) y el selector para alternarla. La elección se
  * recuerda en este navegador (preferencia de interfaz, sin datos personales).
  */
 
-import { LayoutGrid, List, Rows3 } from "lucide-react";
+import { LayoutGrid, List, PanelRight, Rows3 } from "lucide-react";
 import { useState } from "react";
 import { ControlSegmentado, type OpcionSegmentada } from "../../ui/control-segmentado.js";
 import { TablaCompacta } from "../../ui/tabla-compacta.js";
@@ -16,6 +16,7 @@ import {
   ENCABEZADOS_TABLA_DOCUMENTOS,
   ListaFilasDocumentos,
 } from "./documento-vistas.js";
+import { ItemPanelDocumento, ListaPanelDocumentos } from "./panel-documentos.js";
 import { type DocumentoProps, useDocumento } from "./use-documento.js";
 
 const CLAVE_PREFERENCIA = "pis-vista-documentos";
@@ -24,6 +25,7 @@ export const OPCIONES_VISTA_DOCUMENTOS: ReadonlyArray<OpcionSegmentada<ModoVista
   { valor: "tarjetas", etiqueta: "Tarjetas", icono: <LayoutGrid size={13} /> },
   { valor: "filas", etiqueta: "Filas", icono: <List size={13} /> },
   { valor: "tabla", etiqueta: "Tabla", icono: <Rows3 size={13} /> },
+  { valor: "panel", etiqueta: "Panel", icono: <PanelRight size={13} /> },
 ];
 
 function leerPreferencia(): ModoVistaDocumentos {
@@ -70,6 +72,13 @@ export function SelectorVistaDocumentos({
 
 function ItemDocumento({ modo, ...p }: DocumentoProps & { modo: ModoVistaDocumentos }) {
   const { vista, acciones, zona, modales } = useDocumento(p);
+  if (modo === "panel") {
+    return (
+      <ItemPanelDocumento acciones={acciones} vista={vista}>
+        {modales}
+      </ItemPanelDocumento>
+    );
+  }
   const Vista =
     modo === "tabla" ? DocumentoFilaTabla : modo === "filas" ? DocumentoFila : DocumentoTarjeta;
   return (
@@ -92,5 +101,6 @@ export function ListaDocumentos({
     return <TablaCompacta encabezados={ENCABEZADOS_TABLA_DOCUMENTOS}>{items}</TablaCompacta>;
   }
   if (modo === "filas") return <ListaFilasDocumentos>{items}</ListaFilasDocumentos>;
+  if (modo === "panel") return <ListaPanelDocumentos>{items}</ListaPanelDocumentos>;
   return <div className="grid grid-cols-1 gap-3 md:grid-cols-2">{items}</div>;
 }

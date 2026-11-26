@@ -23,6 +23,11 @@ import {
   ListaFilasDocumentos,
 } from "../components/domain/documentos/documento-vistas.js";
 import { SelectorVistaDocumentos } from "../components/domain/documentos/lista-documentos.js";
+import {
+  ItemPanelDocumento,
+  ListaPanelDocumentos,
+  PanelDocumentos,
+} from "../components/domain/documentos/panel-documentos.js";
 import { AppShell } from "../components/layout/app-shell.js";
 import { Card, CardEncabezado } from "../components/ui/card.js";
 import { PageHeader } from "../components/ui/page-header.js";
@@ -245,6 +250,7 @@ function useAccionesEjemplo(nombre: string): AccionesDocumento {
 
 function ItemEjemplo({ modo, v }: { modo: ModoVistaDocumentos; v: DocumentoVista }) {
   const acciones = useAccionesEjemplo(v.nombre);
+  if (modo === "panel") return <ItemPanelDocumento acciones={acciones} vista={v} />;
   const Vista =
     modo === "tabla" ? DocumentoFilaTabla : modo === "filas" ? DocumentoFila : DocumentoTarjeta;
   return <Vista acciones={acciones} vista={v} />;
@@ -256,6 +262,7 @@ function Lista({ modo, docs }: { modo: ModoVistaDocumentos; docs: DocumentoVista
     return <TablaCompacta encabezados={ENCABEZADOS_TABLA_DOCUMENTOS}>{items}</TablaCompacta>;
   }
   if (modo === "filas") return <ListaFilasDocumentos>{items}</ListaFilasDocumentos>;
+  if (modo === "panel") return <ListaPanelDocumentos>{items}</ListaPanelDocumentos>;
   return <div className="grid grid-cols-1 gap-3 md:grid-cols-2">{items}</div>;
 }
 
@@ -316,9 +323,11 @@ function Caso({
         titulo={titulo}
       />
       <div className="space-y-5 p-4 md:p-5">
-        {secciones.map((s) => (
-          <Seccion key={s.titulo} modo={modo} {...s} />
-        ))}
+        <PanelDocumentos activo={modo === "panel"}>
+          {secciones.map((s) => (
+            <Seccion key={s.titulo} modo={modo} {...s} />
+          ))}
+        </PanelDocumentos>
       </div>
     </Card>
   );
@@ -331,12 +340,12 @@ export function PropuestasDocumentosPage() {
     <AppShell activo="/propuestas/documentos">
       <div className="space-y-5">
         <PageHeader
-          descripcion="Tres formas de mostrar los documentos de una etapa con los mismos datos de ejemplo. Cambie de vista en cada caso para comparar. Las acciones no tienen efecto."
+          descripcion="Cuatro formas de mostrar los documentos de una etapa con los mismos datos de ejemplo. Cambie de vista en cada caso para comparar. Las acciones no tienen efecto."
           migas={[{ etiqueta: "Inicio", href: "/admin" }, { etiqueta: "Propuestas de diseño" }]}
           titulo="Propuesta: documentos del expediente"
         />
         <Card className="p-4 text-xs text-grafito-700 md:px-5">
-          <p className="mb-1.5 font-bold text-navy-950">Qué se reduce en Filas y Tabla</p>
+          <p className="mb-1.5 font-bold text-navy-950">Qué se reduce en Filas, Tabla y Panel</p>
           <ul className="list-disc space-y-0.5 pl-4">
             <li>Una línea por documento: nombre, estado y lo que falta, sin cuadros de aviso.</li>
             <li>
@@ -347,6 +356,10 @@ export function PropuestasDocumentosPage() {
               Una sola acción visible (la siguiente que toca hacer); las demás en el menú «⋯».
             </li>
             <li>Nombre oficial y código técnico en el tooltip del nombre, no en un subtítulo.</li>
+            <li>
+              Panel: la lista solo dice qué falta; al elegir un documento, a la derecha aparecen su
+              detalle y todas sus acciones.
+            </li>
           </ul>
         </Card>
         <Caso
