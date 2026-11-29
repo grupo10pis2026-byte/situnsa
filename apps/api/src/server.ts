@@ -20,6 +20,8 @@ import { registerSeguimientoRoutes } from "./modules/seguimiento/seguimiento.rou
 import { registerSeguridadRoutes } from "./modules/seguridad/seguridad.routes.js";
 import { registerSolicitudesAdminRoutes } from "./modules/solicitudes/solicitudes-admin.routes.js";
 import { registerSolicitudesPublicasRoutes } from "./modules/solicitudes/solicitudes-publicas.routes.js";
+import { registerAutoridadesRoutes } from "./modules/autoridades/autoridades.routes.js";
+import { registerTesistasRoutes } from "./modules/tesistas/tesistas.routes.js";
 import {
   registerGruposRoutes,
   registerReportesRoutes,
@@ -67,6 +69,8 @@ export async function buildServer() {
   registerCierreRoutes(app);
   registerTalleresRoutes(app);
   registerAsesoresRoutes(app);
+  registerAutoridadesRoutes(app);
+  registerTesistasRoutes(app);
   registerGruposRoutes(app);
   registerSesionesRoutes(app);
   registerTallerAvancesRoutes(app);

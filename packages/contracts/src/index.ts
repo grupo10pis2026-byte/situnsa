@@ -1,6 +1,7 @@
 import { initContract } from "@ts-rest/core";
 import { z } from "zod";
 import { authContract } from "./auth.contract.js";
+import { autoridadesContract } from "./autoridades.contract.js";
 import { cierreContract } from "./cierre.contract.js";
 import { configuracionContract } from "./configuracion.contract.js";
 import { documentosContract } from "./documentos.contract.js";
@@ -15,6 +16,7 @@ import { sesionesContract } from "./sesiones.contract.js";
 import { solicitudesContract } from "./solicitudes.contract.js";
 import { tallerAvancesContract } from "./taller-avances.contract.js";
 import { asesoresContract, talleresContract } from "./talleres.contract.js";
+import { tesistasContract } from "./tesistas.contract.js";
 
 const c = initContract();
 
@@ -25,6 +27,8 @@ export const appContract = c.router({
   documentos: documentosContract,
   talleres: talleresContract,
   asesores: asesoresContract,
+  autoridades: autoridadesContract,
+  tesistas: tesistasContract,
   seguridad: seguridadContract,
   seguimiento: seguimientoContract,
   grupos: gruposContract,
@@ -47,6 +51,7 @@ export const appContract = c.router({
 export * from "./analisis-documental.js";
 export * from "./api-conventions.js";
 export * from "./auth.contract.js";
+export * from "./autoridades.contract.js";
 export * from "./catalogo-formatos.js";
 export * from "./cierre.contract.js";
 export * from "./configuracion.contract.js";
@@ -64,3 +69,4 @@ export * from "./sesiones.contract.js";
 export * from "./solicitudes.contract.js";
 export * from "./taller-avances.contract.js";
 export * from "./talleres.contract.js";
+export * from "./tesistas.contract.js";

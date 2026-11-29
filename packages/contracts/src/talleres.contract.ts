@@ -217,6 +217,7 @@ export const talleresContract = c.router({
 
 export const AsesorDTOSchema = z.object({
   id: z.string().uuid(),
+  tipo: z.enum(["ASESOR", "CO_ASESOR"]).optional(),
   dni: z.string(),
   nombres: z.string(),
   apellidos: z.string(),
@@ -228,12 +229,24 @@ export const AsesorDTOSchema = z.object({
 });
 
 export const CrearAsesorSchema = z.object({
+  tipo: z.enum(["ASESOR", "CO_ASESOR"]).optional(),
   dni: z.string().regex(/^\d{8}$/, "DNI debe tener 8 dígitos"),
   nombres: z.string().min(2).max(160),
   apellidos: z.string().min(2).max(160),
   email: z.string().email(),
   telefono: z.string().max(20).optional(),
   grado: z.string().max(16).optional(),
+});
+
+export const ActualizarAsesorSchema = z.object({
+  tipo: z.enum(["ASESOR", "CO_ASESOR"]).optional(),
+  dni: z.string().regex(/^\d{8}$/, "DNI debe tener 8 dígitos").optional(),
+  nombres: z.string().min(2).max(160).optional(),
+  apellidos: z.string().min(2).max(160).optional(),
+  email: z.string().email().optional(),
+  telefono: z.string().max(20).nullable().optional(),
+  grado: z.string().max(16).nullable().optional(),
+  activo: z.boolean().optional(),
 });
 
 export const asesoresContract = c.router({
@@ -257,7 +270,35 @@ export const asesoresContract = c.router({
       401: ErrorEnvelopeSchema,
       403: ErrorEnvelopeSchema,
     },
-    summary: "Nuevo asesor",
+    summary: "Nuevo asesor o co-asesor",
+  },
+  actualizar: {
+    method: "PUT",
+    path: "/api/asesores/:id",
+    pathParams: z.object({ id: z.string().uuid() }),
+    body: ActualizarAsesorSchema,
+    responses: {
+      200: AsesorDTOSchema,
+      400: ErrorEnvelopeSchema,
+      401: ErrorEnvelopeSchema,
+      403: ErrorEnvelopeSchema,
+      404: ErrorEnvelopeSchema,
+    },
+    summary: "Modificar asesor o co-asesor",
+  },
+  eliminar: {
+    method: "DELETE",
+    path: "/api/asesores/:id",
+    pathParams: z.object({ id: z.string().uuid() }),
+    body: z.object({}).optional(),
+    responses: {
+      200: z.object({ ok: z.literal(true), id: z.string().uuid() }),
+      400: ErrorEnvelopeSchema,
+      401: ErrorEnvelopeSchema,
+      403: ErrorEnvelopeSchema,
+      404: ErrorEnvelopeSchema,
+    },
+    summary: "Eliminar asesor o co-asesor",
   },
   cambiarEstado: {
     method: "PATCH",

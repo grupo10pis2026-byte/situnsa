@@ -28,14 +28,17 @@ import { MiTramitePage } from "./routes/mi-tramite.js";
 import { MisPagosPage } from "./routes/mis-pagos.js";
 import { MisTalleresPage } from "./routes/mis-talleres.js";
 import { PagosTallerPage } from "./routes/pagos-taller.js";
+import { PresidentesPage } from "./routes/presidentes.js";
 import { RegistroOficiosPage } from "./routes/registro-oficios.js";
 import { RestablecerPage } from "./routes/restablecer.js";
+import { SecretariosPage } from "./routes/secretarios.js";
 import { SolicitudDetallePage } from "./routes/solicitudes.$id.js";
 import { SolicitudesPage } from "./routes/solicitudes.js";
 import { SubsanarSolicitudPage } from "./routes/subsanar-solicitud.$token.js";
 import { TallerDetallePage } from "./routes/taller-detalle.js";
 import { AsesoresPage, TalleresPage } from "./routes/talleres-asesores.js";
 import { TalleresNuevoPage } from "./routes/talleres-nuevo.js";
+import { TesistasPage } from "./routes/tesistas.js";
 
 const rootRoute = createRootRoute();
 
@@ -127,6 +130,24 @@ const asesoresRoute = createRoute({
   path: "/asesores",
   beforeLoad: guard("/asesores"),
   component: AsesoresPage,
+});
+const presidentesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/presidentes",
+  beforeLoad: guard("/presidentes"),
+  component: PresidentesPage,
+});
+const secretariosRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/secretarios",
+  beforeLoad: guard("/secretarios"),
+  component: SecretariosPage,
+});
+const tesistasRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/tesistas",
+  beforeLoad: guard("/tesistas"),
+  component: TesistasPage,
 });
 const talleresNuevoRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -224,6 +245,9 @@ const routeTree = rootRoute.addChildren([
   inscripcionesRoute,
   talleresRoute,
   asesoresRoute,
+  presidentesRoute,
+  secretariosRoute,
+  tesistasRoute,
   talleresNuevoRoute,
   tallerDetalleRoute,
   misTalleresRoute,

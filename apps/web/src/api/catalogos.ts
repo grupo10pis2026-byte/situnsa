@@ -31,6 +31,7 @@ export function useProgramas() {
 
 export interface Asesor {
   id: string;
+  tipo?: "ASESOR" | "CO_ASESOR";
   dni: string;
   nombres: string;
   apellidos: string;
@@ -285,6 +286,61 @@ export function useToggleAsesor() {
       });
       if (!res.ok) throw new Error("No se pudo cambiar el estado");
       qc.invalidateQueries({ queryKey: ["asesores"] });
+      qc.invalidateQueries({ queryKey: ["autoridades"] });
+    },
+  });
+}
+
+export function useActualizarAsesor() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      id,
+      ...body
+    }: {
+      id: string;
+      tipo?: "ASESOR" | "CO_ASESOR";
+      dni?: string;
+      nombres?: string;
+      apellidos?: string;
+      email?: string;
+      telefono?: string | null;
+      grado?: string | null;
+      activo?: boolean;
+    }): Promise<Asesor> => {
+      const res = await apiFetch(`${apiBaseUrl}/api/asesores/${id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) {
+        const b = (await res.json().catch(() => ({ message: "No se pudo actualizar" }))) as {
+          message?: string;
+        };
+        throw new Error(b.message ?? "No se pudo actualizar el asesor");
+      }
+      qc.invalidateQueries({ queryKey: ["asesores"] });
+      qc.invalidateQueries({ queryKey: ["autoridades"] });
+      return (await res.json()) as Asesor;
+    },
+  });
+}
+
+export function useEliminarAsesor() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string): Promise<void> => {
+      const res = await apiFetch(`${apiBaseUrl}/api/asesores/${id}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        const b = (await res.json().catch(() => ({ message: "No se pudo eliminar" }))) as {
+          message?: string;
+        };
+        throw new Error(b.message ?? "No se pudo eliminar el asesor");
+      }
+      qc.invalidateQueries({ queryKey: ["asesores"] });
+      qc.invalidateQueries({ queryKey: ["autoridades"] });
     },
   });
 }

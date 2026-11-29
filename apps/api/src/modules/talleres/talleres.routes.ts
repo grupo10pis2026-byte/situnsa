@@ -215,6 +215,7 @@ export function registerAsesoresRoutes(app: FastifyInstance): void {
         body: {
           items: rows.map((u) => ({
             id: u.id,
+            tipo: "ASESOR" as const,
             dni: u.dni,
             nombres: u.nombres,
             apellidos: u.apellidos,
@@ -234,7 +235,10 @@ export function registerAsesoresRoutes(app: FastifyInstance): void {
         const inserted = await db
           .insert(usuarios)
           .values({
-            ...body,
+            dni: body.dni,
+            nombres: body.nombres.trim(),
+            apellidos: body.apellidos.trim(),
+            email: body.email.trim().toLowerCase(),
             telefono: body.telefono ?? null,
             grado: body.grado ?? null,
             rol: "ASESOR",
@@ -250,6 +254,7 @@ export function registerAsesoresRoutes(app: FastifyInstance): void {
           status: 201 as const,
           body: {
             id: u.id,
+            tipo: body.tipo ?? "ASESOR",
             dni: u.dni,
             nombres: u.nombres,
             apellidos: u.apellidos,
@@ -263,6 +268,72 @@ export function registerAsesoresRoutes(app: FastifyInstance): void {
       } catch {
         throw new DomainError("VALIDACION_FALLIDA", "DNI o correo duplicado");
       }
+    },
+    actualizar: async ({ params, body, request }) => {
+      const a = await autorizar(request.actor, { permiso: ["taller", "editar"] });
+      if (!a.ok) return denegado(a);
+      const updateData: Partial<typeof usuarios.$inferInsert> = {};
+      if (body.dni !== undefined) updateData.dni = body.dni;
+      if (body.nombres !== undefined) updateData.nombres = body.nombres.trim();
+      if (body.apellidos !== undefined) updateData.apellidos = body.apellidos.trim();
+      if (body.email !== undefined) updateData.email = body.email.trim().toLowerCase();
+      if (body.telefono !== undefined) updateData.telefono = body.telefono ?? null;
+      if (body.grado !== undefined) updateData.grado = body.grado ?? null;
+      if (body.activo !== undefined) updateData.activo = body.activo;
+
+      const [u] = await db
+        .update(usuarios)
+        .set(updateData)
+        .where(eq(usuarios.id, params.id))
+        .returning();
+
+      if (!u) {
+        return {
+          status: 404 as const,
+          body: errorEnvelope("NO_ENCONTRADO", "Asesor no encontrado"),
+        };
+      }
+      const talls = await db.select().from(talleres);
+      return {
+        status: 200 as const,
+        body: {
+          id: u.id,
+          tipo: body.tipo ?? "ASESOR",
+          dni: u.dni,
+          nombres: u.nombres,
+          apellidos: u.apellidos,
+          email: u.email,
+          telefono: u.telefono,
+          grado: u.grado,
+          activo: u.activo,
+          talleres: talls.filter((t) => t.asesorId === u.id).length,
+        },
+      };
+    },
+    eliminar: async ({ params, request }) => {
+      const a = await autorizar(request.actor, { permiso: ["taller", "editar"] });
+      if (!a.ok) return denegado(a);
+      const rows = await db.select().from(usuarios).where(eq(usuarios.id, params.id)).limit(1);
+      if (!rows[0]) {
+        return {
+          status: 404 as const,
+          body: errorEnvelope("NO_ENCONTRADO", "Asesor no encontrado"),
+        };
+      }
+      const talls = await db.select().from(talleres).where(eq(talleres.asesorId, params.id));
+      if (talls.length > 0) {
+        await db.update(usuarios).set({ activo: false }).where(eq(usuarios.id, params.id));
+      } else {
+        try {
+          await db.delete(usuarios).where(eq(usuarios.id, params.id));
+        } catch {
+          await db.update(usuarios).set({ activo: false }).where(eq(usuarios.id, params.id));
+        }
+      }
+      return {
+        status: 200 as const,
+        body: { ok: true as const, id: params.id },
+      };
     },
     cambiarEstado: async ({ params, body, request }) => {
       const a = await autorizar(request.actor, { permiso: ["taller", "editar"] });
@@ -280,6 +351,7 @@ export function registerAsesoresRoutes(app: FastifyInstance): void {
         status: 200 as const,
         body: {
           id: u.id,
+          tipo: "ASESOR" as const,
           dni: u.dni,
           nombres: u.nombres,
           apellidos: u.apellidos,

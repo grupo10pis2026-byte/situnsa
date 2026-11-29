@@ -1,5 +1,7 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
+  Award,
+  BookOpen,
   ClipboardCheck,
   FilePlus,
   FileText,
@@ -12,6 +14,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Settings2,
+  UserCheck,
   Users,
   X,
 } from "lucide-react";
@@ -46,9 +49,12 @@ function navPorRol(rol: string | undefined): Item[] {
     { to: "/admin", etiqueta: "Listado de Expedientes", icono: <LayoutList size={18} /> },
     { to: "/expedientes/nuevo", etiqueta: "Nuevo Expediente", icono: <FilePlus size={18} /> },
     { to: "/inscripciones", etiqueta: "Validación", icono: <ClipboardCheck size={18} /> },
-    { to: "/talleres", etiqueta: "Taller de Tesis", icono: <GraduationCap size={18} /> },
+    { to: "/tesistas", etiqueta: "Tesistas", icono: <GraduationCap size={18} /> },
+    { to: "/talleres", etiqueta: "Taller de Tesis", icono: <BookOpen size={18} /> },
     { to: "/pagos-taller", etiqueta: "Pagos Taller", icono: <ClipboardCheck size={18} /> },
-    { to: "/asesores", etiqueta: "Asesores", icono: <Users size={18} /> },
+    { to: "/asesores", etiqueta: "Asesores y Co-asesores", icono: <Users size={18} /> },
+    { to: "/presidentes", etiqueta: "Presidentes", icono: <Award size={18} /> },
+    { to: "/secretarios", etiqueta: "Secretarios", icono: <UserCheck size={18} /> },
     { to: "/registro-oficios", etiqueta: "Oficios y decretos", icono: <Hash size={18} /> },
     { to: "/formatos", etiqueta: "Gestión de formatos", icono: <FileText size={18} /> },
     // HU-0052: el proceso configurable es solo de administración del sistema.

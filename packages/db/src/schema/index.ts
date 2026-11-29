@@ -1,4 +1,5 @@
 export * from "./auditoria-transiciones.js";
+export * from "./autoridades.js";
 export * from "./catalogo-proceso.js";
 export * from "./cierre.js";
 export * from "./documento-observaciones.js";
