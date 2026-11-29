@@ -162,6 +162,62 @@
       "when": 1795734084022,
       "tag": "0022_eliminar_tokens_subsanacion",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1795990627311,
+      "tag": "0023_autoridades",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1795990630352,
+      "tag": "0024_taller_v1_modelo",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1795990633112,
+      "tag": "0025_taller_v1_estados",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1795990635833,
+      "tag": "0026_proyecto_tesistas_orden",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1795990638409,
+      "tag": "0027_taller_v1_sin_modelo_anterior",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1795990640733,
+      "tag": "0028_adenda12_agregados",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1795990643074,
+      "tag": "0029_adenda12_datos",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1795990645583,
+      "tag": "0030_adenda12_sin_columnas_anteriores",
+      "breakpoints": true
     }
   ]
 }

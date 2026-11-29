@@ -72,44 +72,38 @@ export const estadoSubetapaEnum = pgEnum("estado_subetapa", [
 
 export type EstadoSubetapa = "NO_INICIADO" | "EN_CURSO" | "FINALIZADO";
 
-export const estadoTallerEnum = pgEnum("estado_taller", ["ACTIVO", "CERRADO", "CANCELADO"]);
-
-export type EstadoTaller = "ACTIVO" | "CERRADO" | "CANCELADO";
-
-export const estadoGrupoEnum = pgEnum("estado_grupo", ["PLANIFICADO", "ACTIVO", "CONCLUIDO"]);
-
-export type EstadoGrupo = "PLANIFICADO" | "ACTIVO" | "CONCLUIDO";
-
-export const estadoCuotaEnum = pgEnum("estado_cuota", [
-  "PENDIENTE",
-  "EN_REVISION",
-  "VALIDADO",
-  "OBSERVADO",
-  "PAGADA",
-  "VENCIDA",
-  "EXONERADA",
+/**
+ * Estados del taller (spec v1.0 §6): ABIERTO_INSCRIPCIONES → COMPLETO →
+ * EN_CURSO → FINALIZADO, y CANCELADO. La migración 0015 convirtió los
+ * estados del modelo anterior (ACTIVO → abierto o en curso, CERRADO →
+ * FINALIZADO) y los retiró del tipo.
+ */
+export const estadoTallerEnum = pgEnum("estado_taller", [
+  "ABIERTO_INSCRIPCIONES",
+  "COMPLETO",
+  "EN_CURSO",
+  "FINALIZADO",
+  "CANCELADO",
 ]);
 
-export type EstadoCuota =
-  | "PENDIENTE"
-  | "EN_REVISION"
-  | "VALIDADO"
-  | "OBSERVADO"
-  | "PAGADA"
-  | "VENCIDA"
-  | "EXONERADA";
+export type EstadoTaller =
+  | "ABIERTO_INSCRIPCIONES"
+  | "COMPLETO"
+  | "EN_CURSO"
+  | "FINALIZADO"
+  | "CANCELADO";
 
-/** Sesiones del taller P4 (RF-0202 a RF-0205). */
+/** Sesiones del taller P4 (spec v1.0 §6). La asistencia la registra el asesor. */
 export const estadoSesionEnum = pgEnum("estado_sesion", [
   "PROGRAMADA",
-  "ABIERTA",
+  "REPROGRAMADA",
   "REALIZADA",
   "CANCELADA",
 ]);
 
-export type EstadoSesion = "PROGRAMADA" | "ABIERTA" | "REALIZADA" | "CANCELADA";
+export type EstadoSesion = "PROGRAMADA" | "REPROGRAMADA" | "REALIZADA" | "CANCELADA";
 
-/** Asistencia por alumno (PENDIENTE solo con ventana abierta). */
+/** Asistencia por alumno: PENDIENTE al asignar; la marca el asesor. */
 export const estadoAsistenciaEnum = pgEnum("estado_asistencia", [
   "PENDIENTE",
   "PRESENTE",
@@ -119,16 +113,7 @@ export const estadoAsistenciaEnum = pgEnum("estado_asistencia", [
 
 export type EstadoAsistencia = "PENDIENTE" | "PRESENTE" | "FALTA" | "JUSTIFICADA";
 
-/** Cumplimiento de fase por alumno P6 (observada exige comentario). */
-export const estadoCumplimientoEnum = pgEnum("estado_cumplimiento", [
-  "PENDIENTE",
-  "CUMPLIDA",
-  "OBSERVADA",
-]);
-
-export type EstadoCumplimiento = "PENDIENTE" | "CUMPLIDA" | "OBSERVADA";
-
-/** Entregas de avances P6/P7 (se conserva el historial de versiones). */
+/** Estado de una versión entregada de un hito (P6b): nunca cambia tras revisarse. */
 export const estadoEntregaEnum = pgEnum("estado_entrega", ["ENTREGADA", "CONFORME", "OBSERVADA"]);
 
 export type EstadoEntrega = "ENTREGADA" | "CONFORME" | "OBSERVADA";
@@ -165,3 +150,69 @@ export const estadoConformidadDocumentoEnum = pgEnum("estado_conformidad_documen
 ]);
 
 export type EstadoConformidadDocumento = "PENDIENTE" | "CONFORME" | "OBSERVADO";
+// ── Módulo Taller de Tesis v1.0 (spec §6) — paridad con @pis/domain taller/estados.ts ──
+
+export const estadoTesistaTallerEnum = pgEnum("estado_tesista_taller", [
+  "EN_TALLER",
+  "PLAN_APROBADO",
+  "ASESORIA_CERRADA",
+  "RETIRADO",
+]);
+
+export const tipoHitoEnum = pgEnum("tipo_hito", [
+  "PLAN",
+  "AVANCE_1",
+  "AVANCE_2",
+  "AVANCE_3",
+  "AVANCE_4",
+  "BORRADOR_INTEGRADO",
+  "BORRADOR_FINAL",
+]);
+
+export const estadoHitoEnum = pgEnum("estado_hito", [
+  "NO_HABILITADO",
+  "HABILITADO",
+  "ENTREGADO",
+  "APROBADO",
+  "OBSERVADO",
+  "NO_ENTREGADO",
+]);
+
+export const estadoPensionEnum = pgEnum("estado_pension", [
+  "PENDIENTE",
+  "EN_REVISION",
+  "VALIDADA",
+  "OBSERVADA",
+  "VENCIDA",
+]);
+
+/** Cómo quedó validada una pensión (P9: comprobante o pago directo; D1: inscripción). */
+export const medioPensionEnum = pgEnum("medio_pension", [
+  "INSCRIPCION",
+  "COMPROBANTE",
+  "PAGO_DIRECTO",
+]);
+
+export const estadoComprobanteEnum = pgEnum("estado_comprobante", [
+  "EN_REVISION",
+  "VALIDADO",
+  "OBSERVADO",
+]);
+
+export const estadoRegistroFichaEnum = pgEnum("estado_registro_ficha", [
+  "SIN_REVISION",
+  "REVISADO",
+  "FIRMADO",
+]);
+
+export const tipoAlertaTallerEnum = pgEnum("tipo_alerta_taller", [
+  "FALTAS_CONSECUTIVAS",
+  "PLAN_NO_PRESENTADO",
+  "AVANCE_INCUMPLIDO",
+]);
+
+export const estadoAlertaTallerEnum = pgEnum("estado_alerta_taller", [
+  "ACTIVA",
+  "ATENDIDA",
+  "DESCARTADA",
+]);

@@ -29,6 +29,8 @@ export interface ContextoAcceso {
    * una solicitud), en lugar del correo genérico de activación.
    */
   correo?: (d: DestinatarioAcceso) => CorreoPayload;
+  /** Taller de Tesis: el asesor recibe su propio texto de activación. */
+  perfil?: PerfilAcceso;
 }
 
 /**
@@ -36,6 +38,9 @@ export interface ContextoAcceso {
  * clave) y los envía por correo. Invalida los enlaces anteriores sin usar del
  * mismo propósito. Solo usuarios activos.
  */
+/** Texto de bienvenida de la activación según a quién se le crea la cuenta. */
+export type PerfilAcceso = "TESISTA" | "ASESOR";
+
 export class EmitirAccesoUseCase {
   async execute(
     usuarioIds: readonly string[],
@@ -121,6 +126,23 @@ export function correoAcceso(
     };
   }
   const { codigoExpediente } = contexto;
+  if (contexto.perfil === "ASESOR") {
+    return {
+      para: [e.email],
+      aParticipantes: false,
+      asunto: "Activa tu acceso al Sistema de Titulación FIPS",
+      titulo: "Tu acceso como asesor está listo",
+      etiqueta: "Activación de cuenta",
+      variante: "exito",
+      saludo: `Hola, ${e.nombres}:`,
+      texto:
+        "La Secretaría del Taller de Tesis te registró como asesor. Crea tu clave para gestionar tu taller, registrar la asistencia y revisar los avances de tus tesistas.",
+      datos: [{ etiqueta: "Usuario (DNI)", valor: e.dni }],
+      enlace,
+      textoEnlace: "Crear mi clave",
+      nota: vigencia,
+    };
+  }
   return {
     para: [e.email],
     aParticipantes: false,
