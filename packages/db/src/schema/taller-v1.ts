@@ -481,6 +481,32 @@ export const retirosTaller = pgTable("retiros_taller", {
 
 // ── Encuestas anónimas (P14, P14b, §15) ────────────────────────────────
 
+/**
+ * Lanzamiento de la encuesta a un taller (pedido del cliente): el
+ * Administrador elige la fecha y el plazo en días. El proceso diario avisa a
+ * los alumnos (campana y correo) el día del lanzamiento; `avisado_at` evita
+ * repetir el aviso.
+ */
+export const encuestaLanzamientos = pgTable(
+  "encuesta_lanzamientos",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tallerId: uuid("taller_id")
+      .notNull()
+      .references(() => talleres.id),
+    fechaLanzamiento: date("fecha_lanzamiento", { mode: "string" }).notNull(),
+    dias: integer("dias").notNull(),
+    fechaLimite: date("fecha_limite", { mode: "string" }).notNull(),
+    avisadoAt: timestamp("avisado_at", { withTimezone: true }),
+    ...creado,
+  },
+  (t) => [
+    index("encuesta_lanzamientos_taller_idx").on(t.tallerId, t.fechaLanzamiento),
+    check("encuesta_lanzamientos_dias_ck", sql`${t.dias} between 1 and 30`),
+    check("encuesta_lanzamientos_fechas_ck", sql`${t.fechaLimite} >= ${t.fechaLanzamiento}`),
+  ],
+);
+
 export const encuestaPreguntas = pgTable("encuesta_preguntas", {
   id: uuid("id").primaryKey().defaultRandom(),
   texto: text("texto").notNull(),
@@ -504,6 +530,8 @@ export const encuestaRespuestas = pgTable(
       .notNull()
       .references(() => usuarios.id),
     periodo: varchar("periodo", { length: 32 }).notNull(),
+    /** Lanzamiento respondido (null en respuestas anteriores a los lanzamientos). */
+    lanzamientoId: uuid("lanzamiento_id").references(() => encuestaLanzamientos.id),
     comentario: text("comentario"),
   },
   (t) => [index("encuesta_respuestas_asesor_idx").on(t.asesorId, t.periodo)],
@@ -537,8 +565,17 @@ export const encuestaParticipaciones = pgTable(
       .notNull()
       .references(() => usuarios.id),
     periodo: varchar("periodo", { length: 32 }).notNull(),
+    lanzamientoId: uuid("lanzamiento_id").references(() => encuestaLanzamientos.id),
   },
-  (t) => [primaryKey({ columns: [t.tallerId, t.alumnoId, t.periodo] })],
+  (t) => [
+    // Una respuesta por lanzamiento; las anteriores a los lanzamientos, una por período.
+    uniqueIndex("encuesta_participaciones_lanzamiento_uq")
+      .on(t.lanzamientoId, t.alumnoId)
+      .where(sql`${t.lanzamientoId} is not null`),
+    uniqueIndex("encuesta_participaciones_periodo_uq")
+      .on(t.tallerId, t.alumnoId, t.periodo)
+      .where(sql`${t.lanzamientoId} is null`),
+  ],
 );
 
 export type Feriado = typeof feriados.$inferSelect;
@@ -554,4 +591,5 @@ export type PensionTaller = typeof pensionesTaller.$inferSelect;
 export type PensionAlumno = typeof pensionesAlumno.$inferSelect;
 export type ComprobantePension = typeof comprobantesPension.$inferSelect;
 export type AlertaTaller = typeof alertasTaller.$inferSelect;
+export type EncuestaLanzamiento = typeof encuestaLanzamientos.$inferSelect;
 export type RetiroTaller = typeof retirosTaller.$inferSelect;

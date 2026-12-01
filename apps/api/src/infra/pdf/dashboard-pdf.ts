@@ -263,15 +263,43 @@ export async function renderDashboardPdf(
     },
   ]);
 
+  titulo("Satisfacción de los inscritos (encuesta 1 a 5)");
+  if (d.encuestas.visible && d.encuestas.promedio !== null) {
+    barras([
+      {
+        etiqueta: "Promedio general",
+        valor: d.encuestas.promedio,
+        max: 5,
+        texto: `${d.encuestas.promedio} / 5 (${d.encuestas.porcentaje} %)`,
+        color: SERIES[0] ?? TINTA,
+      },
+      ...d.encuestas.preguntas.map((q) => ({
+        etiqueta: q.texto.length > 30 ? `${q.texto.slice(0, 29)}…` : q.texto,
+        valor: q.promedio ?? 0,
+        max: 5,
+        texto: q.promedio === null ? "—" : `${q.promedio} / 5`,
+        color: SERIES[0] ?? TINTA,
+      })),
+    ]);
+  } else
+    escribir(
+      `${d.encuestas.respuestas} respuesta(s): el promedio se muestra desde ${d.encuestas.minimo} respuestas (anonimato).`,
+      { size: 9, color: TINTA2 },
+    );
+  escribir(`Respondieron ${d.encuestas.respuestas} de ${d.encuestas.invitados} inscritos.`, {
+    size: 9,
+    color: TINTA2,
+  });
+
   if (d.comparacion.length) {
     titulo("Comparación por taller");
     escribir(
-      "Taller · proyectos/cupo · asistencia · planes aprobados · pensiones con deuda · alertas",
+      "Taller · proyectos/cupo · asistencia · planes aprobados · pensiones con deuda · alertas · satisfacción",
       { size: 8, font: bold, color: TINTA2 },
     );
     for (const t of d.comparacion)
       escribir(
-        `${t.nombre} (${t.estado.replace(/_/g, " ").toLowerCase()}) · ${t.proyectos}/${t.cupo} · ${t.asistencia === null ? "—" : `${t.asistencia} %`} · ${t.planesAprobados} · ${t.vencidas} · ${t.alertas}`,
+        `${t.nombre} (${t.estado.replace(/_/g, " ").toLowerCase()}) · ${t.proyectos}/${t.cupo} · ${t.asistencia === null ? "—" : `${t.asistencia} %`} · ${t.planesAprobados} · ${t.vencidas} · ${t.alertas} · ${t.satisfaccion === null ? "—" : `${t.satisfaccion}/5`}`,
         { size: 9 },
       );
   }

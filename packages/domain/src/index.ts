@@ -25,6 +25,7 @@ export * from "./solicitud/solicitud.aggregate.js";
 export * from "./taller/asesores.js";
 export * from "./taller/calendario.js";
 export * from "./taller/configuracion.js";
+export * from "./taller/encuestas.js";
 export * from "./taller/estados.js";
 export * from "./taller/fechas-civiles.js";
 export * from "./taller/parametros.js";

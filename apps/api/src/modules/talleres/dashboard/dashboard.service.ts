@@ -2,6 +2,9 @@ import type { DashboardTallerDTO, FiltrosDashboard } from "@pis/contracts";
 import {
   alertasTaller,
   type DbExecutor,
+  encuestaPreguntas,
+  encuestaPuntajes,
+  encuestaRespuestas,
   entregasHito,
   gruposHorario,
   hitosProyecto,
@@ -20,9 +23,11 @@ import {
   ESTADOS_TESISTA_ACTIVO,
   HITOS_TALLER,
   porcentajeAsistenciaCurso,
+  porcentajeSatisfaccion,
+  promedioPuntaje,
   type RegistroAsistenciaCurso,
 } from "@pis/domain";
-import { and, asc, desc, eq, inArray, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, ne, type SQL } from "drizzle-orm";
 import { leerParametrosTaller } from "../../taller-config/taller-config.repository.js";
 import { tieneDeuda } from "../pagos/pagos.repository.js";
 
@@ -99,6 +104,15 @@ export async function dashboardTaller(
     },
     alertas: [],
     sesiones: { realizadas: 0, total: 0 },
+    encuestas: {
+      respuestas: 0,
+      invitados: 0,
+      minimo: p.minimoRespuestasEncuesta,
+      visible: false,
+      promedio: null,
+      porcentaje: null,
+      preguntas: [],
+    },
     comparacion: [],
   };
   if (ids.length === 0) return vacio;
@@ -364,6 +378,93 @@ export async function dashboardTaller(
       realizadas: sesiones.filter((s) => s.estado === "REALIZADA").length,
       total: sesiones.length,
     },
-    comparacion,
+    encuestas: await satisfaccion(tx, ids, p.minimoRespuestasEncuesta),
+    comparacion: await conSatisfaccion(tx, comparacion, p.minimoRespuestasEncuesta),
   };
+}
+
+/**
+ * Satisfacción de los inscritos (encuesta anónima 1–5). Se agrupa por
+ * taller, nunca por alumno ni grupo; bajo el mínimo de respuestas no se
+ * muestra el promedio (alguien podría deducir quién respondió).
+ */
+async function puntajesDe(tx: DbExecutor, ids: readonly string[]) {
+  if (ids.length === 0) return [];
+  return tx
+    .select({
+      tallerId: encuestaRespuestas.tallerId,
+      respuestaId: encuestaRespuestas.id,
+      preguntaId: encuestaPuntajes.preguntaId,
+      puntaje: encuestaPuntajes.puntaje,
+    })
+    .from(encuestaRespuestas)
+    .innerJoin(encuestaPuntajes, eq(encuestaPuntajes.respuestaId, encuestaRespuestas.id))
+    .where(inArray(encuestaRespuestas.tallerId, [...ids]));
+}
+
+async function satisfaccion(
+  tx: DbExecutor,
+  ids: readonly string[],
+  minimo: number,
+): Promise<DashboardTallerDTO["encuestas"]> {
+  const filas = await puntajesDe(tx, ids);
+  const respuestas = new Set(filas.map((f) => f.respuestaId)).size;
+  const invitados = ids.length
+    ? (
+        await tx
+          .select({ alumnoId: proyectoTesistas.alumnoId })
+          .from(proyectoTesistas)
+          .innerJoin(proyectosTaller, eq(proyectosTaller.id, proyectoTesistas.proyectoId))
+          .where(
+            and(
+              inArray(proyectosTaller.tallerId, [...ids]),
+              ne(proyectoTesistas.estado, "RETIRADO"),
+            ),
+          )
+      ).length
+    : 0;
+  const visible = respuestas >= minimo;
+  const prom = visible ? promedioPuntaje(filas.map((f) => f.puntaje)) : null;
+  const preguntas = visible
+    ? await tx
+        .select({ id: encuestaPreguntas.id, texto: encuestaPreguntas.texto })
+        .from(encuestaPreguntas)
+        .orderBy(asc(encuestaPreguntas.orden))
+    : [];
+  return {
+    respuestas,
+    invitados,
+    minimo,
+    visible,
+    promedio: prom,
+    porcentaje: porcentajeSatisfaccion(prom),
+    preguntas: preguntas
+      .filter((q) => filas.some((f) => f.preguntaId === q.id))
+      .map((q) => ({
+        texto: q.texto,
+        promedio: promedioPuntaje(filas.filter((f) => f.preguntaId === q.id).map((f) => f.puntaje)),
+      })),
+  };
+}
+
+async function conSatisfaccion(
+  tx: DbExecutor,
+  comparacion: Array<
+    Omit<DashboardTallerDTO["comparacion"][number], "satisfaccion" | "respuestasEncuesta">
+  >,
+  minimo: number,
+): Promise<DashboardTallerDTO["comparacion"]> {
+  const filas = await puntajesDe(
+    tx,
+    comparacion.map((c) => c.tallerId),
+  );
+  return comparacion.map((c) => {
+    const propias = filas.filter((f) => f.tallerId === c.tallerId);
+    const respuestas = new Set(propias.map((f) => f.respuestaId)).size;
+    return {
+      ...c,
+      respuestasEncuesta: respuestas,
+      satisfaccion: respuestas >= minimo ? promedioPuntaje(propias.map((f) => f.puntaje)) : null,
+    };
+  });
 }

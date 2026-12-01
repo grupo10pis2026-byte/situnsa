@@ -1,6 +1,7 @@
 import { CheckCircle2, Lock, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { useMiEncuesta, useResponderEncuesta, useResultadosEncuesta } from "../api/encuestas.js";
+import { fechaLarga } from "../api/taller.js";
 import { AppShell } from "../components/layout/app-shell.js";
 import { Button } from "../components/ui/button.js";
 import { Card, CardEncabezado } from "../components/ui/card.js";
@@ -45,7 +46,9 @@ export function EncuestaPage() {
         <Card>
           <CardEncabezado
             titulo={`Asesor: ${e.asesor ?? "—"}`}
-            descripcion={`${e.taller?.nombre ?? ""} · período ${e.periodo ?? ""}`}
+            descripcion={`${e.taller?.nombre ?? ""} · período ${e.periodo ?? ""}${
+              e.fechaLimite ? ` · puedes responder hasta el ${fechaLarga(e.fechaLimite)}` : ""
+            }`}
           />
           <form
             className="space-y-5 p-4 md:p-5"
@@ -69,7 +72,7 @@ export function EncuestaPage() {
             <p className="flex items-center gap-2 rounded-lg bg-blue-50 p-3 text-sm text-blue-900">
               <ShieldCheck size={16} />
               Es anónima: tu respuesta no guarda tu nombre ni la hora. Solo se registra que ya
-              participaste.
+              participaste. Si prefieres no responder, no pasa nada.
             </p>
             {e.preguntas.map((p, i) => (
               <fieldset key={p.id} className="space-y-2">

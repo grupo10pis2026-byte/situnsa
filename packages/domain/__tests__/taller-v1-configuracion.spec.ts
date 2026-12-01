@@ -17,7 +17,7 @@ import {
 
 describe("parámetros del taller (P16)", () => {
   it("cada parámetro tiene metadatos y su valor por defecto es válido", () => {
-    expect(CLAVES_PARAMETROS_TALLER).toHaveLength(15);
+    expect(CLAVES_PARAMETROS_TALLER).toHaveLength(16);
     for (const clave of CLAVES_PARAMETROS_TALLER) {
       expect(DEFINICION_PARAMETROS_TALLER[clave].etiqueta.length).toBeGreaterThan(5);
       expect(validarParametroTaller(clave, PARAMETROS_TALLER_DEFECTO[clave]).ok).toBe(true);

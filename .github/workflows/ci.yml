@@ -92,7 +92,7 @@ jobs:
           done
           cat "$RUNNER_TEMP/api.log"
           exit 1
-      - run: pnpm --filter pis-e2e test flujo-titulacion taller-configuracion asesores talleres.api proyectos.api taller-seguimiento taller-adenda12
+      - run: pnpm --filter pis-e2e test flujo-titulacion taller-configuracion asesores talleres.api proyectos.api taller-seguimiento taller-adenda12 taller-encuestas
       - run: >-
           pnpm --filter pis-e2e test analisis-documental --grep "API: permisos"
       # Pruebas de interfaz del Taller (#7, #11, #18/#19, #24): web con proxy a la API.

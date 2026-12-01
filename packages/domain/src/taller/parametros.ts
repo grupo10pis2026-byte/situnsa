@@ -39,6 +39,8 @@ export interface ParametrosTaller {
   retiroLiberaCupo: boolean;
   /** §9 P14b (propuesta) Mínimo de respuestas para mostrar resultados. */
   minimoRespuestasEncuesta: number;
+  /** Encuestas (pedido del cliente): días que tiene el alumno para responder. */
+  diasPlazoEncuesta: number;
   /** §9 P2 (POR CONFIRMAR) Si el contador "n de 24" no coincide, solo avisa. */
   calendarioIncompletoBloquea: boolean;
 }
@@ -58,6 +60,7 @@ export const PARAMETROS_TALLER_DEFECTO: Readonly<ParametrosTaller> = Object.free
   advertenciasPlanBloquean: false,
   retiroLiberaCupo: false,
   minimoRespuestasEncuesta: 5,
+  diasPlazoEncuesta: 5,
   calendarioIncompletoBloquea: false,
 });
 
@@ -180,6 +183,14 @@ export const DEFINICION_PARAMETROS_TALLER: Readonly<
     min: 1,
     max: 100,
     unidad: "respuestas",
+  },
+  diasPlazoEncuesta: {
+    etiqueta: "Días para responder una encuesta (plazo por defecto al lanzarla)",
+    origen: "Pedido del cliente: encuestas con fecha límite",
+    decision: "5 días contando el día del lanzamiento; si el alumno no responde, no pasa nada.",
+    min: 1,
+    max: 30,
+    unidad: "días",
   },
   calendarioIncompletoBloquea: {
     etiqueta: "Impedir guardar un taller si las sesiones no suman el total",
