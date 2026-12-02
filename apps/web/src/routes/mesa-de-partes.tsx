@@ -350,8 +350,12 @@ export function MesaDePartesPage() {
       setErrorGlobal("El DNI del Participante 1 debe tener exactamente 8 dígitos numéricos");
       return false;
     }
-    if (p1.cui.trim() && !/^\d{8}$/.test(p1.cui.trim())) {
-      setErrorGlobal("El CUI del Participante 1 debe tener exactamente 8 dígitos numéricos");
+    if (!/^\d{8}$/.test(p1.cui.trim())) {
+      setErrorGlobal(
+        p1.cui.trim()
+          ? "El CUI del Participante 1 debe tener exactamente 8 dígitos numéricos"
+          : "Complete el CUI del Participante 1 (obligatorio)",
+      );
       return false;
     }
     if (!p1.email.trim() || !p1.email.trim().toLowerCase().endsWith("@unsa.edu.pe")) {
@@ -374,8 +378,12 @@ export function MesaDePartesPage() {
         setErrorGlobal("El DNI del Participante 2 debe tener exactamente 8 dígitos numéricos");
         return false;
       }
-      if (p2.cui.trim() && !/^\d{8}$/.test(p2.cui.trim())) {
-        setErrorGlobal("El CUI del Participante 2 debe tener exactamente 8 dígitos numéricos");
+      if (!/^\d{8}$/.test(p2.cui.trim())) {
+        setErrorGlobal(
+          p2.cui.trim()
+            ? "El CUI del Participante 2 debe tener exactamente 8 dígitos numéricos"
+            : "Complete el CUI del Participante 2 (obligatorio)",
+        );
         return false;
       }
       if (!p2.email.trim() || !p2.email.trim().toLowerCase().endsWith("@unsa.edu.pe")) {
@@ -437,7 +445,7 @@ export function MesaDePartesPage() {
           nombres: p1.nombres.trim(),
           apellidos: p1.apellidos.trim(),
           dni: p1.dni.trim(),
-          cui: p1.cui.trim() || undefined,
+          cui: p1.cui.trim(),
           email: p1.email.trim().toLowerCase(),
           telefono: p1.telefono.trim() || undefined,
           nacionalidad: p1.nacionalidad.trim() || "Peruana",
@@ -450,7 +458,7 @@ export function MesaDePartesPage() {
                 nombres: p2.nombres.trim(),
                 apellidos: p2.apellidos.trim(),
                 dni: p2.dni.trim(),
-                cui: p2.cui.trim() || undefined,
+                cui: p2.cui.trim(),
                 email: p2.email.trim().toLowerCase(),
                 telefono: p2.telefono.trim() || undefined,
                 nacionalidad: p2.nacionalidad.trim() || "Peruana",
@@ -827,7 +835,7 @@ export function MesaDePartesPage() {
                       onChange={(e) => setP1({ ...p1, dni: e.target.value.replace(/\D/g, "") })}
                     />
                   </Field>
-                  <Field etiqueta="CUI (8 dígitos, opcional)">
+                  <Field etiqueta="CUI (8 dígitos)">
                     <input
                       className="h-9 w-full rounded-lg border border-slate-300 px-3 text-xs font-mono text-grafito-900 shadow-card focus:border-navy-800 focus:outline-none"
                       maxLength={8}
@@ -929,7 +937,7 @@ export function MesaDePartesPage() {
                         onChange={(e) => setP2({ ...p2, dni: e.target.value.replace(/\D/g, "") })}
                       />
                     </Field>
-                    <Field etiqueta="CUI (8 dígitos, opcional)">
+                    <Field etiqueta="CUI (8 dígitos)">
                       <input
                         className="h-9 w-full rounded-lg border border-slate-300 px-3 text-xs font-mono text-grafito-900 shadow-card focus:border-navy-800 focus:outline-none"
                         maxLength={8}

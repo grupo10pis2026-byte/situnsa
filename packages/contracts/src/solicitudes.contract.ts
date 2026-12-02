@@ -25,13 +25,11 @@ export const ParticipanteSolicitudInputSchema = z.object({
     .string()
     .trim()
     .regex(/^\d{8}$/, "DNI debe tener exactamente 8 dígitos"),
+  // Obligatorio en el registro de Mesa de Partes (antes opcional).
   cui: z
-    .string()
+    .string({ required_error: "El CUI es obligatorio" })
     .trim()
-    .refine((val) => val === "" || /^\d{8}$/.test(val), {
-      message: "El CUI debe tener exactamente 8 dígitos numéricos",
-    })
-    .optional(),
+    .regex(/^\d{8}$/, "El CUI debe tener exactamente 8 dígitos numéricos"),
   email: z
     .string()
     .trim()
@@ -150,12 +148,11 @@ export const ActualizarDatosMenoresSchema = z.object({
         id: z.string().uuid(),
         nombres: z.string().trim().min(2, "Nombres mínimos 2 caracteres").max(160).optional(),
         apellidos: z.string().trim().min(2, "Apellidos mínimos 2 caracteres").max(160).optional(),
+        // Omitirlo conserva el valor; no se admite vaciarlo (el CUI es obligatorio).
         cui: z
           .string()
           .trim()
-          .refine((val) => val === "" || /^\d{8}$/.test(val), {
-            message: "El CUI debe tener exactamente 8 dígitos numéricos",
-          })
+          .regex(/^\d{8}$/, "El CUI debe tener exactamente 8 dígitos numéricos")
           .optional(),
         telefono: z
           .string()
