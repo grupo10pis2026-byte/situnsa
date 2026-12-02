@@ -5,6 +5,7 @@ import {
   documentos,
   documentosGenerados,
   expedientes,
+  gruposDocumentos,
   mensajes,
   subetapas,
   usuarios,
@@ -21,7 +22,7 @@ import {
   type Semaforo,
   TOTAL_SUBETAPAS,
 } from "@pis/domain";
-import { and, asc, eq, inArray, ne, or, type SQL } from "drizzle-orm";
+import { and, asc, count, eq, inArray, ne, or, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { etapaEnExpediente, nombreAgregado, type Variante } from "../formatos/catalogo-formatos.js";
 import { catalogoVigente } from "../formatos/formatos.repository.js";
@@ -520,6 +521,24 @@ export interface ResumenRow {
   estado: EstadoLiteral;
   avancePct: number;
   updatedAt: string;
+  gruposDocumentos: number;
+}
+
+/** Agrega el número de grupos de documentos, en una sola consulta para la página. */
+async function conGrupos(db: DbExecutor, filas: ResumenRow[]): Promise<ResumenRow[]> {
+  if (filas.length === 0) return filas;
+  const totales = await db
+    .select({ expedienteId: gruposDocumentos.expedienteId, total: count() })
+    .from(gruposDocumentos)
+    .where(
+      inArray(
+        gruposDocumentos.expedienteId,
+        filas.map((f) => f.id),
+      ),
+    )
+    .groupBy(gruposDocumentos.expedienteId);
+  const porExpediente = new Map(totales.map((t) => [t.expedienteId, t.total]));
+  return filas.map((f) => ({ ...f, gruposDocumentos: porExpediente.get(f.id) ?? 0 }));
 }
 
 /** Alcance del listado (permissions-matrix RN-06/RN-07). */
@@ -612,6 +631,7 @@ export async function listarExpedientes(
       estado: row.estado as EstadoLiteral,
       avancePct: av.pct,
       updatedAt: row.updatedAt.toISOString(),
+      gruposDocumentos: 0,
     };
   });
 
@@ -655,5 +675,6 @@ export async function listarExpedientes(
   const page = Math.max(filtros.page ?? 1, 1);
   const limit = Math.min(Math.max(filtros.limit ?? 20, 1), 100);
   const total = items.length;
-  return { items: items.slice((page - 1) * limit, page * limit), total, page, limit, resumen };
+  const pagina = items.slice((page - 1) * limit, page * limit);
+  return { items: await conGrupos(db, pagina), total, page, limit, resumen };
 }

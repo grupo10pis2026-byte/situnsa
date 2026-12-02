@@ -36,6 +36,10 @@ import {
   useModoVistaDocumentos,
 } from "../components/domain/documentos/lista-documentos.js";
 import { PanelDocumentos } from "../components/domain/documentos/panel-documentos.js";
+import {
+  BotonDescargarGrupos,
+  GruposDocumentosTab,
+} from "../components/domain/grupos-documentos.js";
 import { MenuFechasDocumentos } from "../components/domain/menu-fechas-documentos.js";
 import { ModalModificarFormato } from "../components/domain/modal-modificar-formato.js";
 import { ModalVistaPreviaFormato } from "../components/domain/modal-vista-previa-formato.js";
@@ -52,7 +56,7 @@ import { Tab, TabPanel, Tabs, TabsLista } from "../components/ui/tabs.js";
 import { useToast } from "../components/ui/toast.js";
 import { cn } from "../utils/cn.js";
 
-type TabId = "datos" | "e1" | "e2" | "resumen";
+type TabId = "datos" | "e1" | "e2" | "grupos" | "resumen";
 
 /** Estados desde los que el área puede observar el expediente (state-machine.md). */
 const OBSERVABLES = new Set([
@@ -219,6 +223,9 @@ export function ExpedienteDetallePage() {
         titulo={`Expediente ${d.codigo}`}
         descripcion={`${nombreTesista} · ${d.programa}`}
         migas={[{ etiqueta: "Expedientes", href: "/admin" }, { etiqueta: d.codigo }]}
+        acciones={
+          staff ? <BotonDescargarGrupos codigo={d.codigo} expedienteId={d.id} /> : undefined
+        }
         insignia={
           <>
             <StatusBadge estado={d.estado} />
@@ -260,6 +267,7 @@ export function ExpedienteDetallePage() {
           <Tab value="datos">Datos</Tab>
           <Tab value="e1">Documentos Etapa 01</Tab>
           <Tab value="e2">Documentos Etapa 02</Tab>
+          {staff && <Tab value="grupos">Grupos de documentos</Tab>}
           <Tab value="resumen">Resumen del Trámite</Tab>
         </TabsLista>
         <TabPanel value="datos">
@@ -293,6 +301,11 @@ export function ExpedienteDetallePage() {
         <TabPanel value="e2">
           <DocumentosTab etapa="E2" detalle={d} items={e2} staff={staff} />
         </TabPanel>
+        {staff && (
+          <TabPanel value="grupos">
+            <GruposDocumentosTab detalle={d} editable={staff} />
+          </TabPanel>
+        )}
         <TabPanel value="resumen">
           <ResumenTab detalle={d} />
         </TabPanel>

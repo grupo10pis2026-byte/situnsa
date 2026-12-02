@@ -6,6 +6,7 @@ import { configuracionContract } from "./configuracion.contract.js";
 import { documentosContract } from "./documentos.contract.js";
 import { expedientesContract } from "./expedientes.contract.js";
 import { formatosContract } from "./formatos.contract.js";
+import { gruposDocumentosContract } from "./grupos-documentos.contract.js";
 import { gruposContract, reportesContract } from "./grupos-pagos.contract.js";
 import { numeracionContract } from "./numeracion.contract.js";
 import { programasContract } from "./programas.contract.js";
@@ -36,6 +37,7 @@ export const appContract = c.router({
   programas: programasContract,
   formatos: formatosContract,
   numeracion: numeracionContract,
+  gruposDocumentos: gruposDocumentosContract,
   health: {
     method: "GET",
     path: "/api/health",
@@ -54,6 +56,7 @@ export * from "./documentos.contract.js";
 export * from "./enums.js";
 export * from "./expedientes.contract.js";
 export * from "./formatos.contract.js";
+export * from "./grupos-documentos.contract.js";
 export * from "./grupos-pagos.contract.js";
 export * from "./numeracion.contract.js";
 export * from "./programas.contract.js";
