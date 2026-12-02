@@ -18,7 +18,7 @@ import {
   User,
   Users,
 } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { formatoMesaDePartesUrl, useFormatosMesaDePartes } from "../api/formatos.js";
 import { crearSolicitudPublica } from "../api/solicitudes.js";
 import { Button } from "../components/ui/button.js";
@@ -31,6 +31,9 @@ import { TextareaCorrector } from "../components/ui/textarea-corrector.js";
 import { LandingPage } from "./landing.js";
 
 type Modalidad = "TESIS" | "TRABAJO_ACADEMICO" | "ARTICULO";
+
+/** Soporte general de la UNSA (no de SITUNSA) para crear o activar el correo institucional. */
+const CORREO_SOPORTE_UNSA = "soportecorreo@unsa.edu.pe";
 
 interface DatosParticipante {
   nombres: string;
@@ -92,6 +95,7 @@ export function MesaDePartesPage() {
   // Paso 2: Participantes
   const [p1, setP1] = useState<DatosParticipante>({ ...participanteInicial });
   const [p2, setP2] = useState<DatosParticipante>({ ...participanteInicial });
+  const idCorreo = useId();
 
   // Paso 3: Documentos (formatos en blanco gestionados en «Gestión de formatos» › Mesa de Partes)
   const formatosMP = useFormatosMesaDePartes(cantidadTesistas);
@@ -177,8 +181,7 @@ export function MesaDePartesPage() {
                 texto: "Manual de Procedimientos: Pagos UNSAPay",
                 url: "https://fips.unsa.edu.pe/usefc/pagos-unsapay/",
               },
-              correoSoporte:
-                "En caso de no poder ingresar a su correo institucional, solicite soporte a: soportecorreo@unsa.edu.pe",
+              correoSoporte: `En caso de no poder ingresar a su correo institucional, solicite soporte a: ${CORREO_SOPORTE_UNSA}`,
             },
           },
         ]
@@ -838,8 +841,13 @@ export function MesaDePartesPage() {
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <Field etiqueta="Correo Institucional UNSA">
+                  <Field
+                    etiqueta="Correo Institucional UNSA"
+                    guia={<GuiaCorreoInstitucional />}
+                    htmlFor={`${idCorreo}-1`}
+                  >
                     <input
+                      id={`${idCorreo}-1`}
                       className="h-9 w-full rounded-lg border border-slate-300 px-3 text-xs text-grafito-900 shadow-card focus:border-navy-800 focus:outline-none"
                       placeholder="estudiante@unsa.edu.pe"
                       type="email"
@@ -935,8 +943,13 @@ export function MesaDePartesPage() {
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <Field etiqueta="Correo Institucional UNSA">
+                    <Field
+                      etiqueta="Correo Institucional UNSA"
+                      guia={<GuiaCorreoInstitucional />}
+                      htmlFor={`${idCorreo}-2`}
+                    >
                       <input
+                        id={`${idCorreo}-2`}
                         className="h-9 w-full rounded-lg border border-slate-300 px-3 text-xs text-grafito-900 shadow-card focus:border-navy-800 focus:outline-none"
                         placeholder="segundo_estudiante@unsa.edu.pe"
                         type="email"
@@ -1230,6 +1243,29 @@ function EnlaceFormato({ formato, texto }: { formato: FormatoPublicoDTO; texto: 
       <Download size={12} className="text-blue-600" />
       {texto}
     </a>
+  );
+}
+
+/** Consulta del campo «Correo Institucional UNSA» (Paso 2: Participantes). */
+function GuiaCorreoInstitucional() {
+  return (
+    <>
+      <div className="flex items-start gap-1.5">
+        <Info size={14} className="mt-0.5 shrink-0 text-navy-800" />
+        <span className="leading-relaxed">
+          Registre su correo <strong>@unsa.edu.pe</strong>: a él llegarán los avisos del trámite. Su
+          cuenta en SITUNSA la activa el área de titulación al revisar su solicitud; no necesita
+          crearla.
+        </span>
+      </div>
+      <div className="flex flex-wrap items-center gap-1.5 pl-5 text-[11px] font-semibold text-slate-800">
+        <Mail size={13} className="text-blue-700" />
+        <span>¿Aún no tiene correo institucional o no puede activarlo? Escriba a:</span>
+        <a href={`mailto:${CORREO_SOPORTE_UNSA}`} className="underline hover:text-navy-950">
+          {CORREO_SOPORTE_UNSA}
+        </a>
+      </div>
+    </>
   );
 }
 

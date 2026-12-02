@@ -1,15 +1,24 @@
-import type { ReactNode } from "react";
+import { HelpCircle } from "lucide-react";
+import { type ReactNode, useId, useState } from "react";
 import { cn } from "../../utils/cn.js";
+
+const claseEtiqueta = "text-[11px] font-bold tracking-wider text-grafito-600 uppercase";
 
 /**
  * Field: etiqueta + control + ayuda/error con espaciado coherente.
  * Estandariza los formularios (antes cada vista inventaba su label).
+ *
+ * `guia` agrega el icono de ayuda (como en `Dropzone`) que despliega una
+ * consulta con enlaces o correos. Con guía la raíz deja de ser `<label>`
+ * (un botón dentro capturaría el clic de la etiqueta): pasar `htmlFor` y el
+ * mismo `id` en el control para conservar la asociación accesible.
  */
 export function Field({
   etiqueta,
   htmlFor,
   ayuda,
   error,
+  guia,
   children,
   className,
 }: {
@@ -17,21 +26,58 @@ export function Field({
   htmlFor?: string;
   ayuda?: string;
   error?: string;
+  guia?: ReactNode;
   children: ReactNode;
   className?: string;
 }) {
+  const idGuia = useId();
+  const [guiaAbierta, setGuiaAbierta] = useState(false);
+
+  const pie = error ? (
+    <span className="mt-1 block text-xs font-medium text-red-700">{error}</span>
+  ) : ayuda ? (
+    <span className="mt-1 block text-xs text-grafito-600">{ayuda}</span>
+  ) : null;
+
+  if (!guia) {
+    return (
+      <label className={cn("block", className)} htmlFor={htmlFor}>
+        <span className={cn("mb-1 block", claseEtiqueta)}>{etiqueta}</span>
+        {children}
+        {pie}
+      </label>
+    );
+  }
+
   return (
-    <label className={cn("block", className)} htmlFor={htmlFor}>
-      <span className="mb-1 block text-[11px] font-bold tracking-wider text-grafito-600 uppercase">
-        {etiqueta}
-      </span>
-      {children}
-      {error ? (
-        <span className="mt-1 block text-xs font-medium text-red-700">{error}</span>
-      ) : ayuda ? (
-        <span className="mt-1 block text-xs text-grafito-600">{ayuda}</span>
+    <div className={cn("block", className)}>
+      <div className="mb-1 flex items-center gap-1.5">
+        <label className={claseEtiqueta} htmlFor={htmlFor}>
+          {etiqueta}
+        </label>
+        <button
+          aria-controls={idGuia}
+          aria-expanded={guiaAbierta}
+          aria-label={`Ayuda: ${etiqueta}`}
+          className="rounded p-0.5 text-slate-400 transition-colors hover:text-navy-950"
+          onClick={() => setGuiaAbierta((v) => !v)}
+          title="Ver ayuda"
+          type="button"
+        >
+          <HelpCircle size={14} />
+        </button>
+      </div>
+      {guiaAbierta ? (
+        <div
+          className="mb-1.5 space-y-1.5 rounded-lg bg-slate-50 p-3 text-xs text-slate-700"
+          id={idGuia}
+        >
+          {guia}
+        </div>
       ) : null}
-    </label>
+      {children}
+      {pie}
+    </div>
   );
 }
 
