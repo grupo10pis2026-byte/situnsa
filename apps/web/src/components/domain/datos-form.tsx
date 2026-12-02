@@ -5,8 +5,10 @@ import {
   ETIQUETAS_MODALIDAD_FINAL,
   modalidadAEtiqueta,
 } from "@pis/domain/dist/expediente/modalidades.js";
-import { ClipboardList, FileSignature, FileText, Users } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { ClipboardList, ExternalLink, FileSignature, FileText, Info, Users } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
+import { useAutoridades } from "../../api/autoridades.js";
 import { useProgramas } from "../../api/catalogos.js";
 import { type GuardadoEstado, useActualizarDatos } from "../../api/expedientes.js";
 import { cn } from "../../utils/cn.js";
@@ -31,8 +33,59 @@ interface DefCampo {
     | "area"
     | "modalidad"
     | "modalidad-final"
-    | "programas";
+    | "programas"
+    | "select-presidente"
+    | "select-asesor"
+    | "select-secretario"
+    | "select-coasesor"
+    | "select-suplente";
   lectura?: string;
+}
+
+function AutoridadSelect({
+  label,
+  tipo,
+  opcional = false,
+  value,
+  onChange,
+}: {
+  label: string;
+  tipo?: "PRESIDENTE" | "SECRETARIO" | "ASESOR" | "CO_ASESOR" | "TODOS";
+  opcional?: boolean;
+  value: string;
+  onChange?: ((v: string) => void) | undefined;
+}) {
+  const query = useAutoridades(
+    tipo && tipo !== "TODOS" ? { tipo, activo: "true" } : { activo: "true" },
+  );
+  const items = query.data ?? [];
+
+  const opciones = items.map((a) => {
+    const texto = `${a.grado ? `${a.grado.trim()} ` : ""}${a.nombres.trim()} ${a.apellidos.trim()}`.toUpperCase();
+    return { id: a.id, texto };
+  });
+
+  const normalizar = (s: string) => s.trim().toUpperCase();
+  const valorNormalizado = normalizar(value);
+  const estaEnOpciones = opciones.some((o) => normalizar(o.texto) === valorNormalizado);
+
+  return (
+    <Select ariaLabel={label} value={value} onChange={onChange}>
+      {opcional ? (
+        <option value="">— Ninguno (Opcional) —</option>
+      ) : (
+        <option value="">— Seleccionar {label} —</option>
+      )}
+      {opciones.map((o) => (
+        <option key={o.id} value={o.texto}>
+          {o.texto}
+        </option>
+      ))}
+      {!query.isPending && value && !estaEnOpciones && (
+        <option value={value}>{value} (Registrado anteriormente)</option>
+      )}
+    </Select>
+  );
 }
 
 function Campo({
@@ -70,6 +123,43 @@ function Campo({
           rows={2}
           value={value}
           onChange={onChange ? (e) => onChange(e.target.value) : undefined}
+        />
+      ) : def.control === "select-presidente" ? (
+        <AutoridadSelect
+          label={def.label}
+          tipo="PRESIDENTE"
+          value={value}
+          onChange={onChange}
+        />
+      ) : def.control === "select-asesor" ? (
+        <AutoridadSelect
+          label={def.label}
+          tipo="ASESOR"
+          value={value}
+          onChange={onChange}
+        />
+      ) : def.control === "select-secretario" ? (
+        <AutoridadSelect
+          label={def.label}
+          tipo="SECRETARIO"
+          value={value}
+          onChange={onChange}
+        />
+      ) : def.control === "select-coasesor" ? (
+        <AutoridadSelect
+          label={def.label}
+          tipo="CO_ASESOR"
+          opcional={true}
+          value={value}
+          onChange={onChange}
+        />
+      ) : def.control === "select-suplente" ? (
+        <AutoridadSelect
+          label={def.label}
+          tipo="TODOS"
+          opcional={true}
+          value={value}
+          onChange={onChange}
         />
       ) : def.control === "modalidad" ? (
         <Select ariaLabel={def.label} value={value} onChange={onChange}>
@@ -119,12 +209,12 @@ const PERSONA_1: DefCampo[] = [
   { clave: "titulo", label: "TESIS", control: "area", ancho: "doble" },
   { clave: null, label: "DNI", control: "texto", lectura: "p1dni" },
   { clave: "modalidad", label: "MODALIDAD", control: "modalidad" },
-  { clave: "participante1Email", label: "CORREO", control: "email" },
-  { clave: "participante1Cui", label: "CUI", control: "texto" },
-  { clave: "participante1Nacionalidad", label: "NACIONALIDAD", control: "texto" },
-  { clave: "participante1Ciudad", label: "CIUDAD", control: "texto" },
-  { clave: "participante1Telefono", label: "TELÉFONO", control: "texto" },
-  { clave: "participante1Direccion", label: "DIRECCIÓN", control: "texto" },
+  { clave: null, label: "CORREO", control: "texto", lectura: "p1email" },
+  { clave: null, label: "CUI", control: "texto", lectura: "p1cui" },
+  { clave: null, label: "NACIONALIDAD", control: "texto", lectura: "p1nacionalidad" },
+  { clave: null, label: "CIUDAD", control: "texto", lectura: "p1ciudad" },
+  { clave: null, label: "TELÉFONO", control: "texto", lectura: "p1telefono" },
+  { clave: null, label: "DIRECCIÓN", control: "texto", lectura: "p1direccion" },
 ];
 
 const PERSONA_2: DefCampo[] = [
@@ -132,12 +222,12 @@ const PERSONA_2: DefCampo[] = [
   { clave: null, label: "PROGRAMAS 02", control: "texto", lectura: "programa02" },
   { clave: null, label: "DNI 02", control: "texto", lectura: "p2dni" },
   { clave: "modalidad02", label: "MODALIDAD 02", control: "modalidad" },
-  { clave: "participante2Email", label: "CORREO 02", control: "email" },
-  { clave: "participante2Cui", label: "CUI 02", control: "texto" },
-  { clave: "participante2Nacionalidad", label: "NACIONALIDAD 02", control: "texto" },
-  { clave: "participante2Ciudad", label: "CIUDAD 02", control: "texto" },
-  { clave: "participante2Telefono", label: "TELÉFONO 02", control: "texto" },
-  { clave: "participante2Direccion", label: "DIRECCIÓN 02", control: "texto" },
+  { clave: null, label: "CORREO 02", control: "texto", lectura: "p2email" },
+  { clave: null, label: "CUI 02", control: "texto", lectura: "p2cui" },
+  { clave: null, label: "NACIONALIDAD 02", control: "texto", lectura: "p2nacionalidad" },
+  { clave: null, label: "CIUDAD 02", control: "texto", lectura: "p2ciudad" },
+  { clave: null, label: "TELÉFONO 02", control: "texto", lectura: "p2telefono" },
+  { clave: null, label: "DIRECCIÓN 02", control: "texto", lectura: "p2direccion" },
 ];
 
 /** N° DE OFICIO Y N° DE DECRETO (Valores únicos para cada expediente). */
@@ -148,19 +238,19 @@ const NUMERACION_EXPEDIENTE: DefCampo[] = [
 
 /** ETAPA 01 · DATOS DE DOCUMENTOS (terna y fechas). */
 const DATOS_DOCUMENTOS: DefCampo[] = [
-  { clave: "presidente", label: "PRESIDENTE", control: "texto" },
-  { clave: "asesorNombre", label: "ASESOR", control: "texto" },
-  { clave: "secretario", label: "SECRETARIO", control: "texto" },
-  { clave: "coAsesor", label: "CO ASESOR", control: "texto" },
+  { clave: "presidente", label: "PRESIDENTE", control: "select-presidente" },
+  { clave: "asesorNombre", label: "ASESOR", control: "select-asesor" },
+  { clave: "secretario", label: "SECRETARIO", control: "select-secretario" },
+  { clave: "coAsesor", label: "CO ASESOR", control: "select-coasesor" },
   { clave: "fechaApertura", label: "FECHA APERTURA", control: "fecha" },
   { clave: "fechaPresentacion", label: "FECHA PRESENTACIÓN", control: "fecha" },
 ];
 
 const ETAPA_02: DefCampo[] = [
   { clave: "integrante", label: "INTEGRANTE", control: "texto" },
-  { clave: "presidenteE2", label: "PRESIDENTE ETAPA 02", control: "texto" },
-  { clave: "secretarioE2", label: "SECRETARIO ETAPA 02", control: "texto" },
-  { clave: "suplenteE2", label: "SUPLENTE ETAPA 02", control: "texto" },
+  { clave: "presidenteE2", label: "PRESIDENTE ETAPA 02", control: "select-presidente" },
+  { clave: "secretarioE2", label: "SECRETARIO ETAPA 02", control: "select-secretario" },
+  { clave: "suplenteE2", label: "SUPLENTE ETAPA 02", control: "select-suplente" },
   { clave: "decanal", label: "DECANAL", control: "texto" },
   { clave: "fechaSustentacion", label: "FECHA", control: "fecha" },
   { clave: "horaSustentacion", label: "HORA", control: "hora" },
@@ -229,10 +319,34 @@ export function DatosForm({
         return `${p1?.nombres ?? ""} ${p1?.apellidos ?? ""}`.trim() || "—";
       case "p1dni":
         return p1?.dni ?? "—";
+      case "p1email":
+        return p1?.email ?? "—";
+      case "p1cui":
+        return p1?.cui ?? "—";
+      case "p1nacionalidad":
+        return p1?.nacionalidad ?? "—";
+      case "p1ciudad":
+        return p1?.ciudad ?? "—";
+      case "p1telefono":
+        return p1?.telefono ?? "—";
+      case "p1direccion":
+        return p1?.direccion ?? "—";
       case "p2nombre":
         return p2 ? `${p2.nombres} ${p2.apellidos}`.trim() : "—";
       case "p2dni":
         return p2?.dni ?? "—";
+      case "p2email":
+        return p2?.email ?? "—";
+      case "p2cui":
+        return p2?.cui ?? "—";
+      case "p2nacionalidad":
+        return p2?.nacionalidad ?? "—";
+      case "p2ciudad":
+        return p2?.ciudad ?? "—";
+      case "p2telefono":
+        return p2?.telefono ?? "—";
+      case "p2direccion":
+        return p2?.direccion ?? "—";
       case "programa02":
         return detalle.programa;
       default:
@@ -294,6 +408,15 @@ export function DatosForm({
           titulo="ETAPA 01"
           ayuda="Datos del participante y de los documentos de la terna."
         >
+          <div className="col-span-full rounded-lg bg-blue-50/80 border border-blue-200/80 p-3 text-xs text-blue-900 flex items-center justify-between">
+            <span className="flex items-center gap-1.5 font-medium">
+              <Info size={15} className="text-blue-700 shrink-0" />
+              Los datos personales del tesista son de solo lectura y se centralizan en Gestión de Tesistas.
+            </span>
+            <Link to="/tesistas" className="inline-flex items-center gap-1 font-semibold text-blue-800 hover:text-blue-950 underline shrink-0">
+              Gestión de Tesistas <ExternalLink size={12} />
+            </Link>
+          </div>
           {campos(PERSONA_1)}
           <h3 className={cn(subtitulo, "col-span-full mt-2 border-t border-slate-200/70 pt-4")}>
             DATOS DE DOCUMENTOS
@@ -308,6 +431,15 @@ export function DatosForm({
             titulo="ETAPA 01 · DATOS PERSONALES"
             ayuda="Dos participantes: complete los datos de cada uno."
           >
+            <div className="col-span-full rounded-lg bg-blue-50/80 border border-blue-200/80 p-3 text-xs text-blue-900 flex items-center justify-between">
+              <span className="flex items-center gap-1.5 font-medium">
+                <Info size={15} className="text-blue-700 shrink-0" />
+                Los datos personales de los tesistas son de solo lectura y se centralizan en Gestión de Tesistas.
+              </span>
+              <Link to="/tesistas" className="inline-flex items-center gap-1 font-semibold text-blue-800 hover:text-blue-950 underline shrink-0">
+                Gestión de Tesistas <ExternalLink size={12} />
+              </Link>
+            </div>
             <h3 className={cn(subtitulo, "col-span-full")}>PARTICIPANTE 01</h3>
             {campos(PERSONA_1)}
             <h3 className={cn(subtitulo, "col-span-full mt-2 border-t border-slate-200/70 pt-4")}>

@@ -10,7 +10,7 @@ const CLAVE = "pis-sesion";
 
 const STAFF = new Set(["ADMIN_FIPS", "SECRETARIA", "DECANO"]);
 
-/** Rutas sin sesión: login, enlaces de acceso y mesa de partes pública / subsanación. */
+/** Rutas sin sesión: login, enlaces de acceso y mesa de partes pública. */
 const PUBLICAS = new Set(["/", "/login", "/activar", "/restablecer", "/mesa-de-partes"]);
 
 /** Ruta → roles legacy permitidos (`*` = cualquier autenticado). */
@@ -25,15 +25,22 @@ const REGLAS: Array<{ prefijo: string; roles: Set<string> | "*" }> = [
   { prefijo: "/inscripciones", roles: STAFF },
   { prefijo: "/talleres", roles: STAFF },
   { prefijo: "/taller", roles: new Set(["ASESOR", "JURADO", ...STAFF]) },
+  { prefijo: "/tesistas", roles: STAFF },
   { prefijo: "/asesores", roles: STAFF },
+  { prefijo: "/presidentes", roles: STAFF },
+  { prefijo: "/secretarios", roles: STAFF },
+  { prefijo: "/coasesores", roles: STAFF },
   { prefijo: "/pagos-taller", roles: STAFF },
+  { prefijo: "/reportes-taller", roles: STAFF },
+  { prefijo: "/dashboard-taller", roles: STAFF },
+  { prefijo: "/encuestas-resultados", roles: new Set(["ASESOR", ...STAFF]) },
+  { prefijo: "/encuesta", roles: new Set(["TESISTA", ...STAFF]) },
   { prefijo: "/expedientes/nuevo", roles: STAFF },
   { prefijo: "/asesor", roles: new Set(["ASESOR", "JURADO", ...STAFF]) },
-  { prefijo: "/mis-talleres", roles: new Set(["ASESOR", "JURADO", ...STAFF]) },
-  { prefijo: "/agenda", roles: new Set(["ASESOR", "JURADO", ...STAFF]) },
   { prefijo: "/mi-tramite", roles: new Set(["TESISTA", ...STAFF]) },
   { prefijo: "/mi-taller", roles: new Set(["TESISTA", ...STAFF]) },
   { prefijo: "/mis-pagos", roles: new Set(["TESISTA", ...STAFF]) },
+  { prefijo: "/proyectos/", roles: "*" },
   { prefijo: "/expedientes/", roles: "*" },
 ];
 
@@ -53,7 +60,7 @@ export function rolGuardado(): string | null {
  * Pura y testeable: recibe el rol en vez de leer storage.
  */
 export function redirigirSiNoPuede(rol: string | null, path: string): string | null {
-  if (PUBLICAS.has(path) || path.startsWith("/subsanar")) return null;
+  if (PUBLICAS.has(path)) return null;
   if (!rol) return "/login";
   for (const r of REGLAS) {
     const base = r.prefijo.endsWith("/") ? r.prefijo.slice(0, -1) : r.prefijo;

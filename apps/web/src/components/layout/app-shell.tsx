@@ -1,5 +1,9 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
+  AlertTriangle,
+  Award,
+  BarChart3,
+  BookOpen,
   ClipboardCheck,
   FilePlus,
   FileText,
@@ -10,9 +14,11 @@ import {
   LayoutList,
   LogOut,
   Menu,
+  MessageSquareHeart,
   PanelLeftClose,
   PanelLeftOpen,
   Settings2,
+  UserCheck,
   Users,
   X,
 } from "lucide-react";
@@ -20,6 +26,7 @@ import type { ReactNode } from "react";
 import { useState } from "react";
 import { useSession } from "../../api/session.js";
 import { cn } from "../../utils/cn.js";
+import { CampanaNotificaciones } from "../domain/campana-notificaciones.js";
 import { BuscadorGlobal } from "./buscador-global.js";
 
 interface Item {
@@ -34,12 +41,18 @@ function navPorRol(rol: string | undefined): Item[] {
       { to: "/mi-tramite", etiqueta: "Mi Trámite", icono: <LayoutList size={18} /> },
       { to: "/mi-taller", etiqueta: "Mi Taller", icono: <GraduationCap size={18} /> },
       { to: "/mis-pagos", etiqueta: "Mis Pagos", icono: <ClipboardCheck size={18} /> },
+      { to: "/encuesta", etiqueta: "Encuesta", icono: <MessageSquareHeart size={18} /> },
     ];
   }
   if (rol === "ASESOR" || rol === "JURADO") {
     return [
       { to: "/asesor", etiqueta: "Mis Alumnos", icono: <GraduationCap size={18} /> },
-      { to: "/mis-talleres", etiqueta: "Mis Talleres", icono: <LayoutList size={18} /> },
+      { to: "/asesor/taller", etiqueta: "Mi Taller", icono: <LayoutList size={18} /> },
+      {
+        to: "/encuestas-resultados",
+        etiqueta: "Mis Encuestas",
+        icono: <MessageSquareHeart size={18} />,
+      },
     ];
   }
   return [
@@ -47,9 +60,16 @@ function navPorRol(rol: string | undefined): Item[] {
     { to: "/admin", etiqueta: "Listado de Expedientes", icono: <LayoutList size={18} /> },
     { to: "/expedientes/nuevo", etiqueta: "Nuevo Expediente", icono: <FilePlus size={18} /> },
     { to: "/inscripciones", etiqueta: "Validación", icono: <ClipboardCheck size={18} /> },
-    { to: "/talleres", etiqueta: "Taller de Tesis", icono: <GraduationCap size={18} /> },
+    { to: "/tesistas", etiqueta: "Tesistas", icono: <GraduationCap size={18} /> },
+    { to: "/talleres", etiqueta: "Taller de Tesis", icono: <BookOpen size={18} /> },
     { to: "/pagos-taller", etiqueta: "Pagos Taller", icono: <ClipboardCheck size={18} /> },
+    { to: "/reportes-taller", etiqueta: "Alertas y Reportes", icono: <AlertTriangle size={18} /> },
+    { to: "/dashboard-taller", etiqueta: "Dashboard del taller", icono: <BarChart3 size={18} /> },
+    { to: "/encuestas-resultados", etiqueta: "Encuestas", icono: <MessageSquareHeart size={18} /> },
     { to: "/asesores", etiqueta: "Asesores", icono: <Users size={18} /> },
+    { to: "/coasesores", etiqueta: "Co-asesores", icono: <Users size={18} /> },
+    { to: "/presidentes", etiqueta: "Presidentes", icono: <Award size={18} /> },
+    { to: "/secretarios", etiqueta: "Secretarios", icono: <UserCheck size={18} /> },
     { to: "/registro-oficios", etiqueta: "Oficios y decretos", icono: <Hash size={18} /> },
     { to: "/formatos", etiqueta: "Gestión de formatos", icono: <FileText size={18} /> },
     {
@@ -220,8 +240,11 @@ export function AppShell({ children, activo }: { children: ReactNode; activo: st
             <Menu size={20} />
           </button>
           <p className="truncate text-sm font-bold text-navy-950">SITUNSA · FIPS</p>
+          <span className="ml-auto">
+            <CampanaNotificaciones />
+          </span>
           <span
-            className="ml-auto flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-navy-950 text-[11px] font-bold text-white"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-navy-950 text-[11px] font-bold text-white"
             aria-hidden
           >
             {iniciales}
@@ -235,6 +258,10 @@ export function AppShell({ children, activo }: { children: ReactNode; activo: st
           >
             <LogOut size={18} />
           </button>
+        </div>
+        {/* Desktop: la campana de notificaciones arriba a la derecha. */}
+        <div className="sticky top-0 z-30 hidden items-center justify-end border-b border-slate-200 bg-white/90 px-6 py-1.5 backdrop-blur md:flex print:hidden">
+          <CampanaNotificaciones />
         </div>
         <div className="mx-auto max-w-6xl space-y-4 p-4 md:p-6">{children}</div>
       </div>

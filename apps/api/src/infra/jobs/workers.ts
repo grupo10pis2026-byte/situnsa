@@ -10,10 +10,12 @@ import {
 import { evaluarPlazo } from "@pis/domain";
 import { and, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { AnalizarDocumentoUseCase } from "../../modules/documentos/use-cases/analizar-documento/analizar-documento.use-case.js";
+import { procesoDiarioTaller } from "../../modules/talleres/use-cases/estados-taller.job.js";
 import { enviarCorreo, urlPortal } from "../mail/correo.service.js";
 import { renderizarCorreo } from "../mail/plantilla-correo.js";
 import {
   COLA_CORREOS,
+  COLA_ESTADOS_TALLER,
   COLA_INBOUND_EMAIL,
   COLA_RECORDATORIOS,
   COLA_REVISION_DOCUMENTOS,
@@ -47,10 +49,17 @@ export async function iniciarWorkers(): Promise<void> {
   await boss.createQueue(COLA_RECORDATORIOS);
   await boss.createQueue(COLA_REVISION_DOCUMENTOS);
   await boss.createQueue(COLA_SYNC_DRIVE);
-  await boss.work<CorreoPayload>(COLA_CORREOS, async (jobs) => {
-    // Un error aquí hace que pg-boss reintente el job (retryLimit al encolar).
-    for (const job of jobs) await procesarCorreo(job.data);
-  });
+  await boss.createQueue(COLA_ESTADOS_TALLER);
+  // 4 workers de un correo cada uno, cada segundo (pg-boss 10 no tiene
+  // concurrencia local: se registra work() varias veces). Con un solo worker
+  // cada 2 s, una ráfaga de avisos retrasaba los enlaces de acceso. Un correo
+  // por job: si falla, se reintenta solo ese (un lote se reintentaría entero).
+  for (let i = 0; i < 4; i++) {
+    await boss.work<CorreoPayload>(COLA_CORREOS, { pollingIntervalSeconds: 1 }, async (jobs) => {
+      // Un error aquí hace que pg-boss reintente el job (retryLimit al encolar).
+      for (const job of jobs) await procesarCorreo(job.data);
+    });
+  }
   await boss.work<RevisionDocumentoPayload>(COLA_REVISION_DOCUMENTOS, async (jobs) => {
     for (const job of jobs) await procesarRevisionDocumento(job.data);
   });
@@ -58,6 +67,16 @@ export async function iniciarWorkers(): Promise<void> {
     await revisarPlazos();
   });
   await registrarWorkerSyncDrive(boss);
+  await boss.work(COLA_ESTADOS_TALLER, async () => {
+    await procesoDiarioTaller();
+  });
+  try {
+    await boss.schedule(COLA_ESTADOS_TALLER, "10 0 * * *", undefined, { tz: "America/Lima" });
+    // Al arrancar también: si el servidor estuvo apagado a medianoche.
+    await procesoDiarioTaller({ avisosPrevios: false });
+  } catch (err) {
+    console.error("[workers] no se pudo programar los estados del taller", err);
+  }
   if (process.env.INBOUND_EMAIL_ENABLED === "true") {
     await boss.createQueue(COLA_INBOUND_EMAIL);
     const { InboundEmailService } = await import("../email/inbound-email.service.js");

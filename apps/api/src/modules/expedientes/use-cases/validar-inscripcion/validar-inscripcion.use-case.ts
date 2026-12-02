@@ -104,6 +104,13 @@ export class ValidarInscripcionUseCase {
       const participantes = [detalle.participante1?.id, detalle.participante2?.id].filter(
         (x): x is string => !!x,
       );
+      if (participantes.length > 0) {
+        // Asegurar que queden registrados activamente con rol TESISTA para la gestión centralizada
+        await tx
+          .update(usuarios)
+          .set({ rol: "TESISTA", activo: true })
+          .where(inArray(usuarios.id, participantes));
+      }
       const sinClave =
         participantes.length > 0
           ? (

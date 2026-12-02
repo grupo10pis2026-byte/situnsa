@@ -17,7 +17,7 @@ import {
   viaIngresoEnum,
 } from "./enums.js";
 import { expedientes } from "./expedientes.js";
-import { gruposTaller } from "./grupos-pagos.js";
+import { proyectosTaller } from "./taller-v1.js";
 import { usuarios } from "./usuarios.js";
 
 /**
@@ -41,7 +41,8 @@ export const solicitudes = pgTable(
     motivoObservacion: text("motivo_observacion"),
     motivoRechazo: text("motivo_rechazo"),
     expedienteId: uuid("expediente_id").references(() => expedientes.id),
-    tallerGrupoId: uuid("taller_grupo_id").references(() => gruposTaller.id),
+    /** Vía Taller: proyecto del Taller de Tesis v1 (antes `grupos_taller`, modelo retirado). */
+    tallerGrupoId: uuid("taller_grupo_id").references(() => proyectosTaller.id),
     ipOrigen: varchar("ip_origen", { length: 45 }),
     userAgent: text("user_agent"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
@@ -149,24 +150,3 @@ export const solicitudHistorial = pgTable(
 
 export type SolicitudHistorial = typeof solicitudHistorial.$inferSelect;
 export type NuevoSolicitudHistorial = typeof solicitudHistorial.$inferInsert;
-
-/**
- * Enlaces temporales criptográficos de un solo uso para subsanación sin requerir cuenta.
- */
-export const tokensSubsanacion = pgTable(
-  "tokens_subsanacion",
-  {
-    id: uuid("id").primaryKey().defaultRandom(),
-    solicitudId: uuid("solicitud_id")
-      .notNull()
-      .references(() => solicitudes.id, { onDelete: "cascade" }),
-    hash: varchar("hash", { length: 64 }).notNull().unique(), // sha256(token)
-    expiraAt: timestamp("expira_at", { withTimezone: true }).notNull(),
-    usadoAt: timestamp("usado_at", { withTimezone: true }),
-    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-  },
-  (t) => [index("tokens_subsanacion_hash_idx").on(t.hash)],
-);
-
-export type TokenSubsanacion = typeof tokensSubsanacion.$inferSelect;
-export type NuevoTokenSubsanacion = typeof tokensSubsanacion.$inferInsert;
