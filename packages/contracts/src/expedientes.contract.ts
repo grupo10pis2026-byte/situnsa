@@ -232,8 +232,6 @@ export const ExpedienteResumenDTOSchema = z.object({
   estado: EstadoExpedienteSchema,
   avancePct: z.number(),
   updatedAt: z.string(),
-  /** Grupos de documentos configurados (habilita «Descargar todo» en la fila). */
-  gruposDocumentos: z.number().int(),
 });
 
 const patchBase = {

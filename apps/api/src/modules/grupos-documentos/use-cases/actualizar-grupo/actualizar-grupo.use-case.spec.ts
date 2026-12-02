@@ -1,4 +1,3 @@
-import { ok } from "@pis/domain";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const estado = vi.hoisted(() => ({
@@ -6,7 +5,6 @@ const estado = vi.hoisted(() => ({
   ocupado: false,
   operaciones: [] as string[],
   miembros: [] as unknown[],
-  auditoria: [] as string[],
 }));
 
 vi.mock("../../../../infra/db/unit-of-work.js", () => {
@@ -33,28 +31,20 @@ vi.mock("../../../../infra/db/unit-of-work.js", () => {
   };
 });
 vi.mock("../../grupos-documentos.repository.js", () => ({
-  expedienteEditable: async () => ok({ estado: "EN_PLAN", codigo: "SET001" }),
-  grupoDeExpediente: async () => estado.grupo,
+  grupoPorId: async () => estado.grupo,
   nombreOcupado: async () => estado.ocupado,
   insertarMiembros: async (_tx: unknown, _id: string, m: unknown[]) => {
     estado.operaciones.push("insert-items");
     estado.miembros = m;
   },
 }));
-vi.mock("../../../expedientes/expedientes.auditoria.js", () => ({
-  appendAuditoria: async (_tx: unknown, a: { detalle: string }) => {
-    estado.auditoria.push(a.detalle);
-  },
-}));
 
 const { ActualizarGrupoUseCase } = await import("./actualizar-grupo.use-case.js");
 
 const base = {
-  expedienteId: "e1",
   grupoId: "g1",
   nombre: "Para Secretaría",
   documentos: [{ fuente: "GENERADO" as const, tipo: "DECRETO" }],
-  actor: { id: "u1", dni: "00000000" },
 };
 
 describe("ActualizarGrupoUseCase", () => {
@@ -63,18 +53,16 @@ describe("ActualizarGrupoUseCase", () => {
     estado.ocupado = false;
     estado.operaciones = [];
     estado.miembros = [];
-    estado.auditoria = [];
   });
 
-  it("renombra y reemplaza los documentos, dejando constancia del nombre anterior", async () => {
+  it("renombra y reemplaza los documentos", async () => {
     const r = await new ActualizarGrupoUseCase().execute(base);
     expect(r.ok).toBe(true);
     expect(estado.operaciones).toEqual(["update:Para Secretaría", "delete-items", "insert-items"]);
     expect(estado.miembros).toEqual(base.documentos);
-    expect(estado.auditoria[0]).toContain("(antes «Para Consejo»)");
   });
 
-  it("responde 404 si el grupo no es del expediente", async () => {
+  it("responde 404 si el grupo no existe", async () => {
     estado.grupo = null;
     const r = await new ActualizarGrupoUseCase().execute(base);
     expect(r.ok ? null : r.error.code).toBe("NO_ENCONTRADO");

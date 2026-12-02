@@ -2,9 +2,9 @@ import { DomainError } from "../shared/domain-error.base.js";
 import { fail, ok, type Result } from "../shared/result.js";
 
 /**
- * Grupos de documentos de un expediente: el área junta documentos cargados
- * y formatos generados bajo un nombre (p. ej. «Para Consejo de Facultad») y
- * los descarga juntos en un ZIP. Cada miembro se identifica por fuente + tipo
+ * Grupos de documentos, comunes a todos los expedientes: el área junta tipos
+ * de documento bajo un nombre (p. ej. «Para Consejo de Facultad») y en cada
+ * expediente se descargan sus archivos en un ZIP. Cada miembro se identifica por fuente + tipo
  * (no por versión): el ZIP siempre lleva la versión vigente.
  * Reglas puras; sin I/O (isomórfico, apto para el navegador).
  */
@@ -20,12 +20,33 @@ export interface MiembroGrupo {
 export const NOMBRE_GRUPO_MAX = 120;
 export const MIEMBROS_GRUPO_MAX = 100;
 
+/**
+ * Tipo común a 1 y 2 tesistas: los grupos son globales, así que
+ * `ANEXO_01_DJ_P1` y `_P2` se guardan como `ANEXO_01_DJ`.
+ */
+export function tipoBaseGrupo(tipo: string): string {
+  return tipo.replace(/_P[12]$/u, "");
+}
+
+/**
+ * Tipos concretos que aporta un miembro en un expediente: con documentos por
+ * participante, uno por cada uno (el 1 hereda el común); si no, el común.
+ */
+export function tiposVigentesDeMiembro(tipo: string, existe: (tipo: string) => boolean): string[] {
+  const base = tipoBaseGrupo(tipo);
+  const [p1, p2] = [`${base}_P1`, `${base}_P2`];
+  if (existe(p1) || existe(p2)) {
+    return [existe(p1) ? p1 : base, p2].filter(existe);
+  }
+  return existe(base) ? [base] : [];
+}
+
 /** Espacios colapsados y recortados (lo que se guarda y se compara). */
 export function normalizarNombreGrupo(nombre: string): string {
   return nombre.replace(/\s+/g, " ").trim();
 }
 
-/** Clave de unicidad por expediente: sin distinguir mayúsculas ni tildes. */
+/** Clave de unicidad: sin distinguir mayúsculas ni tildes. */
 export function claveNombreGrupo(nombre: string): string {
   return normalizarNombreGrupo(nombre).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 }
@@ -51,7 +72,7 @@ export function validarGrupoDocumentos(input: {
   const vistos = new Set<string>();
   const documentos: MiembroGrupo[] = [];
   for (const d of input.documentos) {
-    const tipo = d.tipo.trim();
+    const tipo = tipoBaseGrupo(d.tipo.trim());
     if (!tipo || !FUENTES_DOCUMENTO_GRUPO.includes(d.fuente)) continue;
     const clave = `${d.fuente}:${tipo}`;
     if (vistos.has(clave)) continue;

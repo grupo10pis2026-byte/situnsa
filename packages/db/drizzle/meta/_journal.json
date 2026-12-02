@@ -162,6 +162,13 @@
       "when": 1796146270271,
       "tag": "0022_grupos_documentos",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796224966023,
+      "tag": "0023_grupos_documentos_globales",
+      "breakpoints": true
     }
   ]
 }

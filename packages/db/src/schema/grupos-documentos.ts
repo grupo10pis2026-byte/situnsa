@@ -1,28 +1,25 @@
 import { integer, pgEnum, pgTable, timestamp, unique, uuid, varchar } from "drizzle-orm/pg-core";
-import { expedientes } from "./expedientes.js";
 import { usuarios } from "./usuarios.js";
 
 /** Origen del miembro: documento cargado (`documentos`) o formato generado (`documentos_generados`). */
 export const fuenteDocumentoGrupoEnum = pgEnum("fuente_documento_grupo", ["CARGADO", "GENERADO"]);
 
 /**
- * Grupos de documentos de un expediente (nombre libre, único por expediente
- * sin distinguir mayúsculas ni tildes vía `nombre_clave`). Se descargan como ZIP.
+ * Grupos de documentos comunes a todos los expedientes (nombre único sin
+ * distinguir mayúsculas ni tildes vía `nombre_clave`). Cada expediente
+ * descarga sus propios archivos en un ZIP.
  */
 export const gruposDocumentos = pgTable(
   "grupos_documentos",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    expedienteId: uuid("expediente_id")
-      .notNull()
-      .references(() => expedientes.id, { onDelete: "cascade" }),
     nombre: varchar("nombre", { length: 120 }).notNull(),
     nombreClave: varchar("nombre_clave", { length: 120 }).notNull(),
     creadoPor: uuid("creado_por").references(() => usuarios.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
-  (t) => [unique("grupos_documentos_expediente_nombre").on(t.expedienteId, t.nombreClave)],
+  (t) => [unique("grupos_documentos_nombre_clave").on(t.nombreClave)],
 );
 
 /**

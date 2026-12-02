@@ -1,6 +1,6 @@
 /**
- * Grupos de documentos del expediente: CRUD (ts-rest) + descargas en ZIP
- * (rutas nativas Fastify, streaming).
+ * Grupos de documentos comunes a todos los expedientes: CRUD (ts-rest) +
+ * descargas en ZIP por expediente (rutas nativas Fastify, streaming).
  *
  * El ZIP no puede delegarse a Nginx (X-Accel sirve un archivo existente):
  * se arma al vuelo leyendo cada archivo por stream (dos pasadas: CRC y
@@ -25,7 +25,8 @@ import { type EntradaZipStream, prepararZip } from "../../infra/zip/zip-stream.j
 import { requireAuth } from "../../middleware/require-auth.js";
 import {
   type ArchivoMiembro,
-  grupoDeExpediente,
+  catalogoElegibles,
+  grupoPorId,
   itemsDeGrupos,
   leerCopiaBd,
   listarGrupos,
@@ -46,44 +47,42 @@ const ACTOR_DESCONOCIDO = { id: "", dni: "desconocido" };
 
 export function registerGruposDocumentosRoutes(app: FastifyInstance): void {
   const router = s.router(gruposDocumentosContract, {
-    listarGrupos: async ({ params, request }) => {
-      const a = await autorizar(request.actor, { ...PERMISO_VER, expedienteId: params.id });
+    listarGrupos: async ({ request }) => {
+      const a = await autorizar(request.actor, PERMISO_VER);
       if (!a.ok) return denegado(a);
-      return { status: 200 as const, body: { items: await listarGrupos(db, params.id) } };
+      return { status: 200 as const, body: { items: await listarGrupos(db) } };
     },
-    crearGrupo: async ({ params, body, request }) => {
-      const a = await autorizar(request.actor, { ...PERMISO_EDITAR, expedienteId: params.id });
+    catalogoGrupos: async ({ request }) => {
+      const a = await autorizar(request.actor, PERMISO_EDITAR);
+      if (!a.ok) return denegado(a);
+      return { status: 200 as const, body: { items: await catalogoElegibles(db) } };
+    },
+    crearGrupo: async ({ body, request }) => {
+      const a = await autorizar(request.actor, PERMISO_EDITAR);
       if (!a.ok) return denegado(a);
       const r = await new CrearGrupoUseCase().execute({
-        expedienteId: params.id,
         nombre: body.nombre,
         documentos: body.documentos,
         actor: request.actor ?? ACTOR_DESCONOCIDO,
       });
       if (!r.ok) return respuestaErrorConConflicto(r.error);
-      return { status: 201 as const, body: await grupoDTO(params.id, r.value.id) };
+      return { status: 201 as const, body: await grupoDTO(r.value.id) };
     },
     actualizarGrupo: async ({ params, body, request }) => {
-      const a = await autorizar(request.actor, { ...PERMISO_EDITAR, expedienteId: params.id });
+      const a = await autorizar(request.actor, PERMISO_EDITAR);
       if (!a.ok) return denegado(a);
       const r = await new ActualizarGrupoUseCase().execute({
-        expedienteId: params.id,
         grupoId: params.grupoId,
         nombre: body.nombre,
         documentos: body.documentos,
-        actor: request.actor ?? ACTOR_DESCONOCIDO,
       });
       if (!r.ok) return respuestaErrorConConflicto(r.error);
-      return { status: 200 as const, body: await grupoDTO(params.id, r.value.id) };
+      return { status: 200 as const, body: await grupoDTO(r.value.id) };
     },
     eliminarGrupo: async ({ params, request }) => {
-      const a = await autorizar(request.actor, { ...PERMISO_EDITAR, expedienteId: params.id });
+      const a = await autorizar(request.actor, PERMISO_EDITAR);
       if (!a.ok) return denegado(a);
-      const r = await new EliminarGrupoUseCase().execute({
-        expedienteId: params.id,
-        grupoId: params.grupoId,
-        actor: request.actor ?? ACTOR_DESCONOCIDO,
-      });
+      const r = await new EliminarGrupoUseCase().execute({ grupoId: params.grupoId });
       if (!r.ok) return respuestaErrorConConflicto(r.error);
       return { status: 200 as const, body: r.value };
     },
@@ -115,12 +114,11 @@ export function registerGruposDocumentosRoutes(app: FastifyInstance): void {
       const grupos = await db
         .select({ id: gruposDocumentos.id, nombre: gruposDocumentos.nombre })
         .from(gruposDocumentos)
-        .where(eq(gruposDocumentos.expedienteId, req.params.id))
         .orderBy(asc(gruposDocumentos.createdAt));
       if (grupos.length === 0) {
         await reply
           .status(404)
-          .send(errorEnvelope("NO_ENCONTRADO", "El expediente no tiene grupos de documentos"));
+          .send(errorEnvelope("NO_ENCONTRADO", "Aún no hay grupos de documentos"));
         return;
       }
       await enviarZip(reply, req.params.id, codigo, grupos, {
@@ -146,7 +144,7 @@ export function registerGruposDocumentosRoutes(app: FastifyInstance): void {
       }
       const [codigo, grupo] = await Promise.all([
         codigoDe(req.params.id),
-        grupoDeExpediente(db, req.params.id, req.params.grupoId),
+        grupoPorId(db, req.params.grupoId),
       ]);
       if (!codigo || !grupo) {
         await reply.status(404).send(errorEnvelope("NO_ENCONTRADO", "Grupo no encontrado"));
@@ -160,8 +158,8 @@ export function registerGruposDocumentosRoutes(app: FastifyInstance): void {
   );
 }
 
-async function grupoDTO(expedienteId: string, grupoId: string) {
-  const grupos = await listarGrupos(db, expedienteId);
+async function grupoDTO(grupoId: string) {
+  const grupos = await listarGrupos(db);
   const g = grupos.find((x) => x.id === grupoId);
   if (!g) throw new Error("Grupo recién guardado no encontrado");
   return g;
@@ -223,10 +221,13 @@ async function enviarZip(
     const disponibles: Array<{ archivo: ArchivoMiembro; abrir: EntradaZipStream["abrir"] }> = [];
     for (const [i, item] of items.entries()) {
       if (item.grupoId !== grupo.id) continue;
-      const archivo = archivos[i];
-      const abrir = archivo ? await abrible(archivo) : null;
-      if (archivo && abrir) disponibles.push({ archivo, abrir });
-      else faltantes.push(`- ${grupo.nombre}: ${item.tipo} (${ETIQUETA_FUENTE[item.fuente]})`);
+      const previos = disponibles.length;
+      for (const archivo of archivos[i] ?? []) {
+        const abrir = await abrible(archivo);
+        if (abrir) disponibles.push({ archivo, abrir });
+      }
+      if (disponibles.length === previos)
+        faltantes.push(`- ${grupo.nombre}: ${item.tipo} (${ETIQUETA_FUENTE[item.fuente]})`);
     }
     const nombres = nombresEntradasZip(disponibles.map((d) => d.archivo.nombre));
     const prefijo = opciones.carpetas ? `${carpetas[gi]}/` : "";
@@ -235,6 +236,12 @@ async function enviarZip(
     }
   }
 
+  if (entradas.length === 0) {
+    await reply
+      .status(404)
+      .send(errorEnvelope("NO_ENCONTRADO", `${codigo} no tiene documentos de ese grupo todavía`));
+    return;
+  }
   if (faltantes.length > 0) {
     const texto = new TextEncoder().encode(
       [

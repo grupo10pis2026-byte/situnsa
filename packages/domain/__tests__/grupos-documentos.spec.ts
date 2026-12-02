@@ -5,6 +5,7 @@ import {
   NOMBRE_GRUPO_MAX,
   nombresEntradasZip,
   nombreZipGrupo,
+  tiposVigentesDeMiembro,
   validarGrupoDocumentos,
 } from "../src/documentos/grupos-documentos.js";
 
@@ -52,6 +53,31 @@ describe("validarGrupoDocumentos", () => {
       })),
     });
     expect(muchos.ok).toBe(false);
+  });
+});
+
+describe("tipos por participante", () => {
+  const en =
+    (...t: string[]) =>
+    (x: string) =>
+      t.includes(x);
+
+  it("guarda el tipo común y no repite P1/P2", () => {
+    const r = validarGrupoDocumentos({
+      nombre: "X",
+      documentos: [
+        { fuente: "CARGADO", tipo: "ANEXO_01_DJ_P1" },
+        { fuente: "CARGADO", tipo: "ANEXO_01_DJ_P2" },
+      ],
+    });
+    expect(r.ok && r.value.documentos).toEqual([{ fuente: "CARGADO", tipo: "ANEXO_01_DJ" }]);
+  });
+
+  it("resuelve 1 o 2 tesistas, la herencia del participante 1 y lo que falta", () => {
+    expect(tiposVigentesDeMiembro("A", en("A"))).toEqual(["A"]);
+    expect(tiposVigentesDeMiembro("A", en("A", "A_P1", "A_P2"))).toEqual(["A_P1", "A_P2"]);
+    expect(tiposVigentesDeMiembro("A", en("A", "A_P2"))).toEqual(["A", "A_P2"]);
+    expect(tiposVigentesDeMiembro("A", en("B"))).toEqual([]);
   });
 });
 

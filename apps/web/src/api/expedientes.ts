@@ -75,7 +75,6 @@ export interface ItemExpediente {
   estado: string;
   avancePct: number;
   updatedAt: string;
-  gruposDocumentos: number;
 }
 
 /** Dashboard §4: tabla + indicadores en una sola lectura (paginado page/limit). */

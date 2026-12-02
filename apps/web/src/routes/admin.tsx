@@ -14,7 +14,7 @@ import { useState } from "react";
 import { apiBaseUrl } from "../api/client.js";
 import { descargarArchivoProtegido, useListarExpedientes } from "../api/expedientes.js";
 import { useSession } from "../api/session.js";
-import { BotonDescargarTodo } from "../components/domain/grupos-documentos.js";
+import { DescargarGrupos } from "../components/domain/descargar-grupos.js";
 import { AppShell } from "../components/layout/app-shell.js";
 import { Button, botonClases } from "../components/ui/button.js";
 import { Card, CardEncabezado } from "../components/ui/card.js";
@@ -307,12 +307,7 @@ export function AdminPage() {
                 clase: "text-right",
                 celda: (f) => (
                   <span className="inline-flex items-center gap-2">
-                    <BotonDescargarTodo
-                      codigo={f.codigo}
-                      compacto
-                      expedienteId={f.id}
-                      total={f.gruposDocumentos}
-                    />
+                    <DescargarGrupos compacto expediente={f} />
                     <Link
                       className={cn(botonClases({ variante: "oscuro", tamano: "sm" }))}
                       to="/expedientes/$id"

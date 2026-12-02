@@ -18,6 +18,7 @@ import { ConfiguracionPage } from "./routes/configuracion.js";
 import { ExpedienteDetallePage } from "./routes/expedientes.$id.js";
 import { NuevoExpedientePage } from "./routes/expedientes-nuevo.js";
 import { FormatosPage } from "./routes/formatos.js";
+import { GruposDocumentosPage } from "./routes/grupos-documentos.js";
 import { HomePage } from "./routes/index.js";
 import { InscripcionesPage } from "./routes/inscripciones.js";
 import { LandingPage } from "./routes/landing.js";
@@ -74,6 +75,12 @@ const formatosRoute = createRoute({
   path: "/formatos",
   beforeLoad: guard("/formatos"),
   component: FormatosPage,
+});
+const gruposDocumentosRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/grupos-documentos",
+  beforeLoad: guard("/grupos-documentos"),
+  component: GruposDocumentosPage,
 });
 const propuestasDocumentosRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -217,6 +224,7 @@ const routeTree = rootRoute.addChildren([
   restablecerRoute,
   configuracionRoute,
   formatosRoute,
+  gruposDocumentosRoute,
   propuestasDocumentosRoute,
   registroOficiosRoute,
   adminRoute,

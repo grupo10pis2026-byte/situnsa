@@ -2,25 +2,26 @@
  * Lectura de grupos de documentos y resolución de cada miembro a su archivo
  * vigente (documento cargado de mayor versión o formato generado del tipo).
  */
-import type { GrupoDocumentosDTO } from "@pis/contracts";
+import type { ElegibleGrupoDTO, GrupoDocumentosDTO } from "@pis/contracts";
 import {
   type DbExecutor,
   documentos,
   documentosGenerados,
-  expedientes,
   gruposDocumentos,
   gruposDocumentosItems,
   usuarios,
 } from "@pis/db";
 import {
-  DomainError,
   type FuenteDocumentoGrupo,
-  fail,
-  ok,
-  type Result,
+  PLANTILLAS,
   resolverNombreArchivoDescarga,
+  tipoBaseGrupo,
+  tiposVigentesDeMiembro,
 } from "@pis/domain";
 import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
+import { leerChecklist } from "../expedientes/expedientes.repository.js";
+import { esDeMesaDePartes } from "../formatos/catalogo-formatos.js";
+import { catalogoVigente } from "../formatos/formatos.repository.js";
 
 /** Archivo resuelto: en disco (`ruta`) y, como respaldo, su copia en la BD. */
 export interface ArchivoMiembro {
@@ -77,12 +78,6 @@ async function vigentesDe(db: DbExecutor, expedienteId: string): Promise<Vigente
   return { cargados, generados: new Map(gens.map((g) => [g.tipo, g])) };
 }
 
-/** Mismo criterio que el checklist: `…_P1` hereda el documento del tipo base (1 tesista). */
-function vigenteDe(v: Vigentes, fuente: FuenteDocumentoGrupo, tipo: string): Vigente | undefined {
-  const mapa = fuente === "CARGADO" ? v.cargados : v.generados;
-  return mapa.get(tipo) ?? (tipo.endsWith("_P1") ? mapa.get(tipo.slice(0, -3)) : undefined);
-}
-
 const TROZO_BD = 1024 * 1024;
 
 /**
@@ -109,10 +104,31 @@ export async function* leerCopiaBd(
   }
 }
 
-export async function listarGrupos(
-  db: DbExecutor,
-  expedienteId: string,
-): Promise<GrupoDocumentosDTO[]> {
+/**
+ * Tipos que se pueden agrupar: plantillas del sistema y formatos agregados por
+ * el área (cargados y generados) + requisitos del checklist (solo cargados).
+ */
+export async function catalogoElegibles(db: DbExecutor): Promise<ElegibleGrupoDTO[]> {
+  const [checklist, formatos] = await Promise.all([leerChecklist(db), catalogoVigente(db)]);
+  const generables = new Map<string, { nombre: string; etapa: string }>();
+  for (const p of PLANTILLAS) {
+    if (tipoBaseGrupo(p.tipo) === p.tipo) generables.set(p.tipo, p);
+  }
+  for (const f of formatos) {
+    if (f.agregado && !esDeMesaDePartes(f) && !generables.has(f.tipo)) generables.set(f.tipo, f);
+  }
+  const cargables = new Map<string, { nombre: string; etapa: string }>(
+    checklist.map((c) => [c.tipo, c]),
+  );
+  for (const [tipo, g] of generables) if (!cargables.has(tipo)) cargables.set(tipo, g);
+  const lista = (fuente: FuenteDocumentoGrupo, m: typeof generables): ElegibleGrupoDTO[] =>
+    [...m]
+      .map(([tipo, x]) => ({ fuente, tipo, nombre: x.nombre, etapa: x.etapa }))
+      .sort((x, y) => x.etapa.localeCompare(y.etapa));
+  return [...lista("CARGADO", cargables), ...lista("GENERADO", generables)];
+}
+
+export async function listarGrupos(db: DbExecutor): Promise<GrupoDocumentosDTO[]> {
   const grupos = await db
     .select({
       id: gruposDocumentos.id,
@@ -124,20 +140,16 @@ export async function listarGrupos(
     })
     .from(gruposDocumentos)
     .leftJoin(usuarios, eq(usuarios.id, gruposDocumentos.creadoPor))
-    .where(eq(gruposDocumentos.expedienteId, expedienteId))
     .orderBy(asc(gruposDocumentos.createdAt));
   if (grupos.length === 0) return [];
-  const items = await db
-    .select()
-    .from(gruposDocumentosItems)
-    .where(
-      inArray(
-        gruposDocumentosItems.grupoId,
-        grupos.map((g) => g.id),
-      ),
-    )
-    .orderBy(asc(gruposDocumentosItems.orden));
-  const v = await vigentesDe(db, expedienteId);
+  const [items, catalogo] = await Promise.all([
+    itemsDeGrupos(
+      db,
+      grupos.map((g) => g.id),
+    ),
+    catalogoElegibles(db),
+  ]);
+  const nombres = new Map(catalogo.map((c) => [`${c.fuente}:${c.tipo}`, c.nombre]));
   return grupos.map((g) => ({
     id: g.id,
     nombre: g.nombre,
@@ -146,47 +158,45 @@ export async function listarGrupos(
     updatedAt: g.updatedAt.toISOString(),
     documentos: items
       .filter((i) => i.grupoId === g.id)
-      .map((i) => {
-        const fila = vigenteDe(v, i.fuente, i.tipo);
-        return {
-          fuente: i.fuente,
-          tipo: i.tipo,
-          disponible: fila !== undefined,
-          version: fila?.version ?? null,
-        };
-      }),
+      .map((i) => ({
+        fuente: i.fuente,
+        tipo: i.tipo,
+        nombre: nombres.get(`${i.fuente}:${i.tipo}`) ?? i.tipo,
+      })),
   }));
 }
 
-export async function grupoDeExpediente(db: DbExecutor, expedienteId: string, grupoId: string) {
+export async function grupoPorId(db: DbExecutor, grupoId: string) {
   const [g] = await db
     .select()
     .from(gruposDocumentos)
-    .where(and(eq(gruposDocumentos.id, grupoId), eq(gruposDocumentos.expedienteId, expedienteId)))
+    .where(eq(gruposDocumentos.id, grupoId))
     .limit(1);
   return g ?? null;
 }
 
 /**
- * Resuelve los miembros de los grupos a archivos vigentes (mismo orden);
- * `null` si el documento ya no existe (se lista en el LEEME del ZIP).
+ * Archivos vigentes del expediente para cada miembro (mismo orden). Un miembro
+ * puede dar dos archivos (2 tesistas) o ninguno (se lista en el LEEME).
  */
 export async function resolverArchivos(
   db: DbExecutor,
   expedienteId: string,
   codigoExpediente: string,
   miembros: ReadonlyArray<{ fuente: FuenteDocumentoGrupo; tipo: string }>,
-): Promise<Array<ArchivoMiembro | null>> {
+): Promise<ArchivoMiembro[][]> {
   const v = await vigentesDe(db, expedienteId);
-  const filas = miembros.map((m) => vigenteDe(v, m.fuente, m.tipo));
-  return miembros.map((m, i): ArchivoMiembro | null => {
-    const fila = filas[i];
-    if (!fila) return null;
-    const ext = fila.ruta.toLowerCase().endsWith(".docx") ? "docx" : "pdf";
-    const base = resolverNombreArchivoDescarga(codigoExpediente, m.tipo, ext);
-    // El formato generado y el documento firmado del mismo tipo comparten nombre.
-    const nombre = m.fuente === "GENERADO" ? base.replace(/(\.[a-z]+)$/u, " (formato)$1") : base;
-    return { ...fila, fuente: m.fuente, tipo: m.tipo, nombre };
+  return miembros.map((m) => {
+    const mapa = m.fuente === "CARGADO" ? v.cargados : v.generados;
+    return tiposVigentesDeMiembro(m.tipo, (t) => mapa.has(t)).flatMap((tipo): ArchivoMiembro[] => {
+      const fila = mapa.get(tipo);
+      if (!fila) return [];
+      const ext = fila.ruta.toLowerCase().endsWith(".docx") ? "docx" : "pdf";
+      const base = resolverNombreArchivoDescarga(codigoExpediente, tipo, ext);
+      // El formato generado y el documento firmado del mismo tipo comparten nombre.
+      const nombre = m.fuente === "GENERADO" ? base.replace(/(\.[a-z]+)$/u, " (formato)$1") : base;
+      return [{ ...fila, fuente: m.fuente, tipo, nombre }];
+    });
   });
 }
 
@@ -199,27 +209,9 @@ export async function itemsDeGrupos(db: DbExecutor, grupoIds: readonly string[])
     .orderBy(asc(gruposDocumentosItems.orden));
 }
 
-/** Expediente al que se le pueden editar grupos (existe y no está anulado). */
-export async function expedienteEditable(
-  db: DbExecutor,
-  expedienteId: string,
-): Promise<Result<{ estado: string; codigo: string }, DomainError>> {
-  const [exp] = await db
-    .select({ estado: expedientes.estado, codigo: expedientes.codigo })
-    .from(expedientes)
-    .where(eq(expedientes.id, expedienteId))
-    .limit(1);
-  if (!exp) return fail(new DomainError("NO_ENCONTRADO", "Expediente no encontrado"));
-  if (exp.estado === "ANULADO") {
-    return fail(new DomainError("TRANSICION_INVALIDA", "El expediente está anulado"));
-  }
-  return ok(exp);
-}
-
-/** ¿Otro grupo del expediente ya usa ese nombre (sin distinguir mayúsculas ni tildes)? */
+/** ¿Otro grupo ya usa ese nombre (sin distinguir mayúsculas ni tildes)? */
 export async function nombreOcupado(
   db: DbExecutor,
-  expedienteId: string,
   nombreClave: string,
   excepto?: string,
 ): Promise<boolean> {
@@ -228,7 +220,6 @@ export async function nombreOcupado(
     .from(gruposDocumentos)
     .where(
       and(
-        eq(gruposDocumentos.expedienteId, expedienteId),
         eq(gruposDocumentos.nombreClave, nombreClave),
         ...(excepto ? [ne(gruposDocumentos.id, excepto)] : []),
       ),

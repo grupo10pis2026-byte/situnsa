@@ -3,11 +3,12 @@ import { z } from "zod";
 import { ErrorEnvelopeSchema } from "./api-conventions.js";
 
 /**
- * Grupos de documentos de un expediente: el área junta documentos cargados y
- * formatos generados bajo un nombre y los descarga juntos.
+ * Grupos de documentos comunes a todos los expedientes: el área define el
+ * nombre y los tipos; cada expediente descarga sus propios archivos.
  *
- * Ruta nativa Fastify (ZIP en streaming):
- *   GET /api/expedientes/:id/grupos-documentos/:grupoId/descargar → application/zip
+ * Rutas nativas Fastify (ZIP en streaming):
+ *   GET /api/expedientes/:id/grupos-documentos/descargar          (todos)
+ *   GET /api/expedientes/:id/grupos-documentos/:grupoId/descargar (uno)
  */
 
 export const FuenteDocumentoGrupoSchema = z.enum(["CARGADO", "GENERADO"]);
@@ -24,12 +25,13 @@ export const GuardarGrupoDocumentosSchema = z.object({
 });
 export type GuardarGrupoDocumentosInput = z.infer<typeof GuardarGrupoDocumentosSchema>;
 
-export const MiembroGrupoDTOSchema = MiembroGrupoSchema.extend({
-  /** false si el documento ya no existe en el expediente (no entra al ZIP). */
-  disponible: z.boolean(),
-  /** Versión vigente que se descargará. */
-  version: z.number().int().nullable(),
-});
+export const MiembroGrupoDTOSchema = MiembroGrupoSchema.extend({ nombre: z.string() });
+
+/** Tipo de documento que se puede agregar a un grupo. */
+export const ElegibleGrupoDTOSchema = MiembroGrupoDTOSchema.extend({ etapa: z.string() });
+export const CatalogoGruposDTOSchema = z.object({ items: z.array(ElegibleGrupoDTOSchema) });
+export type ElegibleGrupoDTO = z.infer<typeof ElegibleGrupoDTOSchema>;
+export type CatalogoGruposDTO = z.infer<typeof CatalogoGruposDTOSchema>;
 
 export const GrupoDocumentosDTOSchema = z.object({
   id: z.string().uuid(),
@@ -58,28 +60,31 @@ const errores = {
   409: ErrorEnvelopeSchema,
 } as const;
 
-const paramsExpediente = z.object({ id: z.string().uuid() });
-const paramsGrupo = z.object({ id: z.string().uuid(), grupoId: z.string().uuid() });
+const paramsGrupo = z.object({ grupoId: z.string().uuid() });
 
 export const gruposDocumentosContract = c.router({
   listarGrupos: {
     method: "GET",
-    path: "/api/expedientes/:id/grupos-documentos",
-    pathParams: paramsExpediente,
+    path: "/api/grupos-documentos",
     responses: { 200: ListaGruposDocumentosDTOSchema, ...errores },
-    summary: "Grupos de documentos del expediente",
+    summary: "Grupos de documentos (comunes a todos los expedientes)",
+  },
+  catalogoGrupos: {
+    method: "GET",
+    path: "/api/grupos-documentos/catalogo",
+    responses: { 200: CatalogoGruposDTOSchema, ...errores },
+    summary: "Tipos de documento que se pueden agrupar",
   },
   crearGrupo: {
     method: "POST",
-    path: "/api/expedientes/:id/grupos-documentos",
-    pathParams: paramsExpediente,
+    path: "/api/grupos-documentos",
     body: GuardarGrupoDocumentosSchema,
     responses: { 201: GrupoDocumentosDTOSchema, ...errores },
-    summary: "Crea un grupo con nombre y documentos (nombre único por expediente)",
+    summary: "Crea un grupo (nombre único)",
   },
   actualizarGrupo: {
     method: "PUT",
-    path: "/api/expedientes/:id/grupos-documentos/:grupoId",
+    path: "/api/grupos-documentos/:grupoId",
     pathParams: paramsGrupo,
     body: GuardarGrupoDocumentosSchema,
     responses: { 200: GrupoDocumentosDTOSchema, ...errores },
@@ -87,7 +92,7 @@ export const gruposDocumentosContract = c.router({
   },
   eliminarGrupo: {
     method: "DELETE",
-    path: "/api/expedientes/:id/grupos-documentos/:grupoId",
+    path: "/api/grupos-documentos/:grupoId",
     pathParams: paramsGrupo,
     body: z.object({}).optional(),
     responses: { 200: z.object({ id: z.string().uuid() }), ...errores },
