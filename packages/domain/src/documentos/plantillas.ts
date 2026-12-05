@@ -73,6 +73,37 @@ export const PLANTILLAS: readonly PlantillaDocumento[] = [
     firmas: ["<<NOMBRES>>\nDNI <<DNI>>"],
   },
   {
+    tipo: "ANEXO_18",
+    nombre: "Anexo 18 — Acta de conformidad de asesoramiento de proyecto",
+    etapa: "E1",
+    estilo: "carta",
+    titulo: "ANEXO 18\nACTA DE CONFORMIDAD DE ASESORAMIENTO DE PROYECTO",
+    parrafos: [
+      "Señor(a): <<DECANO>>\nDecano de la Facultad de Ingeniería de Producción y Servicios",
+      "DATOS DEL ASESOR Y GRADUANDO:\n  Asesor: <<ASESOR>>\n  Graduando(s): <<NOMBRES>> (DNI <<DNI>>)\n  Programa: <<PROGRAMA>>",
+      "Por medio del presente documento, cumplo con informar que se ha procedido con la revisión del contenido, diseño, redacción, sistema de citas y referencias exigidas por la U.N.S.A. de la investigación titulada: «<<TESIS>>».",
+      "En tal sentido, de la revisión efectuada se hace constar que la investigación queda: APROBADA y expedita para continuar con el trámite correspondiente.",
+      "Arequipa, <<FECHA_CONFORMIDAD_ASESOR>>.",
+    ],
+    firmas: ["<<ASESOR>>\nFirma - Asesor"],
+  },
+  {
+    tipo: "ANEXO_33",
+    nombre: "Anexo 33 — Nombramiento de jurado evaluador",
+    etapa: "E1",
+    estilo: "carta",
+    titulo:
+      "UNIVERSIDAD NACIONAL DE SAN AGUSTÍN DE AREQUIPA\nFACULTAD DE INGENIERÍA DE PRODUCCIÓN Y SERVICIOS\nANEXO 33 — NOMBRAMIENTO DE JURADO EVALUADOR",
+    parrafos: [
+      "Arequipa, <<FECHA JURADOS>>.",
+      "Vista la solicitud de <<NOMBRES>> y el expediente adjunto (<<CODIGO>>), a fin de optar el Título de Segunda Especialidad en <<PROGRAMA>>.",
+      "SE DESIGNA LA TERNA DEL JURADO EVALUADOR, integrado por los señores Docentes:\n  Presidente: <<PRESIDENTE>>\n  Secretario: <<SECRETARIO>>\n  Asesor: <<ASESOR>>",
+      "El Jurado revisará la documentación y estudiará el contenido del Plan de Tesis titulado: «<<TESIS>>».",
+      "Regístrese, comuníquese y archívese.",
+    ],
+    firmas: ["<<DECANO>>\nDecano — FIPS"],
+  },
+  {
     tipo: "CARATULA_PLAN",
     nombre: "Carátula del plan de tesis",
     etapa: "E1",
@@ -629,6 +660,7 @@ export function resolverNombreArchivo(
       return `ACTA DE SUSTENTACIÓN - ${sufijo}.${ext}`;
     case "ANEXO_08":
     case "INFORME_ASESORAMIENTO":
+    case "ANEXO_18":
       return `ANEXO N° 08 INFORME DE CONFORMIDAD DE ASESORAMIENTO - ${sufijo}.${ext}`;
     case "ANEXO_27":
       return `ANEXO N° 27 SOLICITUD (2) PARA OPTAR TITULO 2DA. ESPECIALIDAD - ${sufijo}.${ext}`;
@@ -663,6 +695,7 @@ export function resolverNombreArchivo(
     case "OFICIO_UGI_REPOSITORIO":
       return `OFICIO N° XXX-2026-USE-FIPS A UGI REPOSITORIO - ${sufijo}.${ext}`;
     case "RESOLUCION_DECANAL":
+    case "ANEXO_33":
       return `RESOLUCIÓN DECANAL - ${sufijo}.${ext}`;
     default:
       return `${tipo.toLowerCase().replace(/_/g, "-")}.${ext}`;

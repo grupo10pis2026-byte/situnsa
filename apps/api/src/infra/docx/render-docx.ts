@@ -277,6 +277,8 @@ export function archivoBasePlantilla(tipo: string, numTesistas = 1): string | nu
   return numTesistas > 1 ? config[2] : config[1];
 }
 
+const ETAPAS_E2_FISICO = new Set(["ANEXO_18", "ANEXO_33"]);
+
 /** Ruta absoluta de la plantilla base (puede no existir en disco). */
 export function rutaPlantillaBase(tipo: string, etapa: string, numTesistas = 1): string | null {
   const archivo = archivoBasePlantilla(tipo, numTesistas);
@@ -285,9 +287,11 @@ export function rutaPlantillaBase(tipo: string, etapa: string, numTesistas = 1):
   const etapaDir =
     etapa === "MP"
       ? "MESA_DE_PARTES"
-      : ETAPAS_E1.has(tipo) || etapa === "E1"
-        ? "ETAPA01"
-        : "ETAPA02";
+      : ETAPAS_E2_FISICO.has(tipo)
+        ? "ETAPA02"
+        : ETAPAS_E1.has(tipo) || etapa === "E1"
+          ? "ETAPA01"
+          : "ETAPA02";
   return join(DIR_MAESTRAS, subcarpeta, etapaDir, archivo);
 }
 
