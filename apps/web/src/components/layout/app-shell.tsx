@@ -26,6 +26,7 @@ import type { ReactNode } from "react";
 import { useState } from "react";
 import { useSession } from "../../api/session.js";
 import { cn } from "../../utils/cn.js";
+import { CampanaNotificaciones } from "../domain/campana-notificaciones.js";
 import { BuscadorGlobal } from "./buscador-global.js";
 
 interface Item {
@@ -239,8 +240,11 @@ export function AppShell({ children, activo }: { children: ReactNode; activo: st
             <Menu size={20} />
           </button>
           <p className="truncate text-sm font-bold text-navy-950">SITUNSA · FIPS</p>
+          <span className="ml-auto">
+            <CampanaNotificaciones />
+          </span>
           <span
-            className="ml-auto flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-navy-950 text-[11px] font-bold text-white"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-navy-950 text-[11px] font-bold text-white"
             aria-hidden
           >
             {iniciales}
@@ -254,6 +258,10 @@ export function AppShell({ children, activo }: { children: ReactNode; activo: st
           >
             <LogOut size={18} />
           </button>
+        </div>
+        {/* Desktop: la campana de notificaciones arriba a la derecha. */}
+        <div className="sticky top-0 z-30 hidden items-center justify-end border-b border-slate-200 bg-white/90 px-6 py-1.5 backdrop-blur md:flex print:hidden">
+          <CampanaNotificaciones />
         </div>
         <div className="mx-auto max-w-6xl space-y-4 p-4 md:p-6">{children}</div>
       </div>

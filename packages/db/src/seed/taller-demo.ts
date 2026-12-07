@@ -20,6 +20,7 @@ import {
   alertasTaller,
   asistenciaGrupos,
   comprobantesPension,
+  encuestaLanzamientos,
   entregasHito,
   feriados,
   fichaRegistros,
@@ -491,6 +492,17 @@ export async function seedTallerFlujo(db: Db): Promise<void> {
     "CREAR_TALLER",
     `Taller «${TALLER06}» (demo) con ${sesiones.length} sesiones y 3 proyectos`,
   );
+  // Encuesta de satisfacción abierta hoy por 5 días (el proceso diario avisa a los alumnos).
+  await db.insert(encuestaLanzamientos).values({
+    tallerId,
+    fechaLanzamiento: hoy,
+    dias: 5,
+    fechaLimite: new Date(Date.parse(`${hoy}T12:00:00Z`) + 4 * 86_400_000)
+      .toISOString()
+      .slice(0, 10),
+    creadoPor: ADMIN_ID,
+  });
+
   console.log(
     `Seed ${TALLER06} OK. Inicio ${inicio}, ${realizadas.length} sesiones realizadas, 3 proyectos.`,
   );

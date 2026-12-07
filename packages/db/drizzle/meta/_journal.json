@@ -232,6 +232,13 @@
       "when": 1796600005000,
       "tag": "0032_grupos_documentos_globales",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1796600010000,
+      "tag": "0033_encuestas_lanzamientos_notificaciones",
+      "breakpoints": true
     }
   ]
 }

@@ -7,6 +7,7 @@ import {
   FileDown,
   FileText,
   FolderKanban,
+  Smile,
   UserCheck,
   Wallet,
 } from "lucide-react";
@@ -224,6 +225,23 @@ function Contenido({ d, tallerId }: { d: DashboardTallerDTO; tallerId: string })
             pie={pct(d.sesiones.realizadas, d.sesiones.total)}
           />
         </Indicador>
+        <Indicador href="/encuestas-resultados">
+          <StatCard
+            etiqueta="Satisfacción (encuesta)"
+            valor={
+              d.encuestas.visible && d.encuestas.promedio !== null
+                ? `${d.encuestas.promedio} / 5`
+                : "—"
+            }
+            icono={<Smile size={18} />}
+            acento="bg-verde-inst-700"
+            pie={
+              d.encuestas.visible
+                ? `${d.encuestas.porcentaje} % · respondieron ${d.encuestas.respuestas} de ${d.encuestas.invitados}`
+                : `${d.encuestas.respuestas} respuesta(s): se muestra desde ${d.encuestas.minimo}`
+            }
+          />
+        </Indicador>
       </div>
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
@@ -339,6 +357,38 @@ function Contenido({ d, tallerId }: { d: DashboardTallerDTO; tallerId: string })
         />
       </div>
 
+      <GraficoBarras
+        titulo={tallerId ? "Satisfacción por pregunta" : "Satisfacción por taller"}
+        descripcion={`Promedio de la encuesta de los inscritos (1 a 5; 5 = 100 %). Por anonimato se muestra desde ${d.encuestas.minimo} respuestas.`}
+        series={[{ nombre: "Satisfacción", color: SERIES_COLOR[0] }]}
+        max={5}
+        vacio={
+          tallerId
+            ? `Aún no hay ${d.encuestas.minimo} respuestas en este taller (hay ${d.encuestas.respuestas}).`
+            : "Ningún taller llega aún al mínimo de respuestas."
+        }
+        filas={
+          tallerId
+            ? d.encuestas.preguntas.map((q, i) => ({
+                id: String(i),
+                etiqueta: q.texto,
+                valores: [q.promedio ?? 0],
+                textos: [q.promedio === null ? "—" : `${q.promedio} / 5`],
+              }))
+            : d.comparacion
+                .filter((t) => t.satisfaccion !== null)
+                .map((t) => ({
+                  id: t.tallerId,
+                  etiqueta: t.nombre,
+                  valores: [t.satisfaccion ?? 0],
+                  textos: [
+                    `${t.satisfaccion} / 5 (${Math.round(((t.satisfaccion ?? 0) / 5) * 100)} %)`,
+                  ],
+                  href: `/taller/${t.tallerId}`,
+                }))
+        }
+      />
+
       {d.comparacion.length > 0 && (
         <Card>
           <CardEncabezado
@@ -386,6 +436,14 @@ function Contenido({ d, tallerId }: { d: DashboardTallerDTO; tallerId: string })
                   celda: (t) => t.vencidas,
                 },
                 { encabezado: "Alertas", clase: "text-right", celda: (t) => t.alertas },
+                {
+                  encabezado: "Satisfacción",
+                  clase: "text-right",
+                  celda: (t) =>
+                    t.satisfaccion === null
+                      ? `— (${t.respuestasEncuesta} resp.)`
+                      : `${t.satisfaccion} / 5`,
+                },
               ]}
             />
           </div>

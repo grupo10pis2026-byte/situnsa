@@ -118,6 +118,7 @@ export * from "./formatos.contract.js";
 export * from "./grupos-documentos.contract.js";
 export * from "./hitos.contract.js";
 export * from "./mi-taller.contract.js";
+export * from "./notificaciones.contract.js";
 export * from "./numeracion.contract.js";
 export * from "./pagos-taller.contract.js";
 export * from "./programas.contract.js";

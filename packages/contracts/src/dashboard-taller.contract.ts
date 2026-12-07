@@ -78,6 +78,19 @@ export const DashboardTallerDTOSchema = z.object({
     z.object({ tipo: z.string(), etiqueta: z.string(), cantidad: z.number().int() }),
   ),
   sesiones: z.object({ realizadas: z.number().int(), total: z.number().int() }),
+  /**
+   * Satisfacción de los inscritos (encuesta 1–5). El promedio solo se muestra
+   * con el mínimo de respuestas (anonimato); el porcentaje es promedio / 5.
+   */
+  encuestas: z.object({
+    respuestas: z.number().int(),
+    invitados: z.number().int(),
+    minimo: z.number().int(),
+    visible: z.boolean(),
+    promedio: z.number().nullable(),
+    porcentaje: z.number().nullable(),
+    preguntas: z.array(z.object({ texto: z.string(), promedio: z.number().nullable() })),
+  }),
   /** Vista de todos los talleres: totales por taller, sin datos personales. */
   comparacion: z.array(
     z.object({
@@ -90,6 +103,9 @@ export const DashboardTallerDTOSchema = z.object({
       planesAprobados: z.number().int(),
       vencidas: z.number().int(),
       alertas: z.number().int(),
+      /** Satisfacción (encuesta): promedio 1–5, null bajo el mínimo de respuestas. */
+      satisfaccion: z.number().nullable(),
+      respuestasEncuesta: z.number().int(),
     }),
   ),
 });

@@ -20,6 +20,7 @@ import { controlClase } from "../ui/field.js";
 import { Select } from "../ui/select.js";
 import { StatusBadge } from "../ui/status-badge.js";
 import { useToast } from "../ui/toast.js";
+import { ConfiguracionEncuestaPanel } from "./config-encuesta.js";
 
 /**
  * P16 Configuración del taller (spec v1.0 §9): feriados, plan institucional
@@ -67,6 +68,7 @@ export function ConfiguracionTallerPanel() {
       <FeriadosCard feriados={config.data.feriados} editar={editar} />
       <PlanCard plan={config.data.plan} editar={editar} />
       <EspecialidadesCard especialidades={config.data.especialidades} editar={editar} />
+      <ConfiguracionEncuestaPanel />
       <ParametrosCard parametros={config.data.parametros} editar={editar} />
     </div>
   );

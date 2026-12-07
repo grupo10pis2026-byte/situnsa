@@ -20,6 +20,8 @@
 | P10 Perfil del asesor / P15 Lista de asesores | Secretaría | `/asesores/$id`, `/asesores` | `asesores.contract.ts` |
 | P12 Alertas, retiros y reportes | Secretaría | `/reportes-taller` | `alertas-taller.contract.ts` |
 | P14 Encuesta / P14b Resultados | Alumno / Secretaría y asesor | `/encuesta`, `/encuestas-resultados` | `encuestas-taller.contract.ts` |
+| Configuración de la encuesta y lanzamientos (§9) | Administrador | `/configuracion` (pestaña Taller) | `encuestas-taller.contract.ts` |
+| Campana de notificaciones (§9) | Todos | todas las pantallas | `notificaciones.contract.ts` |
 | P16 Configuración del taller | Administrador | `/configuracion` (pestaña Taller) | `taller-configuracion.contract.ts` |
 | Dashboard del taller (Adenda 1.2 N2) | Secretaría, Dirección, Administrador | `/dashboard-taller` | `dashboard-taller.contract.ts` |
 | D1 Asignar alumno · D2 Reprogramar/cancelar · D3 Aprobar plan | Secretaría · ambos · Asesor | diálogos | `proyectos`, `sesiones`, `hitos` |
@@ -150,3 +152,22 @@ Otras decisiones:
 Migraciones: `0018_adenda12_agregados` (columnas y tabla nuevas),
 `0019_adenda12_datos` (traslado de enlaces y horarios de grupos) y
 `0020_adenda12_sin_columnas_anteriores`.
+
+## 9. Encuestas configurables y campana de notificaciones (pedido del cliente, dic. 2026)
+
+| Pedido | Qué quedó | Decisión |
+|---|---|---|
+| Escala 1 a 5 | Cada pregunta se responde del 1 (muy en desacuerdo) al 5 (muy de acuerdo). | Igual que antes (`encuesta_puntajes` con CHECK 1–5). |
+| El Administrador crea y edita la encuesta | P16 (Configuración → Taller de Tesis) tiene la tarjeta «Encuesta de satisfacción»: agregar, editar, ordenar y quitar preguntas. | Una pregunta con respuestas no se borra: se retira (`activa = false`) y sus resultados se conservan. Siempre queda al menos una. Mismo permiso que P16 (`seguridad.editar`). |
+| La misma encuesta para todos los talleres | Hay una sola lista de preguntas; los cambios valen para las próximas respuestas. | — |
+| Disparadores por fecha | Tarjeta «Lanzar la encuesta a un taller»: taller, fecha en que se abre y días para responder. Tabla con estado (programada, abierta, cerrada) y «respondieron x de y». | Tabla `encuesta_lanzamientos`. Sin cruces de fechas en un mismo taller. Se cancela solo antes de abrir. El proceso diario (00:10 Lima y al arrancar) abre los del día; si se lanza hoy, el aviso sale al momento. |
+| Campana y correo | Campana en todas las pantallas (arriba a la derecha; en móvil, junto a las iniciales) con lo no leído; el aviso lleva a `/encuesta`. Correo con el taller y la fecha límite. | Tabla genérica `notificaciones` (`/api/notificaciones`). Un aviso por alumno y lanzamiento (`clave`), marcado con `avisado_at` en la misma transacción; el correo sale después del commit. Reciben el aviso los tesistas sin retiro. |
+| Fecha límite configurable | Días para responder por lanzamiento (1 a 30). Parámetro nuevo de P16 «Días para responder una encuesta» (5 por defecto). | El plazo cuenta el día del lanzamiento (5 días desde el lunes = hasta el viernes). |
+| Si no responde, no pasa nada | Sin alertas ni consecuencias; la encuesta se cierra al vencer el plazo. | La página del alumno lo dice. |
+| Dashboard: satisfacción | Indicador «Satisfacción (encuesta)» (promedio / 5 y porcentaje), gráfico por taller (o por pregunta con un taller elegido), columna en la comparación y sección en el PDF. | Porcentaje = promedio / 5. Por anonimato el promedio se muestra desde el mínimo de respuestas (parámetro, 5 por defecto). El filtro de grupo no aplica: las respuestas no guardan alumno. |
+
+Migración: `0031_encuestas_lanzamientos_notificaciones` (las respuestas y
+participaciones anteriores quedan sin lanzamiento y conservan su regla de una
+por período). Pruebas: `taller-encuestas.api.spec.ts` y
+`packages/domain/__tests__/taller-encuestas.spec.ts`. El seed demo abre una
+encuesta del TALLER 06 el día en que se ejecuta.

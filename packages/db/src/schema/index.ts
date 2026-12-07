@@ -11,6 +11,7 @@ export * from "./formatos-numeracion.js";
 export * from "./grupos-documentos.js";
 export * from "./idempotencia.js";
 export * from "./mensajes.js";
+export * from "./notificaciones.js";
 export * from "./programas.js";
 export * from "./seguridad.js";
 export * from "./solicitudes.js";

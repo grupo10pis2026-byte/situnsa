@@ -3,6 +3,7 @@ import { estadoPorFechaFin, estadoPorFechaInicio, ok } from "@pis/domain";
 import { and, eq, inArray, isNotNull, lt, lte } from "drizzle-orm";
 import { DrizzleUnitOfWork } from "../../../infra/db/unit-of-work.js";
 import { enviarReportesProgramados, procesarHitosVencidos } from "../alertas/alertas.service.js";
+import { avisarLanzamientosPendientes } from "../encuestas/encuestas-config.js";
 import { procesarPensiones } from "../pagos/pagos.use-cases.js";
 import { appendAuditoriaTaller } from "../taller-auditoria.js";
 import { avisar, correosSecretaria } from "../taller-avisos.js";
@@ -67,6 +68,7 @@ export async function procesoDiarioTaller(
   await finalizarTalleres(hoy);
   await enviarReportesProgramados(hoy);
   await avisarEnlacesPorRevisar();
+  await avisarLanzamientosPendientes(hoy);
 }
 
 /** §8 paso 13: EN_CURSO → FINALIZADO tras la fecha de fin (historial con actor SISTEMA). */

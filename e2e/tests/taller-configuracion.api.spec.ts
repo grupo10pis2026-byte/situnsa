@@ -90,14 +90,14 @@ test("solo el Administrador ve y cambia la configuración del taller", async () 
   expect(sinToken.status()).toBe(401);
 });
 
-test("la configuración trae las 12 semanas con sus hitos y los 15 parámetros", async () => {
+test("la configuración trae las 12 semanas con sus hitos y los 16 parámetros (con el plazo de las encuestas)", async () => {
   const r = await llamar("GET", "/api/configuracion/taller", admin);
   expect(r.status).toBe(200);
   expect(r.json.plan).toHaveLength(12);
   const hitos = r.json.plan.filter((s) => s.esHito).map((s) => s.semana);
   expect(hitos).toEqual([2, 4, 6, 8, 10, 11, 12]);
   expect(r.json.plan.filter((s) => s.fijo).map((s) => s.semana)).toEqual([2, 12]);
-  expect(r.json.parametros).toHaveLength(15);
+  expect(r.json.parametros).toHaveLength(16);
 });
 
 test("feriados: agregar, duplicado, editar y desactivar", async () => {

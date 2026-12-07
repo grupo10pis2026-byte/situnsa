@@ -33,7 +33,19 @@ import { errorEnvelope } from "../../../infra/http/errores.js";
 import { OPCIONES_TS_REST } from "../../../infra/http/manejador-errores.js";
 import { requireAuth } from "../../../middleware/require-auth.js";
 import { leerParametrosTaller } from "../../taller-config/taller-config.repository.js";
+import { hoyLima } from "../sesiones/sesiones.repository.js";
 import { respuestaDominio } from "../taller-http.js";
+import {
+  cancelarLanzamiento,
+  configEncuesta,
+  crearPregunta,
+  editarPregunta,
+  eliminarPregunta,
+  lanzamientoAbierto,
+  lanzarEncuesta,
+  motivoSinLanzamiento,
+  ordenarPreguntas,
+} from "./encuestas-config.js";
 
 /**
  * P14/P14b (spec v1.0 §9, §15): encuesta anónima sobre el asesor. La
@@ -87,17 +99,17 @@ async function contextoAlumno(tx: DbExecutor, alumnoId: string): Promise<Context
   };
 }
 
+/** La encuesta se abre por lanzamiento (fecha y plazo), no por el estado del taller. */
 function motivoNoDisponible(c: Contexto): string | null {
   if (c.estadoTesista === "RETIRADO") return "Retirado: no participas en la encuesta";
   if (!c.asesorId) return "El taller no tiene asesor asignado";
-  if (c.estadoTaller !== "EN_CURSO" && c.estadoTaller !== "FINALIZADO")
-    return "La encuesta se abre cuando el taller está en curso";
   return null;
 }
 
 export async function encuestaDeAlumno(
   tx: DbExecutor,
   alumnoId: string,
+  hoy: string = hoyLima(),
 ): Promise<EncuestaAlumnoDTO> {
   const c = await contextoAlumno(tx, alumnoId);
   const preguntas = await tx
@@ -113,20 +125,25 @@ export async function encuestaDeAlumno(
       taller: null,
       asesor: null,
       periodo: null,
+      lanzamientoId: null,
+      fechaLimite: null,
       preguntas,
     };
-  const [p] = await tx
-    .select({ alumnoId: encuestaParticipaciones.alumnoId })
-    .from(encuestaParticipaciones)
-    .where(
-      and(
-        eq(encuestaParticipaciones.tallerId, c.tallerId),
-        eq(encuestaParticipaciones.alumnoId, alumnoId),
-        eq(encuestaParticipaciones.periodo, c.periodo),
-      ),
-    )
-    .limit(1);
-  const motivo = motivoNoDisponible(c);
+  const l = await lanzamientoAbierto(tx, c.tallerId, hoy);
+  const [p] = l
+    ? await tx
+        .select({ alumnoId: encuestaParticipaciones.alumnoId })
+        .from(encuestaParticipaciones)
+        .where(
+          and(
+            eq(encuestaParticipaciones.lanzamientoId, l.id),
+            eq(encuestaParticipaciones.alumnoId, alumnoId),
+          ),
+        )
+        .limit(1)
+    : [];
+  const motivo =
+    motivoNoDisponible(c) ?? (l ? null : await motivoSinLanzamiento(tx, c.tallerId, hoy));
   return {
     disponible: motivo === null && !p,
     motivo: p ? "Ya respondiste la encuesta. ¡Gracias!" : motivo,
@@ -134,6 +151,8 @@ export async function encuestaDeAlumno(
     taller: { id: c.tallerId, nombre: c.taller },
     asesor: c.asesor,
     periodo: c.periodo,
+    lanzamientoId: l?.id ?? null,
+    fechaLimite: l?.fechaLimite ?? null,
     preguntas,
   };
 }
@@ -153,6 +172,14 @@ export async function responderEncuesta(
     const motivo = motivoNoDisponible(c);
     if (motivo || !c.asesorId)
       return fail(new DomainError("REQUISITO_PENDIENTE", motivo ?? "Sin asesor"));
+    const l = await lanzamientoAbierto(tx, c.tallerId, hoyLima());
+    if (!l)
+      return fail(
+        new DomainError(
+          "REQUISITO_PENDIENTE",
+          await motivoSinLanzamiento(tx, c.tallerId, hoyLima()),
+        ),
+      );
     const activas = await tx
       .select({ id: encuestaPreguntas.id })
       .from(encuestaPreguntas)
@@ -163,10 +190,11 @@ export async function responderEncuesta(
       );
     if (new Set(input.puntajes.map((p) => p.preguntaId)).size !== input.puntajes.length)
       return fail(new DomainError("VALIDACION_FALLIDA", "Una pregunta está repetida"));
-    // La marca va primero: la PK impide responder dos veces (incluso en paralelo).
+    // La marca va primero: el índice único impide responder dos veces el mismo
+    // lanzamiento (incluso en paralelo).
     const marca = await tx
       .insert(encuestaParticipaciones)
-      .values({ tallerId: c.tallerId, alumnoId, periodo: c.periodo })
+      .values({ tallerId: c.tallerId, alumnoId, periodo: c.periodo, lanzamientoId: l.id })
       .onConflictDoNothing()
       .returning({ alumnoId: encuestaParticipaciones.alumnoId });
     if (marca.length === 0)
@@ -177,6 +205,7 @@ export async function responderEncuesta(
         tallerId: c.tallerId,
         asesorId: c.asesorId,
         periodo: c.periodo,
+        lanzamientoId: l.id,
         comentario: input.comentario?.trim() || null,
       })
       .returning({ id: encuestaRespuestas.id });
@@ -287,6 +316,9 @@ function actorDe(req: FastifyRequest) {
 }
 
 export function registerEncuestasTallerRoutes(app: FastifyInstance): void {
+  /** La encuesta la configura el Administrador (mismo permiso que P16). */
+  const admin = async (request: FastifyRequest, editar: boolean) =>
+    autorizar(request.actor, { permiso: ["seguridad", editar ? "editar" : "ver"] });
   const router = s.router(encuestasTallerContract, {
     miEncuesta: async ({ request }) => {
       const a = await autorizar(request.actor, { permiso: ["taller", "ver"] });
@@ -314,6 +346,47 @@ export function registerEncuestasTallerRoutes(app: FastifyInstance): void {
           periodo: query.periodo,
         }),
       };
+    },
+    configuracion: async ({ request }) => {
+      const a = await admin(request, false);
+      if (!a.ok) return denegado(a);
+      return { status: 200 as const, body: await configEncuesta(db) };
+    },
+    crearPregunta: async ({ body, request }) => {
+      const a = await admin(request, true);
+      if (!a.ok) return denegado(a);
+      const r = await crearPregunta(body.texto, actorDe(request));
+      return r.ok ? { status: 201 as const, body: r.value } : respuestaDominio(r.error);
+    },
+    editarPregunta: async ({ params, body, request }) => {
+      const a = await admin(request, true);
+      if (!a.ok) return denegado(a);
+      const r = await editarPregunta(params.id, body.texto, actorDe(request));
+      return r.ok ? { status: 200 as const, body: r.value } : respuestaDominio(r.error);
+    },
+    eliminarPregunta: async ({ params, request }) => {
+      const a = await admin(request, true);
+      if (!a.ok) return denegado(a);
+      const r = await eliminarPregunta(params.id, actorDe(request));
+      return r.ok ? { status: 200 as const, body: r.value } : respuestaDominio(r.error);
+    },
+    ordenarPreguntas: async ({ body, request }) => {
+      const a = await admin(request, true);
+      if (!a.ok) return denegado(a);
+      const r = await ordenarPreguntas(body.ids, actorDe(request));
+      return r.ok ? { status: 200 as const, body: r.value } : respuestaDominio(r.error);
+    },
+    lanzar: async ({ body, request }) => {
+      const a = await admin(request, true);
+      if (!a.ok) return denegado(a);
+      const r = await lanzarEncuesta(body, actorDe(request));
+      return r.ok ? { status: 201 as const, body: r.value } : respuestaDominio(r.error);
+    },
+    cancelarLanzamiento: async ({ params, request }) => {
+      const a = await admin(request, true);
+      if (!a.ok) return denegado(a);
+      const r = await cancelarLanzamiento(params.id, actorDe(request));
+      return r.ok ? { status: 200 as const, body: r.value } : respuestaDominio(r.error);
     },
   });
   void app.register(async (scoped) => {
