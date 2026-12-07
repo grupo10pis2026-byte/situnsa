@@ -11,6 +11,7 @@ import { encuestasTallerContract } from "./encuestas-taller.contract.js";
 import { expedientesContract } from "./expedientes.contract.js";
 import { fichaCierreContract } from "./ficha-cierre.contract.js";
 import { formatosContract } from "./formatos.contract.js";
+import { gruposDocumentosContract } from "./grupos-documentos.contract.js";
 import { hitosContract } from "./hitos.contract.js";
 import { miTallerContract } from "./mi-taller.contract.js";
 import { numeracionContract } from "./numeracion.contract.js";
@@ -64,6 +65,7 @@ export interface AppContract {
   tallerConfiguracion: typeof tallerConfiguracionContract;
   programas: typeof programasContract;
   formatos: typeof formatosContract;
+  gruposDocumentos: typeof gruposDocumentosContract;
   numeracion: typeof numeracionContract;
   health: (typeof healthContract)["health"];
 }
@@ -92,6 +94,7 @@ export const appContract: AppContract = c.router({
   tallerConfiguracion: tallerConfiguracionContract,
   programas: programasContract,
   formatos: formatosContract,
+  gruposDocumentos: gruposDocumentosContract,
   numeracion: numeracionContract,
   health: healthContract.health,
 });
@@ -112,6 +115,7 @@ export * from "./enums.js";
 export * from "./expedientes.contract.js";
 export * from "./ficha-cierre.contract.js";
 export * from "./formatos.contract.js";
+export * from "./grupos-documentos.contract.js";
 export * from "./hitos.contract.js";
 export * from "./mi-taller.contract.js";
 export * from "./numeracion.contract.js";

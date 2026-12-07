@@ -7,6 +7,7 @@ import {
   ClipboardCheck,
   FilePlus,
   FileText,
+  FolderArchive,
   GraduationCap,
   Hash,
   Inbox,
@@ -70,6 +71,11 @@ function navPorRol(rol: string | undefined): Item[] {
     { to: "/secretarios", etiqueta: "Secretarios", icono: <UserCheck size={18} /> },
     { to: "/registro-oficios", etiqueta: "Oficios y decretos", icono: <Hash size={18} /> },
     { to: "/formatos", etiqueta: "Gestión de formatos", icono: <FileText size={18} /> },
+    {
+      to: "/grupos-documentos",
+      etiqueta: "Grupos de documentos",
+      icono: <FolderArchive size={18} />,
+    },
     // HU-0052: el proceso configurable es solo de administración del sistema.
     ...(rol === "ADMIN_FIPS"
       ? [{ to: "/configuracion", etiqueta: "Configuración", icono: <Settings2 size={18} /> }]

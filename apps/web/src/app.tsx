@@ -23,6 +23,7 @@ import { EncuestaPage, EncuestasResultadosPage } from "./routes/encuesta.js";
 import { ExpedienteDetallePage } from "./routes/expedientes.$id.js";
 import { NuevoExpedientePage } from "./routes/expedientes-nuevo.js";
 import { FormatosPage } from "./routes/formatos.js";
+import { GruposDocumentosPage } from "./routes/grupos-documentos.js";
 import { HomePage } from "./routes/index.js";
 import { InscripcionesPage } from "./routes/inscripciones.js";
 import { LandingPage } from "./routes/landing.js";
@@ -33,6 +34,7 @@ import { MiTramitePage } from "./routes/mi-tramite.js";
 import { MisPagosPage } from "./routes/mis-pagos.js";
 import { PagosTallerPage } from "./routes/pagos-taller.js";
 import { PresidentesPage } from "./routes/presidentes.js";
+import { PropuestasDocumentosPage } from "./routes/propuestas-documentos.js";
 import { ProyectoEntregasPage } from "./routes/proyecto-entregas.js";
 import { RegistroOficiosPage } from "./routes/registro-oficios.js";
 import { ReportesTallerPage } from "./routes/reportes-taller.js";
@@ -81,6 +83,18 @@ const formatosRoute = createRoute({
   path: "/formatos",
   beforeLoad: guard("/formatos"),
   component: FormatosPage,
+});
+const gruposDocumentosRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/grupos-documentos",
+  beforeLoad: guard("/grupos-documentos"),
+  component: GruposDocumentosPage,
+});
+const propuestasDocumentosRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/propuestas/documentos",
+  beforeLoad: guard("/propuestas/documentos"),
+  component: PropuestasDocumentosPage,
 });
 const registroOficiosRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -279,6 +293,8 @@ const routeTree = rootRoute.addChildren([
   restablecerRoute,
   configuracionRoute,
   formatosRoute,
+  gruposDocumentosRoute,
+  propuestasDocumentosRoute,
   registroOficiosRoute,
   adminRoute,
   solicitudesRoute,

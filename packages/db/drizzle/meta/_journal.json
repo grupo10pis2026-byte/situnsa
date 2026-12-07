@@ -218,6 +218,20 @@
       "when": 1795990645583,
       "tag": "0030_adenda12_sin_columnas_anteriores",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1796600000000,
+      "tag": "0031_grupos_documentos",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1796600005000,
+      "tag": "0032_grupos_documentos_globales",
+      "breakpoints": true
     }
   ]
 }

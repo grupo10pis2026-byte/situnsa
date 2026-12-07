@@ -18,6 +18,8 @@ const REGLAS: Array<{ prefijo: string; roles: Set<string> | "*" }> = [
   { prefijo: "/configuracion", roles: new Set(["ADMIN_FIPS"]) },
   { prefijo: "/admin", roles: STAFF },
   { prefijo: "/formatos", roles: STAFF },
+  { prefijo: "/grupos-documentos", roles: STAFF },
+  { prefijo: "/propuestas", roles: STAFF },
   { prefijo: "/registro-oficios", roles: STAFF },
   { prefijo: "/solicitudes", roles: STAFF },
   { prefijo: "/inscripciones", roles: STAFF },

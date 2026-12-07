@@ -16,6 +16,7 @@ import { registerConfiguracionRoutes } from "./modules/configuracion/configuraci
 import { registerDocumentosRoutes } from "./modules/documentos/documentos.routes.js";
 import { registerExpedientesRoutes } from "./modules/expedientes/expedientes.routes.js";
 import { registerFormatosRoutes } from "./modules/formatos/formatos.routes.js";
+import { registerGruposDocumentosRoutes } from "./modules/grupos-documentos/grupos-documentos.routes.js";
 import { registerNumeracionRoutes } from "./modules/numeracion/numeracion.routes.js";
 import { registerReportesTitulacionRoutes } from "./modules/reportes/reportes.routes.js";
 import { registerSeguimientoRoutes } from "./modules/seguimiento/seguimiento.routes.js";
@@ -73,6 +74,7 @@ export async function buildServer() {
   registerProgramasRoutes(app);
   registerExpedientesRoutes(app);
   registerDocumentosRoutes(app);
+  registerGruposDocumentosRoutes(app);
   registerCierreRoutes(app);
   registerTalleresRoutes(app);
   registerAutoridadesRoutes(app);

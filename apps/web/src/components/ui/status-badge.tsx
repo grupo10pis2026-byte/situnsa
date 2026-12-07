@@ -62,16 +62,20 @@ export function StatusBadge({
   estado,
   extra,
   etiqueta,
+  compacto,
 }: {
   estado: string;
   extra?: string;
   etiqueta?: string;
+  /** Versión reducida para filas y tablas densas. */
+  compacto?: boolean;
 }) {
   const texto = etiqueta ?? estado.replace(/_/g, " ");
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold",
+        "inline-flex items-center gap-1 rounded-full border font-semibold whitespace-nowrap",
+        compacto ? "px-2 py-0 text-[11px]" : "px-2.5 py-0.5 text-xs",
         estilos[estado] ?? "bg-blue-100 text-blue-800 border-blue-300",
       )}
     >

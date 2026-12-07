@@ -43,8 +43,7 @@ export function Aviso({
   const tieneDetalle = !!detalle && detalle.length > 0;
   const [abierto, setAbierto] = useState(abiertoPorDefecto ?? tieneDetalle);
   const idDetalle = useId();
-  const Icono =
-    tono === "exito" ? CheckCircle2 : tono === "info" ? Info : AlertTriangle;
+  const Icono = tono === "exito" ? CheckCircle2 : tono === "info" ? Info : AlertTriangle;
 
   return (
     <div className={cn(aviso({ tono }), className)}>
@@ -80,5 +79,65 @@ export function Aviso({
         )}
       </div>
     </div>
+  );
+}
+
+const avisoCompacto = cva(
+  "inline-flex max-w-full items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap [&_svg]:shrink-0",
+  {
+    variants: {
+      tono: {
+        peligro: "border-red-200 bg-red-50 text-red-800 [&_svg]:text-red-600",
+        aviso: "border-amber-300 bg-amber-50 text-amber-900 [&_svg]:text-amber-600",
+        info: "border-indigo-200 bg-indigo-50/70 text-indigo-900 [&_svg]:text-indigo-600",
+        exito: "border-emerald-300 bg-emerald-50 text-emerald-800 [&_svg]:text-emerald-600",
+      },
+      interactivo: { true: "cursor-pointer hover:brightness-95", false: "" },
+    },
+    defaultVariants: { tono: "info", interactivo: false },
+  },
+);
+
+/**
+ * Aviso de una palabra o dos («2 obs.», «3 campos») para filas y tablas densas.
+ * El detalle completo va en `title`/Tooltip o en la acción que abre.
+ */
+export function AvisoCompacto({
+  tono,
+  children,
+  onClick,
+  className,
+  etiquetaAccesible,
+}: VariantProps<typeof avisoCompacto> & {
+  children: ReactNode;
+  onClick?: () => void;
+  className?: string;
+  /** Texto completo para lectores de pantalla cuando el visible es abreviado. */
+  etiquetaAccesible?: string;
+}) {
+  const Icono = tono === "exito" ? CheckCircle2 : tono === "info" ? Info : AlertTriangle;
+  const contenido = (
+    <>
+      <Icono size={12} aria-hidden />
+      <span className="truncate">{children}</span>
+    </>
+  );
+  return onClick ? (
+    <button
+      aria-label={etiquetaAccesible}
+      className={cn(avisoCompacto({ tono, interactivo: true }), className)}
+      onClick={onClick}
+      type="button"
+    >
+      {contenido}
+    </button>
+  ) : (
+    <span className={cn(avisoCompacto({ tono }), className)}>
+      <Icono size={12} aria-hidden />
+      <span aria-hidden={etiquetaAccesible ? true : undefined} className="truncate">
+        {children}
+      </span>
+      {etiquetaAccesible && <span className="sr-only">{etiquetaAccesible}</span>}
+    </span>
   );
 }
