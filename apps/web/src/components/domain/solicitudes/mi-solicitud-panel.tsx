@@ -282,6 +282,10 @@ function FormularioSubsanacion({ solicitud }: { solicitud: MiSolicitudDTO }) {
       <ul className="space-y-2 p-4 md:p-5">
         {solicitud.documentos.map((doc) => {
           const abierto = abiertos.has(doc.id);
+          // Un documento CONFORME ya fue aprobado: no se ofrece reemplazarlo.
+          if (doc.estadoConformidad === "CONFORME") {
+            return <FilaDocumento doc={doc} key={doc.id} solicitudId={solicitud.id} />;
+          }
           return (
             <FilaDocumento doc={doc} key={doc.id} solicitudId={solicitud.id}>
               {abierto ? (

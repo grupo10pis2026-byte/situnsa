@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SubsanarSolicitudUseCase } from "./subsanar-solicitud.use-case.js";
+import { motivoNoReemplazable, SubsanarSolicitudUseCase } from "./subsanar-solicitud.use-case.js";
 
 const SOLICITUD = "00000000-0000-0000-0000-000000000002";
 const DOC = "00000000-0000-0000-0000-000000000003";
@@ -25,5 +25,16 @@ describe("SubsanarSolicitudUseCase (validaciones previas a la transacción)", ()
     ]);
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.error.message).toContain("solo puede reemplazarse una vez");
+  });
+});
+
+describe("motivoNoReemplazable", () => {
+  it("bloquea el reemplazo de un documento CONFORME", () => {
+    expect(motivoNoReemplazable({ estadoConformidad: "CONFORME" })).toContain("conforme");
+  });
+
+  it("permite reemplazar documentos OBSERVADO o PENDIENTE", () => {
+    expect(motivoNoReemplazable({ estadoConformidad: "OBSERVADO" })).toBeNull();
+    expect(motivoNoReemplazable({ estadoConformidad: "PENDIENTE" })).toBeNull();
   });
 });
