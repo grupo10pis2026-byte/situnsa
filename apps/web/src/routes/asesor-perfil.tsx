@@ -54,13 +54,13 @@ export function AsesorPerfilPage({ id }: { id: string }) {
 
   if (perfil.isPending)
     return (
-      <AppShell activo="/asesores">
+      <AppShell activo="/autoridades">
         <p className="text-sm text-grafito-600">Cargando…</p>
       </AppShell>
     );
   if (perfil.isError)
     return (
-      <AppShell activo="/asesores">
+      <AppShell activo="/autoridades">
         <EmptyState
           titulo="No se pudo cargar el perfil"
           descripcion={perfil.error instanceof Error ? perfil.error.message : "Error inesperado"}
@@ -72,11 +72,14 @@ export function AsesorPerfilPage({ id }: { id: string }) {
   const nombre = `${asesor.grado ? `${asesor.grado} ` : ""}${asesor.nombres} ${asesor.apellidos}`;
 
   return (
-    <AppShell activo="/asesores">
+    <AppShell activo="/autoridades">
       <PageHeader
         titulo={nombre}
         descripcion="Perfil del asesor · lo llena la Secretaría del Taller. Los datos personales se editan en la lista de asesores."
-        migas={[{ etiqueta: "Asesores", href: "/asesores" }, { etiqueta: "Perfil" }]}
+        migas={[
+          { etiqueta: "Asesores", href: "/autoridades?vista=asesores" },
+          { etiqueta: "Perfil" },
+        ]}
         insignia={
           <span className="flex flex-wrap gap-1.5">
             {asesor.tallerActual ? (

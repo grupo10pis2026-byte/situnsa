@@ -9,23 +9,26 @@ import { destinoPorRol } from "./auth.js";
 const CLAVE = "pis-sesion";
 
 const STAFF = new Set(["ADMIN_FIPS", "SECRETARIA", "DECANO"]);
+/** Documentos (oficios, formatos, grupos) y configuración: solo el administrador. */
+const ADMIN = new Set(["ADMIN_FIPS"]);
 
 /** Rutas sin sesión: login, enlaces de acceso y mesa de partes pública. */
 const PUBLICAS = new Set(["/", "/login", "/activar", "/restablecer", "/mesa-de-partes"]);
 
 /** Ruta → roles legacy permitidos (`*` = cualquier autenticado). */
 const REGLAS: Array<{ prefijo: string; roles: Set<string> | "*" }> = [
-  { prefijo: "/configuracion", roles: new Set(["ADMIN_FIPS"]) },
+  { prefijo: "/configuracion", roles: ADMIN },
   { prefijo: "/admin", roles: STAFF },
-  { prefijo: "/formatos", roles: STAFF },
-  { prefijo: "/grupos-documentos", roles: STAFF },
+  { prefijo: "/formatos", roles: ADMIN },
+  { prefijo: "/grupos-documentos", roles: ADMIN },
   { prefijo: "/propuestas", roles: STAFF },
-  { prefijo: "/registro-oficios", roles: STAFF },
+  { prefijo: "/registro-oficios", roles: ADMIN },
   { prefijo: "/solicitudes", roles: STAFF },
   { prefijo: "/inscripciones", roles: STAFF },
   { prefijo: "/talleres", roles: STAFF },
   { prefijo: "/taller", roles: new Set(["ASESOR", "JURADO", ...STAFF]) },
   { prefijo: "/tesistas", roles: STAFF },
+  { prefijo: "/autoridades", roles: STAFF },
   { prefijo: "/asesores", roles: STAFF },
   { prefijo: "/presidentes", roles: STAFF },
   { prefijo: "/secretarios", roles: STAFF },

@@ -15,10 +15,8 @@ import { AdminPage } from "./routes/admin.js";
 import { AsesorPage } from "./routes/asesor.js";
 import { AsesorPerfilPage } from "./routes/asesor-perfil.js";
 import { AsesorTallerPage } from "./routes/asesor-taller.js";
-import { AsesoresPage } from "./routes/asesores.js";
-import { CoasesoresPage } from "./routes/coasesores.js";
+import { AutoridadesPage } from "./routes/autoridades.js";
 import { ConfiguracionPage } from "./routes/configuracion.js";
-import { DashboardTallerPage } from "./routes/dashboard-taller.js";
 import { EncuestaPage, EncuestasResultadosPage } from "./routes/encuesta.js";
 import { ExpedienteDetallePage } from "./routes/expedientes.$id.js";
 import { NuevoExpedientePage } from "./routes/expedientes-nuevo.js";
@@ -33,13 +31,11 @@ import { MiTallerPage } from "./routes/mi-taller.js";
 import { MiTramitePage } from "./routes/mi-tramite.js";
 import { MisPagosPage } from "./routes/mis-pagos.js";
 import { PagosTallerPage } from "./routes/pagos-taller.js";
-import { PresidentesPage } from "./routes/presidentes.js";
 import { PropuestasDocumentosPage } from "./routes/propuestas-documentos.js";
 import { ProyectoEntregasPage } from "./routes/proyecto-entregas.js";
 import { RegistroOficiosPage } from "./routes/registro-oficios.js";
-import { ReportesTallerPage } from "./routes/reportes-taller.js";
+import { ReportesYAlertasPage } from "./routes/reportes-alertas.js";
 import { RestablecerPage } from "./routes/restablecer.js";
-import { SecretariosPage } from "./routes/secretarios.js";
 import { SolicitudDetallePage } from "./routes/solicitudes.$id.js";
 import { SolicitudesPage } from "./routes/solicitudes.js";
 import { TallerDetallePage } from "./routes/taller-detalle.js";
@@ -48,6 +44,18 @@ import { TallerEditarPage, TalleresNuevoPage } from "./routes/talleres-nuevo.js"
 import { TesistasPage } from "./routes/tesistas.js";
 
 const rootRoute = createRootRoute();
+
+/**
+ * Rutas antiguas que ahora son una pestaña de otra página: redirigen
+ * conservando la consulta (p. ej. ?tallerId=).
+ */
+function aPestana(destino: string, vista: string) {
+  return ({ location }: { location: { searchStr: string } }) => {
+    const q = new URLSearchParams(location.searchStr);
+    q.set("vista", vista);
+    throw redirect({ href: `${destino}?${q.toString()}` });
+  };
+}
 
 /** Guard de rol solo-UI (el servidor revalida): redirige según matriz. */
 function guard(path: string) {
@@ -144,29 +152,31 @@ const talleresRoute = createRoute({
   beforeLoad: guard("/talleres"),
   component: TalleresPage,
 });
+const autoridadesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/autoridades",
+  beforeLoad: guard("/autoridades"),
+  component: AutoridadesPage,
+});
 const asesoresRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/asesores",
-  beforeLoad: guard("/asesores"),
-  component: AsesoresPage,
+  beforeLoad: aPestana("/autoridades", "asesores"),
 });
 const presidentesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/presidentes",
-  beforeLoad: guard("/presidentes"),
-  component: PresidentesPage,
+  beforeLoad: aPestana("/autoridades", "presidentes"),
 });
 const secretariosRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/secretarios",
-  beforeLoad: guard("/secretarios"),
-  component: SecretariosPage,
+  beforeLoad: aPestana("/autoridades", "secretarios"),
 });
 const coasesoresRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/coasesores",
-  beforeLoad: guard("/coasesores"),
-  component: CoasesoresPage,
+  beforeLoad: aPestana("/autoridades", "coasesores"),
 });
 const tesistasRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -232,13 +242,12 @@ const reportesTallerRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/reportes-taller",
   beforeLoad: guard("/reportes-taller"),
-  component: ReportesTallerPage,
+  component: ReportesYAlertasPage,
 });
 const dashboardTallerRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/dashboard-taller",
-  beforeLoad: guard("/dashboard-taller"),
-  component: DashboardTallerPage,
+  beforeLoad: aPestana("/reportes-taller", "dashboard"),
 });
 const encuestaRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -307,6 +316,7 @@ const routeTree = rootRoute.addChildren([
   detalleRoute,
   inscripcionesRoute,
   talleresRoute,
+  autoridadesRoute,
   asesoresRoute,
   presidentesRoute,
   secretariosRoute,

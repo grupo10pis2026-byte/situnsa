@@ -39,6 +39,8 @@ export function NumeracionExpediente({
   manual: ReactNode;
 }) {
   const numeracion = useNumeracionExpediente(expedienteId);
+  // Oficios y decretos es una página solo del administrador.
+  const esAdmin = rolGuardado() === "ADMIN_FIPS";
   if (numeracion.isPending) return <p className="text-sm text-grafito-600">Cargando…</p>;
   if (numeracion.isError || !numeracion.data.registroDisponible) {
     return (
@@ -46,9 +48,13 @@ export function NumeracionExpediente({
         {manual}
         <p className="col-span-full text-xs text-grafito-600">
           Cuando se importe el Excel en{" "}
-          <Link className="font-semibold text-navy-800 hover:underline" to="/registro-oficios">
-            Oficios y decretos
-          </Link>
+          {esAdmin ? (
+            <Link className="font-semibold text-navy-800 hover:underline" to="/registro-oficios">
+              Oficios y decretos
+            </Link>
+          ) : (
+            "Oficios y decretos"
+          )}
           , estos números se asignarán desde el registro.
         </p>
       </>

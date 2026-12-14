@@ -207,7 +207,9 @@ function Contenido({ d, tallerId }: { d: DashboardTallerDTO; tallerId: string })
             pie={`Deuda ${soles(d.pensiones.vencidas.monto)}`}
           />
         </Indicador>
-        <Indicador href={`/reportes-taller${conTaller}`}>
+        <Indicador
+          href={`/reportes-taller?vista=alertas${tallerId ? `&tallerId=${tallerId}` : ""}`}
+        >
           <StatCard
             etiqueta="Alertas activas"
             valor={alertasActivas}

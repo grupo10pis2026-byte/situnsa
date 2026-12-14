@@ -1,11 +1,9 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
   AlertTriangle,
-  Award,
-  BarChart3,
   BookOpen,
+  ChevronDown,
   ClipboardCheck,
-  FilePlus,
   FileText,
   FolderArchive,
   GraduationCap,
@@ -18,12 +16,12 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Settings2,
-  UserCheck,
   Users,
+  Wallet,
   X,
 } from "lucide-react";
 import type { ReactNode } from "react";
-import { useState } from "react";
+import { createContext, useContext, useState } from "react";
 import { useSession } from "../../api/session.js";
 import { cn } from "../../utils/cn.js";
 import { CampanaNotificaciones } from "../domain/campana-notificaciones.js";
@@ -35,58 +33,156 @@ interface Item {
   icono: ReactNode;
 }
 
-function navPorRol(rol: string | undefined): Item[] {
+/** Sección del menú del personal (título + opciones). */
+interface Seccion {
+  titulo: string;
+  items: Item[];
+}
+
+/**
+ * Menú por rol. El personal lo ve en secciones según el tipo de trabajo;
+ * Documentos y Sistema solo los ve el administrador (ADMIN_FIPS).
+ */
+function navPorRol(rol: string | undefined): Seccion[] {
   if (rol === "TESISTA") {
     return [
-      { to: "/mi-tramite", etiqueta: "Mi Trámite", icono: <LayoutList size={18} /> },
-      { to: "/mi-taller", etiqueta: "Mi Taller", icono: <GraduationCap size={18} /> },
-      { to: "/mis-pagos", etiqueta: "Mis Pagos", icono: <ClipboardCheck size={18} /> },
-      { to: "/encuesta", etiqueta: "Encuesta", icono: <MessageSquareHeart size={18} /> },
+      {
+        titulo: "",
+        items: [
+          { to: "/mi-tramite", etiqueta: "Mi Trámite", icono: <LayoutList size={18} /> },
+          { to: "/mi-taller", etiqueta: "Mi Taller", icono: <GraduationCap size={18} /> },
+          { to: "/mis-pagos", etiqueta: "Mis Pagos", icono: <ClipboardCheck size={18} /> },
+          { to: "/encuesta", etiqueta: "Encuesta", icono: <MessageSquareHeart size={18} /> },
+        ],
+      },
     ];
   }
   if (rol === "ASESOR" || rol === "JURADO") {
     return [
-      { to: "/asesor", etiqueta: "Mis Alumnos", icono: <GraduationCap size={18} /> },
-      { to: "/asesor/taller", etiqueta: "Mi Taller", icono: <LayoutList size={18} /> },
       {
-        to: "/encuestas-resultados",
-        etiqueta: "Mis Encuestas",
-        icono: <MessageSquareHeart size={18} />,
+        titulo: "",
+        items: [
+          { to: "/asesor", etiqueta: "Mis Alumnos", icono: <GraduationCap size={18} /> },
+          { to: "/asesor/taller", etiqueta: "Mi Taller", icono: <LayoutList size={18} /> },
+          {
+            to: "/encuestas-resultados",
+            etiqueta: "Mis Encuestas",
+            icono: <MessageSquareHeart size={18} />,
+          },
+        ],
       },
     ];
   }
+  const esAdmin = rol === "ADMIN_FIPS";
   return [
-    { to: "/solicitudes", etiqueta: "Bandeja de Solicitudes", icono: <Inbox size={18} /> },
-    { to: "/admin", etiqueta: "Listado de Expedientes", icono: <LayoutList size={18} /> },
-    { to: "/expedientes/nuevo", etiqueta: "Nuevo Expediente", icono: <FilePlus size={18} /> },
-    { to: "/inscripciones", etiqueta: "Validación", icono: <ClipboardCheck size={18} /> },
-    { to: "/tesistas", etiqueta: "Tesistas", icono: <GraduationCap size={18} /> },
-    { to: "/talleres", etiqueta: "Taller de Tesis", icono: <BookOpen size={18} /> },
-    { to: "/pagos-taller", etiqueta: "Pagos Taller", icono: <ClipboardCheck size={18} /> },
-    { to: "/reportes-taller", etiqueta: "Alertas y Reportes", icono: <AlertTriangle size={18} /> },
-    { to: "/dashboard-taller", etiqueta: "Dashboard del taller", icono: <BarChart3 size={18} /> },
-    { to: "/encuestas-resultados", etiqueta: "Encuestas", icono: <MessageSquareHeart size={18} /> },
-    { to: "/asesores", etiqueta: "Asesores", icono: <Users size={18} /> },
-    { to: "/coasesores", etiqueta: "Co-asesores", icono: <Users size={18} /> },
-    { to: "/presidentes", etiqueta: "Presidentes", icono: <Award size={18} /> },
-    { to: "/secretarios", etiqueta: "Secretarios", icono: <UserCheck size={18} /> },
-    { to: "/registro-oficios", etiqueta: "Oficios y decretos", icono: <Hash size={18} /> },
-    { to: "/formatos", etiqueta: "Gestión de formatos", icono: <FileText size={18} /> },
     {
-      to: "/grupos-documentos",
-      etiqueta: "Grupos de documentos",
-      icono: <FolderArchive size={18} />,
+      titulo: "Trámite",
+      items: [
+        { to: "/solicitudes", etiqueta: "Bandeja de solicitudes", icono: <Inbox size={18} /> },
+        { to: "/admin", etiqueta: "Expedientes", icono: <LayoutList size={18} /> },
+        {
+          to: "/inscripciones",
+          etiqueta: "Validación de inscripciones",
+          icono: <ClipboardCheck size={18} />,
+        },
+      ],
     },
-    // HU-0052: el proceso configurable es solo de administración del sistema.
-    ...(rol === "ADMIN_FIPS"
-      ? [{ to: "/configuracion", etiqueta: "Configuración", icono: <Settings2 size={18} /> }]
+    {
+      titulo: "Taller de tesis",
+      items: [
+        { to: "/talleres", etiqueta: "Talleres", icono: <BookOpen size={18} /> },
+        { to: "/pagos-taller", etiqueta: "Pagos", icono: <Wallet size={18} /> },
+        {
+          to: "/reportes-taller",
+          etiqueta: "Reportes y alertas",
+          icono: <AlertTriangle size={18} />,
+        },
+        {
+          to: "/encuestas-resultados",
+          etiqueta: "Encuestas",
+          icono: <MessageSquareHeart size={18} />,
+        },
+      ],
+    },
+    {
+      titulo: "Padrones",
+      items: [
+        { to: "/tesistas", etiqueta: "Tesistas", icono: <GraduationCap size={18} /> },
+        { to: "/autoridades", etiqueta: "Autoridades", icono: <Users size={18} /> },
+      ],
+    },
+    ...(esAdmin
+      ? [
+          {
+            titulo: "Documentos",
+            items: [
+              {
+                to: "/registro-oficios",
+                etiqueta: "Oficios y decretos",
+                icono: <Hash size={18} />,
+              },
+              { to: "/formatos", etiqueta: "Formatos", icono: <FileText size={18} /> },
+              {
+                to: "/grupos-documentos",
+                etiqueta: "Grupos de documentos",
+                icono: <FolderArchive size={18} />,
+              },
+            ],
+          },
+          // HU-0052: el proceso configurable es solo de administración del sistema.
+          {
+            titulo: "Sistema",
+            items: [
+              { to: "/configuracion", etiqueta: "Configuración", icono: <Settings2 size={18} /> },
+            ],
+          },
+        ]
       : []),
   ];
 }
 
+const CLAVE_SECCIONES = "pis-menu-plegadas";
+
+/** Secciones plegadas por el usuario (preferencia de interfaz en este navegador). */
+function usePlegadas(): [Set<string>, (titulo: string) => void] {
+  const [plegadas, setPlegadas] = useState<Set<string>>(() => {
+    try {
+      return new Set(JSON.parse(localStorage.getItem(CLAVE_SECCIONES) ?? "[]") as string[]);
+    } catch {
+      return new Set();
+    }
+  });
+  function alternar(titulo: string): void {
+    setPlegadas((prev) => {
+      const sig = new Set(prev);
+      if (sig.has(titulo)) sig.delete(titulo);
+      else sig.add(titulo);
+      try {
+        localStorage.setItem(CLAVE_SECCIONES, JSON.stringify([...sig]));
+      } catch {
+        // Sin almacenamiento: la preferencia dura lo que la página.
+      }
+      return sig;
+    });
+  }
+  return [plegadas, alternar];
+}
+
+/**
+ * Dentro de un AppShell, otro AppShell solo pinta su contenido: permite reunir
+ * páginas completas como pestañas de otra (p. ej. Autoridades) sin duplicar el menú.
+ */
+const DentroDeShell = createContext(false);
+
 /** AppShell §14.1: sidebar navy fijo + colapsable, drawer en móvil. */
 export function AppShell({ children, activo }: { children: ReactNode; activo: string }) {
+  if (useContext(DentroDeShell)) return <>{children}</>;
+  return <Marco activo={activo}>{children}</Marco>;
+}
+
+function Marco({ children, activo }: { children: ReactNode; activo: string }) {
   const { sesion, salir } = useSession();
+  const [plegadas, alternarSeccion] = usePlegadas();
   const navigate = useNavigate();
   const [colapsado, setColapsado] = useState(
     () => localStorage.getItem("pis-sidebar") === "colapsado",
@@ -116,7 +212,7 @@ export function AppShell({ children, activo }: { children: ReactNode; activo: st
     void navigate({ to: "/login" });
   }
 
-  const items = navPorRol(sesion.rol);
+  const secciones = navPorRol(sesion.rol);
   const iniciales = sesion.nombres
     .split(/\s+/)
     .filter(Boolean)
@@ -171,37 +267,75 @@ export function AppShell({ children, activo }: { children: ReactNode; activo: st
         <div className={cn("px-2 pt-2", colapsado && "md:hidden")}>
           <BuscadorGlobal />
         </div>
-        <nav className="flex gap-1 overflow-x-auto p-2 md:flex-col" aria-label="Menú principal">
-          {items.map((i) => {
-            const esActivo = activo === i.to;
+        <nav className="flex flex-1 flex-col gap-1 overflow-y-auto p-2" aria-label="Menú principal">
+          {secciones.map((sec) => {
+            const contieneActivo = sec.items.some((i) => i.to === activo);
+            // La sección de la página actual siempre queda abierta.
+            const abiertaSec = !sec.titulo || contieneActivo || !plegadas.has(sec.titulo);
             return (
-              <Link
-                className={cn(
-                  "relative flex items-center gap-3 whitespace-nowrap rounded-md px-3 py-2.5 text-sm transition-colors",
-                  esActivo
-                    ? "bg-white/10 font-semibold"
-                    : "text-white/80 hover:bg-white/5 hover:text-white",
-                  colapsado && "md:justify-center md:px-0",
+              <div key={sec.titulo || "principal"} className="flex flex-col gap-1">
+                {sec.titulo && (
+                  <>
+                    <button
+                      type="button"
+                      aria-expanded={abiertaSec}
+                      onClick={() => alternarSeccion(sec.titulo)}
+                      disabled={contieneActivo}
+                      className={cn(
+                        "mt-2 flex items-center justify-between rounded px-3 py-1 text-[11px] font-bold tracking-wider text-navy-100/70 uppercase hover:text-white disabled:cursor-default disabled:hover:text-navy-100/70",
+                        colapsado && "md:hidden",
+                      )}
+                    >
+                      {sec.titulo}
+                      {!contieneActivo && (
+                        <ChevronDown
+                          size={14}
+                          aria-hidden
+                          className={cn("transition-transform", !abiertaSec && "-rotate-90")}
+                        />
+                      )}
+                    </button>
+                    {/* Menú colapsado (solo íconos): una línea separa las secciones. */}
+                    <hr
+                      className={cn("mx-2 my-1 hidden border-white/10", colapsado && "md:block")}
+                    />
+                  </>
                 )}
-                key={i.to}
-                title={i.etiqueta}
-                to={i.to}
-                onClick={() => setAbierto(false)}
-              >
-                {esActivo && (
-                  <span
-                    className="absolute left-0 top-1/2 h-6 w-1 -translate-y-1/2 rounded-r bg-dorado-500"
-                    aria-hidden
-                  />
-                )}
-                <span className="shrink-0">{i.icono}</span>
-                <span className={cn(colapsado && "md:hidden")}>{i.etiqueta}</span>
-              </Link>
+                {(abiertaSec || colapsado) &&
+                  sec.items.map((i) => {
+                    const esActivo = activo === i.to;
+                    return (
+                      <Link
+                        className={cn(
+                          "relative flex items-center gap-3 whitespace-nowrap rounded-md px-3 py-2 text-sm transition-colors",
+                          esActivo
+                            ? "bg-white/10 font-semibold"
+                            : "text-white/80 hover:bg-white/5 hover:text-white",
+                          colapsado && "md:justify-center md:px-0",
+                          !abiertaSec && "md:flex hidden",
+                        )}
+                        key={i.to}
+                        title={i.etiqueta}
+                        to={i.to}
+                        onClick={() => setAbierto(false)}
+                      >
+                        {esActivo && (
+                          <span
+                            className="absolute left-0 top-1/2 h-6 w-1 -translate-y-1/2 rounded-r bg-dorado-500"
+                            aria-hidden
+                          />
+                        )}
+                        <span className="shrink-0">{i.icono}</span>
+                        <span className={cn(colapsado && "md:hidden")}>{i.etiqueta}</span>
+                      </Link>
+                    );
+                  })}
+              </div>
             );
           })}
         </nav>
         <div
-          className={cn("mt-auto border-t border-white/10 p-3", colapsado && "md:hidden")}
+          className={cn("border-t border-white/10 p-3", colapsado && "md:hidden")}
           title={`${sesion.nombres} · DNI ${sesion.dni}`}
         >
           <div className="flex items-center gap-2.5">
@@ -263,7 +397,9 @@ export function AppShell({ children, activo }: { children: ReactNode; activo: st
         <div className="sticky top-0 z-30 hidden items-center justify-end border-b border-slate-200 bg-white/90 px-6 py-1.5 backdrop-blur md:flex print:hidden">
           <CampanaNotificaciones />
         </div>
-        <div className="mx-auto max-w-6xl space-y-4 p-4 md:p-6">{children}</div>
+        <div className="mx-auto max-w-6xl space-y-4 p-4 md:p-6">
+          <DentroDeShell.Provider value={true}>{children}</DentroDeShell.Provider>
+        </div>
       </div>
     </div>
   );
