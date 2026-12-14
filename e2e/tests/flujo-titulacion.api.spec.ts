@@ -4,6 +4,9 @@ import { type APIRequestContext, expect, test } from "@playwright/test";
  * Regresión de API (sin navegador): un expediente recorre el trámite
  * completo, de REGISTRADO a TITULO_EMITIDO, ejercitando las reglas de
  * avance, observaciones, Turnitin, el acceso del tesista y los correos.
+ * Flujo de 32 subetapas (10-12-2026) con cierre automático: las subetapas
+ * con requisito propio se cierran solas cuando se registra el evento
+ * (dictamen, designación, V°B°, documento, validación, acta, decreto).
  *
  * Requiere el entorno levantado (make dev o make prod-local) con el seed
  * demo. Correos: Mailpit (E2E_MAILPIT_URL, default http://localhost:8025);
@@ -66,8 +69,14 @@ async function detalle(): Promise<{
   estado: string;
   observadoDesde: string | null;
   subetapaActiva: { id: string; clave: string | null } | null;
-  subetapas: Array<{ clave: string | null; estado: string }>;
+  subetapas: Array<{ clave: string | null; estado: string; dependencia: string | null }>;
   mensajes: Array<{ texto: string }>;
+  checklist: Array<{
+    obligatorio: boolean;
+    requeridoEn: string | null;
+    estado: string;
+    documentoId: string | null;
+  }>;
   avance: { pct: number };
 }> {
   const r = await llamar("GET", `/api/expedientes/${expedienteId}`, admin);
@@ -82,6 +91,20 @@ async function finalizar(clave: string, esperado = 200): Promise<Respuesta> {
   const r = await llamar("POST", `/api/subetapas/${d.subetapaActiva?.id}/finalizar`, admin, {});
   expect(r.status, `${clave}: ${r.texto}`).toBe(esperado);
   return r;
+}
+
+/** Verifica que la subetapa en curso (tras el avance automático) sea la indicada. */
+async function enCurso(clave: string | null, estado?: string): Promise<void> {
+  const d = await detalle();
+  expect(d.subetapaActiva?.clave ?? null, "subetapa en curso").toBe(clave);
+  if (estado) expect(d.estado).toBe(estado);
+}
+
+async function visar(documentoId: string): Promise<void> {
+  const r = await llamar("POST", `/api/documentos/${documentoId}/visto-bueno`, admin, {
+    aprobado: true,
+  });
+  expect(r.status, r.texto).toBe(200);
 }
 
 async function subir(token: string, tipo: string, esperado = 201): Promise<Respuesta> {
@@ -213,16 +236,21 @@ test("registro: valida programa, identidad y correo (INC-01, INC-02, HU-0019)", 
   expect(dniAjeno.status).toBe(409);
 });
 
-test("validación: genera 38 subetapas con claves y envía el acceso", async () => {
+test("validación: genera 32 subetapas con claves y oficina, y envía el acceso", async () => {
   const r = await llamar("POST", `/api/expedientes/${expedienteId}/validar`, admin, {});
   expect(r.status, r.texto).toBe(200);
   const d = await detalle();
   expect(d.estado).toBe("EN_PLAN");
-  expect(d.subetapas).toHaveLength(38);
+  expect(d.subetapas).toHaveLength(32);
   expect(d.subetapaActiva?.clave).toBe("E1_PRESENTACION_PLAN");
+  // Oficina que atiende cada subetapa (visible en el portal del tesista).
+  const oficina = (clave: string) => d.subetapas.find((s) => s.clave === clave)?.dependencia;
+  expect(oficina("E1_PRESENTACION_PLAN")).toBe("Unidad de Segunda Especialidad (USE)");
+  expect(oficina("E1_REVISION_TERNA")).toBe("Jurados");
+  expect(oficina("E3_SORTEO_JURADOS")).toBe("USE – Secretaría Académica");
   // Re-validar no duplica el seguimiento.
   await llamar("POST", `/api/expedientes/${expedienteId}/validar`, admin, {});
-  expect((await detalle()).subetapas).toHaveLength(38);
+  expect((await detalle()).subetapas).toHaveLength(32);
 });
 
 test("portal del tesista: activación, alcance y RN-06", async () => {
@@ -280,26 +308,27 @@ test("E1: guardas de terna, observación y decreto → PLAN_APROBADO", async () 
   expect(sinTerna.json.error?.codigo).toBe("JURADO_NO_ASIGNADO");
   const presidente = await designar("TERNA", `6${sufijo}1`.slice(0, 8), "PRESIDENTE");
   const secretario = await designar("TERNA", `6${sufijo}2`.slice(0, 8), "SECRETARIO");
+  await enCurso("E1_ASIGNACION_TERNA"); // con 2 titulares no se cierra sola
   const vocal = await designar("TERNA", `6${sufijo}3`.slice(0, 8), "VOCAL");
-  await finalizar("E1_ASIGNACION_TERNA");
+  await enCurso("E1_REVISION_TERNA"); // cierre automático al designar al 3.er titular
   await finalizar("E1_REVISION_TERNA", 400); // dictámenes pendientes
   await dictaminar(presidente, "FAVORABLE");
   await dictaminar(secretario, "OBSERVADO", "Precisar el objetivo general");
+  await enCurso("E1_REVISION_TERNA"); // falta el vocal
   await dictaminar(vocal, "FAVORABLE");
-  const obs = await finalizar("E1_REVISION_TERNA");
-  expect(obs.json.estadoExpediente).toBe("OBSERVADO");
+  await enCurso("E1_LEVANTAMIENTO", "OBSERVADO"); // la revisión se cerró sola y observó
   const d = await detalle();
   expect(d.observadoDesde).toBe("EN_PLAN");
   expect(d.mensajes.some((m) => m.texto.includes("Precisar el objetivo general"))).toBe(true);
   await finalizar("E1_LEVANTAMIENTO", 400); // la terna mantiene la observación
   await dictaminar(secretario, "FAVORABLE");
-  expect((await finalizar("E1_LEVANTAMIENTO")).json.estadoExpediente).toBe("EN_PLAN");
+  await enCurso("E1_DECRETO", "EN_PLAN"); // levantamiento cerrado solo
   await finalizar("E1_DECRETO", 400); // falta N° de decreto
   const patch = await llamar("PATCH", `/api/expedientes/${expedienteId}`, admin, {
     nroDecreto: "015-2026",
   });
   expect(patch.status).toBe(200);
-  expect((await finalizar("E1_DECRETO")).json.estadoExpediente).toBe("PLAN_APROBADO");
+  await enCurso("E2_CARGA_DOCUMENTOS", "PLAN_APROBADO"); // decreto cerrado al registrar el N°
 });
 
 test("generador documental: formatos PDF con campos pendientes", async () => {
@@ -321,13 +350,26 @@ test("generador documental: formatos PDF con campos pendientes", async () => {
 });
 
 test("E2–E3: borrador y dictamen de jurados → APTO_SUSTENTACION", async () => {
-  for (const tipo of ["ACTA_CONFORMIDAD", "ANEXO_27", "ANEXO_01_DJ", "ANEXO_32_VERACIDAD"]) {
+  for (const tipo of [
+    "ACTA_CONFORMIDAD",
+    "ANEXO_27",
+    "ANEXO_01_DJ",
+    "ANEXO_02_DJ",
+    "ANEXO_32_VERACIDAD",
+  ]) {
     await subir(admin, tipo);
   }
-  expect((await finalizar("E2_CARGA_DOCUMENTOS")).json.estadoExpediente).toBe("EN_BORRADOR");
-  await finalizar("E2_REVISION_DOCUMENTAL");
+  // 2.1 «Carga y revisión» (fusión con la antigua 2.2): exige el V°B° de la USE.
+  const sinVisto = await finalizar("E2_CARGA_DOCUMENTOS", 400);
+  expect(sinVisto.json.error?.mensaje).toContain("V°B°");
+  const porVisar = (await detalle()).checklist.filter(
+    (c) => c.obligatorio && c.requeridoEn === "E2_CARGA_DOCUMENTOS" && c.estado === "CARGADO",
+  );
+  expect(porVisar).toHaveLength(5);
+  for (const c of porVisar) await visar(c.documentoId as string);
+  await enCurso("E2_VALIDACION_EXPEDIENTE", "EN_BORRADOR"); // se cerró con el último V°B°
   await finalizar("E2_VALIDACION_EXPEDIENTE");
-  await finalizar("E3_RECEPCION");
+  await enCurso("E3_SORTEO_JURADOS"); // la antigua «Recepción» (3.1) ya no existe
   const jurados = [
     await designar("JURADO", `5${sufijo}1`.slice(0, 8), "PRESIDENTE"),
     await designar("JURADO", `5${sufijo}2`.slice(0, 8), "SECRETARIO"),
@@ -337,18 +379,19 @@ test("E2–E3: borrador y dictamen de jurados → APTO_SUSTENTACION", async () =
   await llamar("PATCH", `/api/expedientes/${expedienteId}`, admin, {
     decanal: "RESOLUCIÓN DECANAL 099-2026",
   });
-  expect((await finalizar("E3_SORTEO_JURADOS")).json.estadoExpediente).toBe("EN_DICTAMEN");
-  for (const j of jurados) await dictaminar(j, "FAVORABLE");
-  await finalizar("E3_REVISION_JURADOS");
-  expect((await finalizar("E3_OBSERVACIONES")).json.estadoExpediente).toBe("EN_DICTAMEN");
-  await finalizar("E3_LEVANTAMIENTO");
-  await finalizar("E3_CONFORMIDAD_FINAL", 400); // falta el acta de dictamen
-  await subir(admin, "ACTA_DICTAMEN");
-  expect((await finalizar("E3_CONFORMIDAD_FINAL")).json.estadoExpediente).toBe("APTO_SUSTENTACION");
+  await enCurso("E3_REVISION_JURADOS", "EN_DICTAMEN");
+  await dictaminar(jurados[0] as string, "FAVORABLE");
+  await dictaminar(jurados[1] as string, "FAVORABLE");
+  await enCurso("E3_REVISION_JURADOS", "EN_DICTAMEN"); // falta un pronunciamiento
+  await dictaminar(jurados[2] as string, "FAVORABLE");
+  // Revisión, observaciones (ninguna), levantamiento y conformidad se cierran en cadena:
+  // el acta de dictamen ya la generó el sistema como formato al registrar los datos.
+  await enCurso("E4_COORDINACION_JURADOS", "APTO_SUSTENTACION");
 });
 
 test("E4: rango del tesista, programación (7 días), acta → SUSTENTADO → EN_VALIDACION", async () => {
-  await finalizar("E4_PROPUESTA_FECHAS", 400); // sin propuesta del tesista (HU-0038)
+  await finalizar("E4_COORDINACION_JURADOS", 400); // sin sustentación programada
+  // La propuesta del tesista (antigua 4.1) es apoyo: no es requisito, pero acota la fecha.
   const proponer = (desde: number, hasta: number) =>
     llamar("POST", `/api/expedientes/${expedienteId}/sustentacion/propuesta`, tesista, {
       desde: fechaLima(desde),
@@ -358,8 +401,6 @@ test("E4: rango del tesista, programación (7 días), acta → SUSTENTADO → EN
   const propuesta = await proponer(2, 14);
   expect(propuesta.status, propuesta.texto).toBe(201);
   expect(propuesta.json.desde).toBe(fechaLima(2));
-  await finalizar("E4_PROPUESTA_FECHAS");
-  await finalizar("E4_COORDINACION_JURADOS", 400); // sin sustentación programada
   const programar = (dias: number) =>
     llamar("POST", `/api/expedientes/${expedienteId}/sustentacion`, admin, {
       fecha: fechaLima(dias),
@@ -371,21 +412,19 @@ test("E4: rango del tesista, programación (7 días), acta → SUSTENTADO → EN
   expect(fuera.status).toBe(400); // fuera del rango propuesto por el tesista
   expect(fuera.json.error?.mensaje).toContain("rango propuesto");
   expect((await programar(3)).status).toBe(200);
-  await finalizar("E4_COORDINACION_JURADOS");
+  await enCurso("E4_PUBLICACION"); // coordinación cerrada al programar
   const pronto = await finalizar("E4_PUBLICACION", 400);
   expect(pronto.json.error?.codigo).toBe("PLAZO_VENCIDO"); // RN-PLZ-04
   expect((await programar(10)).status).toBe(200);
   await finalizar("E4_PUBLICACION");
-  await finalizar("E4_VERSION_FINAL", 400);
-  await subir(admin, "AUTORIZACION_IMPRESION");
-  await finalizar("E4_VERSION_FINAL");
   await finalizar("E4_SUSTENTACION", 400); // sin acta
   const acta = await llamar("POST", `/api/expedientes/${expedienteId}/sustentacion/acta`, admin, {
     veredicto: "UNANIMIDAD",
   });
   expect(acta.status, acta.texto).toBe(200);
-  await subir(admin, "ACTA_SUSTENTACION");
-  expect((await finalizar("E4_SUSTENTACION")).json.estadoExpediente).toBe("EN_VALIDACION");
+  // Los formatos del acta y de la autorización de impresión (antes en «versión final», 4.4)
+  // ya los generó el sistema: la sustentación se cierra sola al registrar el acta.
+  await enCurso("E5_TURNITIN", "EN_VALIDACION");
 });
 
 test("E5: Turnitin ≥ 20 % observa; < 20 % levanta → EN_APROBACION", async () => {
@@ -393,15 +432,13 @@ test("E5: Turnitin ≥ 20 % observa; < 20 % levanta → EN_APROBACION", async ()
   expect((await detalle()).estado).toBe("OBSERVADO");
   await finalizar("E5_TURNITIN", 400);
   await validacion("OTI_SIMILITUD", { porcentaje: 12 });
-  expect((await detalle()).estado).toBe("EN_VALIDACION");
-  await finalizar("E5_TURNITIN");
+  await enCurso("E5_REVISION_SIMILITUD", "EN_VALIDACION"); // Turnitin cerrado solo
   await finalizar("E5_REVISION_SIMILITUD");
-  await finalizar("E5_INFORME_SIMILITUD");
-  await finalizar("E5_FIRMA_INFORME");
+  await finalizar("E5_INFORME_SIMILITUD"); // absorbe la firma del informe (antigua 5.4)
   await subir(admin, "AUTORIZACION_PUBLICACION");
+  await enCurso("E5_REPOSITORIO"); // falta la validación del repositorio con URL
   await validacion("REPOSITORIO", { detalle: "https://repositorio.unsa.edu.pe/handle/UNSA/qa" });
-  await finalizar("E5_REPOSITORIO");
-  expect((await finalizar("E5_URL_REPOSITORIO")).json.estadoExpediente).toBe("EN_APROBACION");
+  await enCurso("E6_SECRETARIA", "EN_APROBACION"); // repositorio + URL (antigua 5.6) en una
 });
 
 async function listadoConsejo(
@@ -468,13 +505,15 @@ test("E6–E7: aprobaciones institucionales → TITULO_EMITIDO", async () => {
     }
     if (instancia) {
       await finalizar(clave, 400); // sin la validación registrada
-      await validacion(instancia);
+      await validacion(instancia); // la subetapa se cierra sola
+      expect((await detalle()).subetapaActiva?.clave).not.toBe(clave);
+    } else {
+      await finalizar(clave);
     }
-    await finalizar(clave);
   }
   await finalizar("E7_SUNEDU", 400);
   await validacion("SUNEDU");
-  expect((await finalizar("E7_SUNEDU")).json.estadoExpediente).toBe("TITULO_EMITIDO");
+  await enCurso(null, "TITULO_EMITIDO");
   const d = await detalle();
   expect(d.avance.pct).toBe(100);
   expect(d.subetapaActiva).toBeNull();

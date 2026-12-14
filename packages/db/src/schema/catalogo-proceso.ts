@@ -25,6 +25,13 @@ export const catalogoSubetapas = pgTable("catalogo_subetapas", {
   nombre: text("nombre").notNull(),
   plazo: varchar("plazo", { length: 120 }),
   obligatoria: boolean("obligatoria").notNull().default(true),
+  /** Oficina o actor que atiende la subetapa (se muestra al tesista); null = sin definir. */
+  dependencia: text("dependencia"),
+  /**
+   * El sistema la cierra solo cuando el evento cumple su guarda (dictamen,
+   * validación, documento…). Solo aplica a claves de `CLAVES_CIERRE_AUTOMATICO`.
+   */
+  cierreAutomatico: boolean("cierre_automatico").notNull().default(false),
 });
 
 export const catalogoDocsRequeridos = pgTable("catalogo_docs_requeridos", {

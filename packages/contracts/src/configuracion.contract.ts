@@ -17,6 +17,12 @@ export const SubetapaConfigDTOSchema = z.object({
   nombre: z.string(),
   plazo: z.string().nullable(),
   obligatoria: z.boolean(),
+  /** Oficina o actor que atiende la subetapa (visible al tesista). */
+  dependencia: z.string().nullable(),
+  /** El sistema la cierra solo cuando el evento cumple su guarda. */
+  cierreAutomatico: z.boolean(),
+  /** false = la subetapa no tiene requisito propio: no admite cierre automático. */
+  admiteCierreAutomatico: z.boolean(),
 });
 
 export const EtapaConfigDTOSchema = z.object({
@@ -47,16 +53,22 @@ export const EditarEtapaSchema = z.object({
   responsable: z.string().email("Correo del responsable inválido").optional(),
 });
 
+const textoDependencia = z.string().trim().max(160);
+
 export const NuevaSubetapaSchema = z.object({
   nombre: z.string().trim().min(3).max(160),
   plazo: textoPlazo,
   obligatoria: z.boolean().default(true),
+  dependencia: textoDependencia.nullable().optional(),
 });
 
 export const EditarSubetapaSchema = z.object({
   nombre: z.string().trim().min(3).max(160).optional(),
   plazo: textoPlazo.optional(),
   obligatoria: z.boolean().optional(),
+  /** Vacío o null = sin oficina definida. */
+  dependencia: textoDependencia.nullable().optional(),
+  cierreAutomatico: z.boolean().optional(),
 });
 
 export const NuevoDocumentoSchema = z.object({

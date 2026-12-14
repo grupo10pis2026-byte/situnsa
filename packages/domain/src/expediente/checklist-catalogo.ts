@@ -117,7 +117,7 @@ export const CHECKLIST_E2: readonly ChecklistDef[] = [
     nombre: "Autorización de impresión de tesis",
     etapa: "E2",
     obligatorio: true,
-    requeridoEn: "E4_VERSION_FINAL",
+    requeridoEn: "E4_SUSTENTACION",
   },
   {
     tipo: "AUTORIZACION_PUBLICACION",
@@ -131,7 +131,7 @@ export const CHECKLIST_E2: readonly ChecklistDef[] = [
     nombre: "Carátula plan de tesis final",
     etapa: "E2",
     obligatorio: false,
-    requeridoEn: "E4_VERSION_FINAL",
+    requeridoEn: "E4_SUSTENTACION",
   },
 ];
 

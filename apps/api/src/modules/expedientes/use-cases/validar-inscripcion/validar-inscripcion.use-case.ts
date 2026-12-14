@@ -4,7 +4,7 @@ import { and, eq, inArray, isNull } from "drizzle-orm";
 import { DrizzleUnitOfWork } from "../../../../infra/db/unit-of-work.js";
 import { enqueueCorreo } from "../../../../infra/jobs/colas.js";
 import { EmitirAccesoUseCase } from "../../../auth/use-cases/acceso/emitir-acceso.use-case.js";
-import { obtenerFlujo } from "../../../seguimiento/catalogo-reader.js";
+import { filasSeguimiento, obtenerFlujo } from "../../../seguimiento/catalogo-reader.js";
 import { appendAuditoria } from "../../expedientes.auditoria.js";
 import { type DetalleRow, getDetalleById, observadoDesdeDe } from "../../expedientes.repository.js";
 
@@ -68,24 +68,7 @@ export class ValidarInscripcionUseCase {
         .set({ estado: "EN_PLAN", metadata, updatedAt: new Date() })
         .where(eq(expedientes.id, id));
       if (yaTiene.length === 0) {
-        const flujo = await obtenerFlujo(tx);
-        const ahora = new Date();
-        const filas = flujo.flatMap((etapa, iEtapa) =>
-          etapa.subetapas.map((s, iSub) => {
-            const primera = iEtapa === 0 && iSub === 0;
-            return {
-              expedienteId: id,
-              etapa: etapa.numero,
-              orden: s.orden,
-              clave: s.clave,
-              nombre: s.nombre,
-              plazo: s.plazo,
-              estado: primera ? ("EN_CURSO" as const) : ("NO_INICIADO" as const),
-              responsable: etapa.responsable,
-              inicio: primera ? ahora : null,
-            };
-          }),
-        );
+        const filas = filasSeguimiento(await obtenerFlujo(tx), id, new Date());
         if (filas.length > 0) await tx.insert(subetapas).values(filas);
       }
       await appendAuditoria(tx, {

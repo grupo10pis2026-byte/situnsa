@@ -147,6 +147,8 @@ export const SubetapaDTOSchema = z.object({
   plazo: z.string().nullable(),
   estado: z.enum(["NO_INICIADO", "EN_CURSO", "FINALIZADO"]),
   responsable: z.string().nullable(),
+  /** Oficina o actor que atiende la subetapa (visible al tesista). */
+  dependencia: z.string().nullable(),
   inicio: z.string().nullable(),
   fin: z.string().nullable(),
   /** Plazo de la subetapa EN_CURSO en días hábiles (RN-PLZ-07). */

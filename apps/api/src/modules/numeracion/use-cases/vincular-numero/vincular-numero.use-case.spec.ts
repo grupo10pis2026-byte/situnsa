@@ -34,6 +34,10 @@ vi.mock("../../numeracion.repository.js", () => ({
 vi.mock("../../../expedientes/expedientes.auditoria.js", () => ({
   appendAuditoria: async () => undefined,
 }));
+vi.mock("../../../seguimiento/avance.js", () => ({
+  avanzarAutomaticamente: async () => [],
+  notificarCierres: async () => undefined,
+}));
 
 const { VincularNumeroUseCase } = await import("./vincular-numero.use-case.js");
 

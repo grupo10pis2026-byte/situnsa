@@ -6,7 +6,14 @@ import {
   type DbExecutor,
   db,
 } from "@pis/db";
-import { DomainError, esClaveSubetapa, fail, ok, type Result } from "@pis/domain";
+import {
+  admiteCierreAutomatico,
+  DomainError,
+  esClaveSubetapa,
+  fail,
+  ok,
+  type Result,
+} from "@pis/domain";
 import { and, asc, eq, gt, max, sql } from "drizzle-orm";
 import { DrizzleUnitOfWork } from "../../../infra/db/unit-of-work.js";
 
@@ -41,6 +48,9 @@ export async function leerProceso(tx: DbExecutor = db): Promise<ProcesoConfigDTO
           nombre: s.nombre,
           plazo: s.plazo,
           obligatoria: s.obligatoria,
+          dependencia: s.dependencia,
+          cierreAutomatico: s.cierreAutomatico && admiteCierreAutomatico(s.clave),
+          admiteCierreAutomatico: admiteCierreAutomatico(s.clave),
         })),
     })),
     documentos: docs.map((d) => ({
@@ -104,7 +114,12 @@ export class EditarEtapaUseCase {
 export class AgregarSubetapaUseCase {
   execute(
     numero: number,
-    input: { nombre: string; plazo: string; obligatoria: boolean },
+    input: {
+      nombre: string;
+      plazo: string;
+      obligatoria: boolean;
+      dependencia?: string | null | undefined;
+    },
     actor: Actor,
   ) {
     return conProceso(actor, `agregar subetapa a etapa ${numero}`, async (tx) => {
@@ -125,6 +140,7 @@ export class AgregarSubetapaUseCase {
         nombre: input.nombre.trim(),
         plazo: input.plazo.trim(),
         obligatoria: input.obligatoria,
+        dependencia: input.dependencia?.trim() || null,
       });
       return ok(true);
     });
@@ -134,7 +150,13 @@ export class AgregarSubetapaUseCase {
 export class EditarSubetapaUseCase {
   execute(
     id: string,
-    input: { nombre?: string; plazo?: string; obligatoria?: boolean },
+    input: {
+      nombre?: string;
+      plazo?: string;
+      obligatoria?: boolean;
+      dependencia?: string | null;
+      cierreAutomatico?: boolean;
+    },
     actor: Actor,
   ) {
     return conProceso(actor, `editar subetapa ${id}`, async (tx) => {
@@ -153,10 +175,26 @@ export class EditarSubetapaUseCase {
           ),
         );
       }
-      const cambios: { nombre?: string; plazo?: string; obligatoria?: boolean } = {};
+      if (input.cierreAutomatico === true && !admiteCierreAutomatico(sub.clave)) {
+        return fail(
+          new DomainError(
+            "VALIDACION_FALLIDA",
+            "Esta subetapa no tiene un requisito propio: el cierre automático la cerraría sin que nadie la atienda",
+          ),
+        );
+      }
+      const cambios: {
+        nombre?: string;
+        plazo?: string;
+        obligatoria?: boolean;
+        dependencia?: string | null;
+        cierreAutomatico?: boolean;
+      } = {};
       if (input.nombre) cambios.nombre = input.nombre.trim();
       if (input.plazo) cambios.plazo = input.plazo.trim();
       if (input.obligatoria !== undefined) cambios.obligatoria = input.obligatoria;
+      if (input.dependencia !== undefined) cambios.dependencia = input.dependencia?.trim() || null;
+      if (input.cierreAutomatico !== undefined) cambios.cierreAutomatico = input.cierreAutomatico;
       if (Object.keys(cambios).length === 0) {
         return fail(new DomainError("VALIDACION_FALLIDA", "Nada que actualizar"));
       }

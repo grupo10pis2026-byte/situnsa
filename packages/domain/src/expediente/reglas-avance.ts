@@ -51,7 +51,7 @@ export interface ContextoAvance {
   /** Jurados sorteados (E3–E4). */
   readonly jurados: readonly Pronunciamiento[];
   readonly sustentacion: { readonly fecha: string; readonly actaVeredicto: string | null } | null;
-  /** Rango de fechas vigente propuesto por el alumno (HU-0038). */
+  /** Rango de fechas vigente propuesto por el alumno (HU-0038); solo apoyo, no es guarda. */
   readonly propuestaFechas: RangoFechas | null;
   /** instancia (OTI_SIMILITUD, REPOSITORIO, SECRETARIA…) → registro. */
   readonly validaciones: ReadonlyMap<string, ValidacionRegistrada>;
@@ -141,6 +141,19 @@ function verificarCargados(ctx: ContextoAvance, clave: string): Result<true, Dom
   if (faltan.length > 0) {
     return pendiente(
       `Faltan documentos obligatorios o tienen observaciones: ${faltan.map((d) => d.nombre).join(", ")}`,
+    );
+  }
+  return ok(true);
+}
+
+/** Como `verificarCargados`, pero exige el V°B° de la USE (estado APROBADO). */
+function verificarAprobados(ctx: ContextoAvance, clave: string): Result<true, DomainError> {
+  const faltan = requeridosDe(ctx, clave).filter(
+    (d) => (ctx.documentos.get(d.tipo) ?? "PENDIENTE") !== "APROBADO",
+  );
+  if (faltan.length > 0) {
+    return pendiente(
+      `Faltan documentos obligatorios o la USE aún no les da el V°B°: ${faltan.map((d) => d.nombre).join(", ")}`,
     );
   }
   return ok(true);
@@ -237,14 +250,10 @@ export function evaluarCierreSubetapa(ctx: ContextoAvance): Result<DecisionAvanc
   switch (clave as ClaveSubetapa) {
     // ---- E1 · Verificación inicial → PLAN_APROBADO ----
     case "E1_PRESENTACION_PLAN":
-    case "E2_REVISION_DOCUMENTAL":
-    case "E2_VALIDACION_EXPEDIENTE":
-    case "E4_VERSION_FINAL": {
+    case "E2_VALIDACION_EXPEDIENTE": {
       const docs = verificarCargados(
         ctx,
-        clave === "E2_REVISION_DOCUMENTAL" || clave === "E2_VALIDACION_EXPEDIENTE"
-          ? "E2_CARGA_DOCUMENTOS"
-          : clave,
+        clave === "E2_VALIDACION_EXPEDIENTE" ? "E2_CARGA_DOCUMENTOS" : clave,
       );
       return docs.ok ? sinTransicion() : docs;
     }
@@ -282,8 +291,11 @@ export function evaluarCierreSubetapa(ctx: ContextoAvance): Result<DecisionAvanc
     }
     // ---- E2 · Borrador → EN_BORRADOR ----
     case "E2_CARGA_DOCUMENTOS": {
-      const docs = verificarCargados(ctx, clave);
-      return docs.ok ? transitar(ctx, "EN_BORRADOR") : docs;
+      // Absorbe la antigua «Revisión documental» (10-12-2026): exige el V°B° de la USE.
+      const docs = verificarAprobados(ctx, clave);
+      if (!docs.ok) return docs;
+      // Idempotente: al reabrirse por la migración 0034 el expediente ya está EN_BORRADOR.
+      return ctx.estado === "EN_BORRADOR" ? sinTransicion() : transitar(ctx, "EN_BORRADOR");
     }
     // ---- E3 · Evaluación → EN_DICTAMEN → APTO_SUSTENTACION ----
     case "E3_SORTEO_JURADOS": {
@@ -307,10 +319,7 @@ export function evaluarCierreSubetapa(ctx: ContextoAvance): Result<DecisionAvanc
       return docs.ok ? transitar(ctx, "APTO_SUSTENTACION") : docs;
     }
     // ---- E4 · Sustentación → SUSTENTADO → EN_VALIDACION ----
-    case "E4_PROPUESTA_FECHAS":
-      return ctx.propuestaFechas
-        ? sinTransicion()
-        : pendiente("El tesista aún no propone su rango de fechas de sustentación");
+    // La propuesta de fechas del alumno (antigua E4.1) es solo apoyo: no bloquea.
     case "E4_COORDINACION_JURADOS":
       return ctx.sustentacion
         ? sinTransicion()
@@ -353,10 +362,9 @@ export function evaluarCierreSubetapa(ctx: ContextoAvance): Result<DecisionAvanc
       return sinTransicion();
     }
     case "E5_REPOSITORIO": {
+      // Absorbe la antigua «Generación de URL del repositorio» (10-12-2026).
       const docs = verificarCargados(ctx, clave);
-      return docs.ok ? sinTransicion() : docs;
-    }
-    case "E5_URL_REPOSITORIO": {
+      if (!docs.ok) return docs;
       const repo = ctx.validaciones.get("REPOSITORIO");
       if (repo?.estado !== "APROBADO" || !/https?:\/\/\S+/i.test(repo.detalle ?? "")) {
         return pendiente("Registra la URL del repositorio institucional (validación REPOSITORIO)");

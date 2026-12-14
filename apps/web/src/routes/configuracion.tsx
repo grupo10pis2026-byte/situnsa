@@ -1,6 +1,7 @@
 import type { ProcesoConfigDTO } from "@pis/contracts";
+import { OFICINAS } from "@pis/domain/dist/expediente/seguimiento-catalogo.js";
 import { Plus, Save, Settings2, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useEditarProceso, useProceso } from "../api/configuracion.js";
 import { ConfiguracionTallerPanel } from "../components/domain/config-taller.js";
 import { AppShell } from "../components/layout/app-shell.js";
@@ -95,6 +96,7 @@ function EtapaCard({ etapa, editar }: { etapa: Etapa; editar: Editar }) {
   const [nombre, setNombre] = useState(etapa.nombre);
   const [responsable, setResponsable] = useState(etapa.responsable);
   const [nueva, setNueva] = useState({ nombre: "", plazo: "", obligatoria: true });
+  const oficinasId = useId();
   const cambio = nombre !== etapa.nombre || responsable !== etapa.responsable;
   return (
     <Card>
@@ -147,9 +149,20 @@ function EtapaCard({ etapa, editar }: { etapa: Etapa; editar: Editar }) {
         </div>
         <ol className="divide-y divide-slate-200/70 rounded-lg border border-slate-200">
           {etapa.subetapas.map((s) => (
-            <SubetapaFila key={s.id} etapa={etapa.numero} sub={s} editar={editar} />
+            <SubetapaFila
+              key={s.id}
+              etapa={etapa.numero}
+              sub={s}
+              editar={editar}
+              oficinasId={oficinasId}
+            />
           ))}
         </ol>
+        <datalist id={oficinasId}>
+          {Object.values(OFICINAS).map((o) => (
+            <option key={o} value={o} />
+          ))}
+        </datalist>
         <div className="grid grid-cols-1 gap-2 md:grid-cols-[1fr_220px_auto_auto]">
           <input
             aria-label="Nombre de la nueva subetapa"
@@ -204,15 +217,30 @@ function EtapaCard({ etapa, editar }: { etapa: Etapa; editar: Editar }) {
   );
 }
 
-function SubetapaFila({ etapa, sub, editar }: { etapa: number; sub: Subetapa; editar: Editar }) {
+function SubetapaFila({
+  etapa,
+  sub,
+  editar,
+  oficinasId,
+}: {
+  etapa: number;
+  sub: Subetapa;
+  editar: Editar;
+  /** id del <datalist> con las oficinas sugeridas. */
+  oficinasId: string;
+}) {
   const ejecutar = useEjecutar(editar);
   const [nombre, setNombre] = useState(sub.nombre);
   const [plazo, setPlazo] = useState(sub.plazo ?? "");
+  const [dependencia, setDependencia] = useState(sub.dependencia ?? "");
   const [borrar, setBorrar] = useState(false);
   const sistema = sub.clave !== null;
-  const cambio = nombre !== sub.nombre || plazo !== (sub.plazo ?? "");
+  const cambio =
+    nombre !== sub.nombre ||
+    plazo !== (sub.plazo ?? "") ||
+    dependencia.trim() !== (sub.dependencia ?? "");
   return (
-    <li className="grid grid-cols-1 items-center gap-2 px-3 py-2 md:grid-cols-[48px_1fr_220px_130px_auto]">
+    <li className="grid grid-cols-1 items-center gap-2 px-3 py-2 md:grid-cols-[48px_1fr_180px_220px_110px_130px_auto]">
       <span className="text-sm font-bold tabular-nums text-navy-950">
         {etapa}.{sub.orden}
       </span>
@@ -228,6 +256,44 @@ function SubetapaFila({ etapa, sub, editar }: { etapa: number; sub: Subetapa; ed
         value={plazo}
         onChange={(e) => setPlazo(e.target.value)}
       />
+      <input
+        aria-label={`Oficina que atiende la subetapa ${etapa}.${sub.orden}`}
+        className={cn(controlClase, "h-8 text-sm")}
+        list={oficinasId}
+        placeholder="Oficina (la ve el tesista)"
+        value={dependencia}
+        onChange={(e) => setDependencia(e.target.value)}
+      />
+      <label
+        className={cn(
+          "flex items-center gap-1.5 text-xs font-semibold text-grafito-600",
+          !sub.admiteCierreAutomatico && "opacity-50",
+        )}
+        title={
+          sub.admiteCierreAutomatico
+            ? "El sistema la cierra sola cuando se registra lo que exige (dictamen, validación, documento…)"
+            : "Sin requisito propio: la cierra el responsable"
+        }
+      >
+        <input
+          checked={sub.cierreAutomatico}
+          disabled={!sub.admiteCierreAutomatico || editar.isPending}
+          type="checkbox"
+          onChange={(e) =>
+            void ejecutar(
+              {
+                tipo: "editarSubetapa",
+                id: sub.id,
+                cambios: { cierreAutomatico: e.target.checked },
+              },
+              e.target.checked
+                ? `Subetapa ${etapa}.${sub.orden}: cierre automático activado`
+                : `Subetapa ${etapa}.${sub.orden}: cierre manual`,
+            )
+          }
+        />
+        Automática
+      </label>
       <span
         className={cn(
           "w-fit rounded-full border px-2 py-0.5 text-[11px] font-bold",
@@ -252,6 +318,9 @@ function SubetapaFila({ etapa, sub, editar }: { etapa: number; sub: Subetapa; ed
                 cambios: {
                   ...(nombre !== sub.nombre ? { nombre } : {}),
                   ...(plazo !== (sub.plazo ?? "") ? { plazo } : {}),
+                  ...(dependencia.trim() !== (sub.dependencia ?? "")
+                    ? { dependencia: dependencia.trim() || null }
+                    : {}),
                 },
               },
               `Subetapa ${etapa}.${sub.orden} actualizada`,

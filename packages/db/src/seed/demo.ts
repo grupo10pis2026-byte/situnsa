@@ -106,6 +106,7 @@ async function generarSeguimiento(
         plazo: s.plazo,
         estado: p.estado,
         responsable: etapa.responsable,
+        dependencia: s.dependencia,
         inicio: p.inicio,
         fin: p.fin,
       });
@@ -115,7 +116,7 @@ async function generarSeguimiento(
 
 /**
  * Seed DEMO (idempotente, SOLO dev/e2e): usuarios de prueba y 3 fixtures:
- * SET004 completado (grupo 2, 38/38), SET005 en plan y SET007 en dictamen.
+ * SET004 completado (grupo 2, 32/32), SET005 en plan y SET007 en dictamen.
  * Nunca en prod (datos ficticios).
  */
 export async function seedDemo(db: Db): Promise<void> {
@@ -259,7 +260,7 @@ export async function seedDemo(db: Db): Promise<void> {
     });
   }
 
-  // ---- SET004 (completado, grupo 2, 38/38) ----
+  // ---- SET004 (completado, grupo 2, 32/32) ----
   await db
     .insert(expedientes)
     .values([
@@ -348,7 +349,7 @@ export async function seedDemo(db: Db): Promise<void> {
     }
   }
 
-  // ---- SET007 (en dictamen, 12/38 = 32 %) ----
+  // ---- SET007 (en dictamen, 10/32 = 31 %) ----
   await db
     .insert(expedientes)
     .values([
@@ -381,14 +382,15 @@ export async function seedDemo(db: Db): Promise<void> {
         inicio: new Date("2026-06-02T09:00:00-05:00"),
         fin: new Date("2026-07-10T09:00:00-05:00"),
       };
-    if (etapa === 3 && orden <= 3) {
+    // E3: sorteo y revisión finalizados; emisión de observaciones en curso.
+    if (etapa === 3 && orden <= 2) {
       return {
         estado: "FINALIZADO" as const,
         inicio: new Date("2026-08-01T09:00:00-05:00"),
         fin: new Date("2026-08-20T09:00:00-05:00"),
       };
     }
-    if (etapa === 3 && orden === 4) return { estado: "EN_CURSO", inicio: new Date(), fin: null };
+    if (etapa === 3 && orden === 3) return { estado: "EN_CURSO", inicio: new Date(), fin: null };
     return { estado: "NO_INICIADO", inicio: null, fin: null };
   });
   if (!(await tieneMensajes(db, SET007_ID))) {

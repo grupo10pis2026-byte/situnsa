@@ -26,6 +26,7 @@ import { DrizzleUnitOfWork } from "../../../infra/db/unit-of-work.js";
 import { enqueueCorreo } from "../../../infra/jobs/colas.js";
 import { appendAuditoria } from "../../expedientes/expedientes.auditoria.js";
 import { observadoDesdeDe } from "../../expedientes/expedientes.repository.js";
+import { avanzarAutomaticamente, notificarCierres } from "../../seguimiento/avance.js";
 import { propuestaVigente } from "../propuestas.repository.js";
 
 export interface Actor {
@@ -99,7 +100,7 @@ export class DesignarJuradoUseCase {
     actor: Actor,
   ): Promise<Result<{ id: string }, DomainError>> {
     const uow = new DrizzleUnitOfWork(db);
-    return uow.run(async (tx) => {
+    const r = await uow.run(async (tx) => {
       const exp = await expedienteDe(tx, expedienteId);
       if (!exp) return fail(new DomainError("NO_ENCONTRADO", "Expediente no encontrado"));
       const porEstado = instanciaPorEstado(efectivo(exp));
@@ -159,8 +160,18 @@ export class DesignarJuradoUseCase {
         estadoNuevo: exp.estado,
         detalle: `${instancia === "TERNA" ? "Terna" : "Jurado"}: ${jurado.nombres} ${jurado.apellidos} (${input.rol})`,
       });
-      return ok({ id: vin[0].id });
+      const cierres = await avanzarAutomaticamente(
+        tx,
+        expedienteId,
+        actor,
+        new Date(),
+        "designación de jurado",
+      );
+      return ok({ id: vin[0].id, cierres });
     });
+    if (!r.ok) return r;
+    await notificarCierres(r.value.cierres);
+    return ok({ id: r.value.id });
   }
 }
 
@@ -168,7 +179,8 @@ export class DesignarJuradoUseCase {
  * Dictamen (registro delegado RN-08/HU-0035): lo asienta el responsable con
  * el pronunciamiento del jurado como evidencia. OBSERVADO exige comentario.
  * Las consecuencias en el estado las aplican las reglas de avance al cerrar
- * la subetapa de revisión (E1.4 / E3.4).
+ * la subetapa de revisión (E1.4 / E3.3), que se cierra sola si tiene cierre
+ * automático.
  */
 export class DictaminarUseCase {
   async execute(
@@ -183,7 +195,7 @@ export class DictaminarUseCase {
       );
     }
     const uow = new DrizzleUnitOfWork(db);
-    return uow.run(async (tx) => {
+    const r = await uow.run(async (tx) => {
       const exp = await expedienteDe(tx, expedienteId);
       if (!exp) return fail(new DomainError("NO_ENCONTRADO", "Expediente no encontrado"));
       if (exp.estado === "ANULADO" || exp.estado === "TITULO_EMITIDO") {
@@ -213,8 +225,12 @@ export class DictaminarUseCase {
         estadoNuevo: exp.estado,
         detalle: `Dictamen ${input.dictamen} de ${vinc.instancia === "TERNA" ? "la terna" : "el jurado"} (${vinc.rol}, registro delegado)`,
       });
-      return ok({ id: vinculoId });
+      const cierres = await avanzarAutomaticamente(tx, expedienteId, actor, new Date(), "dictamen");
+      return ok({ id: vinculoId, cierres });
     });
+    if (!r.ok) return r;
+    await notificarCierres(r.value.cierres);
+    return ok({ id: r.value.id });
   }
 }
 
@@ -377,9 +393,17 @@ export class ProgramarSustentacionUseCase {
         estadoNuevo: exp.estado,
         detalle: `Sustentación ${prev[0] ? "reprogramada" : "programada"}: ${input.fecha} ${input.hora} · ${lugar}`,
       });
-      return ok({ id, reprogramada: !!prev[0] });
+      const cierres = await avanzarAutomaticamente(
+        tx,
+        expedienteId,
+        actor,
+        ahora,
+        "sustentación programada",
+      );
+      return ok({ id, reprogramada: !!prev[0], cierres });
     });
     if (!r.ok) return r;
+    await notificarCierres(r.value.cierres);
     await enqueueCorreo({
       expedienteId,
       asunto: r.value.reprogramada ? "Sustentación reprogramada" : "Sustentación programada",
@@ -437,7 +461,17 @@ export class RegistrarActaUseCase {
         estadoNuevo: destino,
         detalle: `Acta de sustentación: ${veredicto}`,
       });
-      return ok({ id: sust.id, estado: destino });
+      const cierres =
+        destino === "SUSTENTADO"
+          ? await avanzarAutomaticamente(
+              tx,
+              expedienteId,
+              actor,
+              new Date(),
+              "acta de sustentación",
+            )
+          : [];
+      return ok({ id: sust.id, estado: destino, cierres });
     });
     if (r.ok) {
       const aprobado = r.value.estado === "SUSTENTADO";
@@ -451,6 +485,8 @@ export class RegistrarActaUseCase {
           ? "El acta de sustentación fue registrada. Continúa la etapa de validaciones institucionales (Turnitin y repositorio)."
           : "El jurado registró un veredicto desaprobatorio. El área de titulación te indicará cómo reiniciar el trámite.",
       });
+      await notificarCierres(r.value.cierres);
+      return ok({ id: r.value.id, estado: r.value.estado });
     }
     return r;
   }
@@ -557,9 +593,21 @@ export class RegistrarValidacionUseCase {
         estadoNuevo: estadoFinal,
         detalle: `${input.instancia}: ${estado}${porcentaje !== null ? ` (${porcentaje} %)` : ""}`,
       });
-      return ok({ id, observado: estadoFinal === "OBSERVADO" && exp.estado !== "OBSERVADO" });
+      const cierres = await avanzarAutomaticamente(
+        tx,
+        expedienteId,
+        actor,
+        new Date(),
+        `validación ${input.instancia}`,
+      );
+      return ok({
+        id,
+        observado: estadoFinal === "OBSERVADO" && exp.estado !== "OBSERVADO",
+        cierres,
+      });
     });
     if (!r.ok) return r;
+    await notificarCierres(r.value.cierres);
     if (r.value.observado) {
       await enqueueCorreo({
         expedienteId,

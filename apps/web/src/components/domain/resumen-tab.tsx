@@ -224,6 +224,9 @@ export function ResumenTab({ detalle }: { detalle: ExpedienteDetalleDTO }) {
                   </strong>{" "}
                   {s.nombre}
                   <span className="text-xs text-grafito-600"> · {s.plazo ?? "sin plazo"}</span>
+                  {s.dependencia ? (
+                    <span className="block text-xs text-grafito-600">Atiende: {s.dependencia}</span>
+                  ) : null}
                 </span>
                 <span className="flex shrink-0 items-center gap-2 text-xs text-grafito-600">
                   {s.responsable ? <span>{s.responsable}</span> : null}
@@ -306,6 +309,7 @@ export function ResumenTab({ detalle }: { detalle: ExpedienteDetalleDTO }) {
             columnas={[
               { encabezado: "Etapa", celda: (f) => `Etapa ${f.etapa}` },
               { encabezado: "Subetapa", celda: (f) => `${f.orden}. ${f.nombre}` },
+              { encabezado: "Oficina", celda: (f) => f.dependencia ?? "—" },
               { encabezado: "Responsable", celda: (f) => f.responsable ?? "—" },
               {
                 encabezado: "Inicio",

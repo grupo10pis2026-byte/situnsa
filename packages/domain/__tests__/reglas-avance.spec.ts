@@ -13,7 +13,12 @@ import {
   type Pronunciamiento,
   similitudConforme,
 } from "../src/expediente/reglas-avance.js";
-import { CLAVES_SUBETAPA, FLUJO_TITULACION } from "../src/expediente/seguimiento-catalogo.js";
+import {
+  admiteCierreAutomatico,
+  CLAVES_SUBETAPA,
+  CLAVES_SUBETAPA_RETIRADAS,
+  FLUJO_TITULACION,
+} from "../src/expediente/seguimiento-catalogo.js";
 
 const HOY = new Date("2026-10-05T15:00:00Z");
 
@@ -45,11 +50,31 @@ function docsE1(estado: EstadoDocumento): Map<string, EstadoDocumento> {
 }
 
 describe("catálogo con claves estables", () => {
-  it("las 38 subetapas tienen clave única", () => {
+  it("las 32 subetapas tienen clave única", () => {
     const claves = FLUJO_TITULACION.flatMap((e) => e.subetapas.map((s) => s.clave));
-    expect(claves).toHaveLength(38);
-    expect(new Set(claves).size).toBe(38);
+    expect(claves).toHaveLength(32);
+    expect(new Set(claves).size).toBe(32);
     expect([...claves].sort()).toEqual([...CLAVES_SUBETAPA].sort());
+  });
+
+  it("las claves retiradas no siguen en el flujo y su heredera sí", () => {
+    for (const [retirada, heredera] of Object.entries(CLAVES_SUBETAPA_RETIRADAS)) {
+      expect((CLAVES_SUBETAPA as readonly string[]).includes(retirada)).toBe(false);
+      if (heredera) expect(CLAVES_SUBETAPA).toContain(heredera);
+    }
+  });
+
+  it("ningún documento del checklist apunta a una subetapa retirada", () => {
+    for (const d of CHECKLIST_COMPLETO) {
+      if (d.requeridoEn) expect(CLAVES_SUBETAPA).toContain(d.requeridoEn);
+    }
+  });
+
+  it("el cierre automático excluye las subetapas sin requisito propio", () => {
+    expect(admiteCierreAutomatico("E1_REVISION_TERNA")).toBe(true);
+    expect(admiteCierreAutomatico("E2_VALIDACION_EXPEDIENTE")).toBe(false);
+    expect(admiteCierreAutomatico("E4_PUBLICACION")).toBe(false);
+    expect(admiteCierreAutomatico(null)).toBe(false);
   });
 });
 
@@ -129,18 +154,53 @@ describe("estados que bloquean el avance", () => {
   it.each<EstadoExpediente>(["ANULADO", "DESAPROBADO_TRUNCO", "TITULO_EMITIDO"])(
     "%s no admite finalizar subetapas",
     (estado) => {
-      const r = evaluarCierreSubetapa(ctx({ claveSubetapa: "E3_RECEPCION", estado }));
+      const r = evaluarCierreSubetapa(ctx({ claveSubetapa: "E6_VALIDACION_DATOS", estado }));
       expect(r.ok).toBe(false);
     },
   );
 
   it("OBSERVADO solo permite las subetapas de levantamiento", () => {
-    const r = evaluarCierreSubetapa(ctx({ claveSubetapa: "E3_RECEPCION", estado: "OBSERVADO" }));
+    const r = evaluarCierreSubetapa(
+      ctx({ claveSubetapa: "E6_VALIDACION_DATOS", estado: "OBSERVADO" }),
+    );
     expect(r.ok).toBe(false);
   });
 
   it("una subetapa personalizada (sin clave) no tiene guardas", () => {
     expect(evaluarCierreSubetapa(ctx({ claveSubetapa: "" })).ok).toBe(true);
+  });
+});
+
+describe("E2 · carga y revisión de documentos (fusión 2.1 + 2.2)", () => {
+  const docsE2 = (estado: EstadoDocumento) =>
+    new Map(
+      CHECKLIST_COMPLETO.filter((d) => d.requeridoEn === "E2_CARGA_DOCUMENTOS").map((d) => [
+        d.tipo,
+        estado,
+      ]),
+    );
+
+  it("con documentos solo cargados no cierra: falta el V°B° de la USE", () => {
+    const r = evaluarCierreSubetapa(
+      ctx({
+        claveSubetapa: "E2_CARGA_DOCUMENTOS",
+        estado: "PLAN_APROBADO",
+        documentos: docsE2("CARGADO"),
+      }),
+    );
+    expect(r.ok).toBe(false);
+  });
+
+  it("con todo aprobado → EN_BORRADOR; si ya está EN_BORRADOR no transita", () => {
+    const base = { claveSubetapa: "E2_CARGA_DOCUMENTOS", documentos: docsE2("APROBADO") };
+    expect(evaluarCierreSubetapa(ctx({ ...base, estado: "PLAN_APROBADO" }))).toEqual({
+      ok: true,
+      value: { transicion: "EN_BORRADOR" },
+    });
+    expect(evaluarCierreSubetapa(ctx({ ...base, estado: "EN_BORRADOR" }))).toEqual({
+      ok: true,
+      value: { transicion: null },
+    });
   });
 });
 
@@ -177,17 +237,17 @@ describe("E3 · dictamen de jurados", () => {
 });
 
 describe("E4 · sustentación", () => {
-  it("la propuesta de fechas del alumno es requisito para cerrar E4.1 (HU-0038)", () => {
+  it("la coordinación exige la sustentación programada; la propuesta del alumno no bloquea", () => {
     const sin = evaluarCierreSubetapa(
-      ctx({ claveSubetapa: "E4_PROPUESTA_FECHAS", estado: "APTO_SUSTENTACION" }),
+      ctx({ claveSubetapa: "E4_COORDINACION_JURADOS", estado: "APTO_SUSTENTACION" }),
     );
     expect(sin.ok).toBe(false);
     if (!sin.ok) expect(sin.error.code).toBe("REQUISITO_PENDIENTE");
     const con = evaluarCierreSubetapa(
       ctx({
-        claveSubetapa: "E4_PROPUESTA_FECHAS",
+        claveSubetapa: "E4_COORDINACION_JURADOS",
         estado: "APTO_SUSTENTACION",
-        propuestaFechas: { desde: "2026-10-19", hasta: "2026-10-30" },
+        sustentacion: { fecha: "2026-10-20", actaVeredicto: null },
       }),
     );
     expect(con.ok && con.value.transicion).toBe(null);
@@ -213,16 +273,28 @@ describe("E4 · sustentación", () => {
     expect(ok.ok).toBe(true);
   });
 
-  it("sin acta no se cierra la sustentación; con acta y documento → EN_VALIDACION", () => {
+  it("sin acta no se cierra la sustentación; con acta y documentos → EN_VALIDACION", () => {
     const sinActa = evaluarCierreSubetapa(
       ctx({ claveSubetapa: "E4_SUSTENTACION", estado: "APTO_SUSTENTACION" }),
     );
     expect(sinActa.ok).toBe(false);
-    const r = evaluarCierreSubetapa(
+    // La autorización de impresión (antes en «versión final», E4.4) se pide aquí.
+    const sinImpresion = evaluarCierreSubetapa(
       ctx({
         claveSubetapa: "E4_SUSTENTACION",
         estado: "SUSTENTADO",
         documentos: new Map([["ACTA_SUSTENTACION", "CARGADO"]]),
+      }),
+    );
+    expect(sinImpresion.ok).toBe(false);
+    const r = evaluarCierreSubetapa(
+      ctx({
+        claveSubetapa: "E4_SUSTENTACION",
+        estado: "SUSTENTADO",
+        documentos: new Map([
+          ["ACTA_SUSTENTACION", "CARGADO"],
+          ["AUTORIZACION_IMPRESION", "CARGADO"],
+        ]),
       }),
     );
     expect(r).toEqual({ ok: true, value: { transicion: "EN_VALIDACION" } });
@@ -249,18 +321,30 @@ describe("E5–E7 · validaciones institucionales", () => {
     if (!r.ok) expect(r.error.code).toBe("TURNITIN_NO_CONFORME");
   });
 
-  it("URL del repositorio → EN_APROBACION", () => {
-    const r = evaluarCierreSubetapa(
+  it("repositorio (con URL y autorización de publicación) → EN_APROBACION", () => {
+    const base = {
+      claveSubetapa: "E5_REPOSITORIO",
+      estado: "EN_VALIDACION" as const,
+      validaciones: new Map([
+        [
+          "REPOSITORIO",
+          { estado: "APROBADO", porcentaje: null, detalle: "https://repositorio.unsa.edu.pe/x" },
+        ],
+      ]),
+    };
+    expect(evaluarCierreSubetapa(ctx(base)).ok).toBe(false);
+    const sinUrl = evaluarCierreSubetapa(
       ctx({
-        claveSubetapa: "E5_URL_REPOSITORIO",
-        estado: "EN_VALIDACION",
+        ...base,
         validaciones: new Map([
-          [
-            "REPOSITORIO",
-            { estado: "APROBADO", porcentaje: null, detalle: "https://repositorio.unsa.edu.pe/x" },
-          ],
+          ["REPOSITORIO", { estado: "APROBADO", porcentaje: null, detalle: "pendiente" }],
         ]),
+        documentos: new Map([["AUTORIZACION_PUBLICACION", "CARGADO"]]),
       }),
+    );
+    expect(sinUrl.ok).toBe(false);
+    const r = evaluarCierreSubetapa(
+      ctx({ ...base, documentos: new Map([["AUTORIZACION_PUBLICACION", "CARGADO"]]) }),
     );
     expect(r).toEqual({ ok: true, value: { transicion: "EN_APROBACION" } });
   });

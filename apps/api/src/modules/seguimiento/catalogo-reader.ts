@@ -9,6 +9,8 @@ export interface SubetapaFlujo {
   clave: string | null;
   nombre: string;
   plazo: string;
+  /** Oficina o actor que atiende la subetapa (visible al tesista). */
+  dependencia: string | null;
 }
 
 export interface EtapaFlujo {
@@ -28,6 +30,7 @@ function desdeCodigo(): EtapaFlujo[] {
       clave: s.clave,
       nombre: s.nombre,
       plazo: s.plazo,
+      dependencia: s.dependencia,
     })),
   }));
 }
@@ -53,7 +56,13 @@ export async function obtenerFlujo(db: DbExecutor = conexion): Promise<EtapaFluj
     responsable: e.responsable,
     subetapas: subs
       .filter((s) => s.etapaNumero === e.numero)
-      .map((s) => ({ orden: s.orden, clave: s.clave, nombre: s.nombre, plazo: s.plazo ?? "" })),
+      .map((s) => ({
+        orden: s.orden,
+        clave: s.clave,
+        nombre: s.nombre,
+        plazo: s.plazo ?? "",
+        dependencia: s.dependencia,
+      })),
   }));
   if (flujo.every((e) => e.subetapas.length === 0)) return desdeCodigo();
   return flujo;
@@ -61,3 +70,28 @@ export async function obtenerFlujo(db: DbExecutor = conexion): Promise<EtapaFluj
 
 /** Documentos requeridos: misma estrategia (DB primero, código después). */
 export const obtenerChecklist = (db: DbExecutor = conexion) => leerChecklist(db);
+
+/**
+ * Filas de `subetapas` para un expediente nuevo: la primera subetapa queda
+ * EN_CURSO y el resto NO_INICIADO. Único punto que arma el seguimiento
+ * (validar inscripción y aceptar solicitud de Mesa de Partes).
+ */
+export function filasSeguimiento(flujo: readonly EtapaFlujo[], expedienteId: string, ahora: Date) {
+  return flujo.flatMap((etapa, iEtapa) =>
+    etapa.subetapas.map((s, iSub) => {
+      const primera = iEtapa === 0 && iSub === 0;
+      return {
+        expedienteId,
+        etapa: etapa.numero,
+        orden: s.orden,
+        clave: s.clave,
+        nombre: s.nombre,
+        plazo: s.plazo,
+        estado: primera ? ("EN_CURSO" as const) : ("NO_INICIADO" as const),
+        responsable: etapa.responsable,
+        dependencia: s.dependencia,
+        inicio: primera ? ahora : null,
+      };
+    }),
+  );
+}

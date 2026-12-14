@@ -122,7 +122,6 @@ export function useDocumento(p: DocumentoProps): EstadoDocumento {
       esDeTesista &&
       p.estado !== "APROBADO" &&
       (p.permitirSubir ||
-        p.version !== null ||
         cargaHabilitadaTesista(
           { tipo: p.tipo, requeridoEn: p.requeridoEn ?? null, estado: p.estado },
           p.subetapaActiva ?? null,

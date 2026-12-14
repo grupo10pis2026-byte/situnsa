@@ -26,10 +26,15 @@ async function leerDetalle(res: Response): Promise<ExpedienteDetalleDTO> {
 }
 
 /** Detalle (Datos + checklist + seguimiento + mensajes), validado contra el contrato. */
-export function useExpedienteDetalle(id: string, enabled = true) {
+/**
+ * `enVivo`: el portal del tesista refresca cada minuto y al volver a la
+ * pestaña, para reflejar el avance automático sin recargar (ticket 03).
+ */
+export function useExpedienteDetalle(id: string, enabled = true, opciones?: { enVivo?: boolean }) {
   return useQuery({
     queryKey: expedienteKey(id),
     enabled,
+    ...(opciones?.enVivo ? { refetchInterval: 60_000, refetchOnWindowFocus: true } : {}),
     queryFn: async (): Promise<ExpedienteDetalleDTO> =>
       leerDetalle(await apiFetch(`${apiBaseUrl}/api/expedientes/${id}`)),
   });

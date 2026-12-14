@@ -30,7 +30,13 @@ type Operacion =
   | {
       tipo: "editarSubetapa";
       id: string;
-      cambios: { nombre?: string; plazo?: string; obligatoria?: boolean };
+      cambios: {
+        nombre?: string;
+        plazo?: string;
+        obligatoria?: boolean;
+        dependencia?: string | null;
+        cierreAutomatico?: boolean;
+      };
     }
   | { tipo: "eliminarSubetapa"; id: string }
   | {

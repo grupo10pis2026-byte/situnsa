@@ -13,10 +13,15 @@ import {
 } from "@pis/domain";
 import { and, eq, ne, sql } from "drizzle-orm";
 import { DrizzleUnitOfWork } from "../../../../infra/db/unit-of-work.js";
+import { GenerarDocumentosUseCase } from "../../../documentos/use-cases/generar-documentos/generar-documentos.use-case.js";
 import { tiposVinculados } from "../../../numeracion/numeracion.repository.js";
+import {
+  avanzarAutomaticamente,
+  type CierreSubetapa,
+  notificarCierres,
+} from "../../../seguimiento/avance.js";
 import { appendAuditoria } from "../../expedientes.auditoria.js";
 import { type DetalleRow, getDetalleById } from "../../expedientes.repository.js";
-import { GenerarDocumentosUseCase } from "../../../documentos/use-cases/generar-documentos/generar-documentos.use-case.js";
 
 export interface Actor {
   id: string;
@@ -160,6 +165,7 @@ export class ActualizarDatosUseCase {
       canon = c;
     }
     const uow = new DrizzleUnitOfWork(db);
+    let cierres: CierreSubetapa[] = [];
     const r = await uow.run(async (tx) => {
       const actual = await getDetalleById(tx, id);
       if (!actual) return fail(new DomainError("NO_ENCONTRADO", "Expediente no encontrado"));
@@ -273,12 +279,15 @@ export class ActualizarDatosUseCase {
         estadoNuevo: actual.estado,
         detalle: "Actualización de datos (autoguardado)",
       });
+      // N° de decreto (E1.6) o resolución decanal (E3.1) pueden completar una guarda.
+      cierres = await avanzarAutomaticamente(tx, id, actor, new Date(), "datos del expediente");
       const detalle = await getDetalleById(tx, id);
       if (!detalle) return fail(new DomainError("NO_ENCONTRADO", "Expediente no encontrado"));
       return ok(detalle);
     });
 
     if (r.ok) {
+      await notificarCierres(cierres);
       try {
         const numEtapa = r.value.avance?.etapaActual ?? r.value.subetapaActiva?.etapa ?? 1;
         const etapa = (numEtapa >= 2 ? "E2" : "E1") as "E1" | "E2" | "E6";

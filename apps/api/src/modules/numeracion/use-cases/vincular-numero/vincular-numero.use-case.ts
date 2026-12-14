@@ -11,6 +11,11 @@ import {
 import { and, eq, or, sql } from "drizzle-orm";
 import { DrizzleUnitOfWork } from "../../../../infra/db/unit-of-work.js";
 import { appendAuditoria } from "../../../expedientes/expedientes.auditoria.js";
+import {
+  avanzarAutomaticamente,
+  type CierreSubetapa,
+  notificarCierres,
+} from "../../../seguimiento/avance.js";
 import { sincronizarExpediente } from "../../numeracion.repository.js";
 
 export interface Actor {
@@ -39,7 +44,8 @@ export class VincularNumeroUseCase {
     if (!clave) return fail(new DomainError("VALIDACION_FALLIDA", "Indique el número"));
     const nombre = NOMBRE_TIPO[input.tipo];
     const uow = new DrizzleUnitOfWork(db);
-    return uow.run(async (tx) => {
+    let cierres: CierreSubetapa[] = [];
+    const r = await uow.run(async (tx) => {
       // Serializa vínculos del mismo tipo (el índice único es la última defensa).
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`vinculo:${input.tipo}`}))`);
       const [exp] = await tx
@@ -126,7 +132,16 @@ export class VincularNumeroUseCase {
         estadoNuevo: exp.estado,
         detalle: `${nombre[0]?.toUpperCase()}${nombre.slice(1)} N° ${s.despues} vinculado desde el registro${s.antes && s.antes !== s.despues ? ` (antes: ${s.antes})` : ""}`,
       });
+      cierres = await avanzarAutomaticamente(
+        tx,
+        input.expedienteId,
+        input.actor,
+        new Date(),
+        `${nombre} vinculado`,
+      );
       return ok({ numero: s.despues ?? formatearNumeroRegistro(registro.numero) });
     });
+    if (r.ok) await notificarCierres(cierres);
+    return r;
   }
 }

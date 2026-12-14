@@ -1,5 +1,5 @@
-import { db, expedientes } from "@pis/db";
-import { eq } from "drizzle-orm";
+import { db, expedientes, usuarios } from "@pis/db";
+import { and, eq, sql } from "drizzle-orm";
 import { ImapFlow } from "imapflow";
 import { simpleParser } from "mailparser";
 import type PgBoss from "pg-boss";
@@ -54,12 +54,25 @@ export class InboundEmailService {
 
           // Buscar el expediente correspondiente en la base de datos
           const [exp] = await db
-            .select({ id: expedientes.id })
+            .select({
+              id: expedientes.id,
+              participante1Id: expedientes.participante1Id,
+              participante2Id: expedientes.participante2Id,
+            })
             .from(expedientes)
             .where(eq(expedientes.codigo, codigoNormalizado))
             .limit(1);
 
           if (!exp) continue;
+          // Solo remitentes conocidos: un tesista del expediente o personal activo.
+          // Cualquiera puede escribir «SETnnn» en el asunto.
+          const remitente = await remitenteAutorizado(parsed.from?.value[0]?.address, exp);
+          if (!remitente) {
+            console.warn(
+              `[InboundEmailService] remitente no autorizado para ${codigoNormalizado}; correo ignorado`,
+            );
+            continue;
+          }
 
           // Procesar los adjuntos que sean PDFs auténticos
           let procesadoConExito = false;
@@ -78,7 +91,7 @@ export class InboundEmailService {
                     messageId: parsed.messageId,
                     fecha: parsed.date?.toISOString(),
                   }),
-                  actor: { id: "inbound-email-worker", dni: "00000000" },
+                  actor: remitente,
                 });
 
                 if (resultado.ok) {
@@ -101,4 +114,24 @@ export class InboundEmailService {
       console.error("[InboundEmailService] Error procesando bandeja de entrada:", error);
     }
   }
+}
+
+/**
+ * El remitente (actor de la custodia) debe ser un usuario activo: tesista participante del expediente
+ * o cualquier rol del personal. Comparación de correo sin mayúsculas.
+ */
+export async function remitenteAutorizado(
+  correo: string | undefined,
+  exp: { participante1Id: string | null; participante2Id: string | null },
+): Promise<{ id: string; dni: string } | null> {
+  if (!correo) return null;
+  const [u] = await db
+    .select({ id: usuarios.id, dni: usuarios.dni, rol: usuarios.rol })
+    .from(usuarios)
+    .where(and(sql`lower(${usuarios.email}) = ${correo.toLowerCase()}`, eq(usuarios.activo, true)))
+    .limit(1);
+  if (!u) return null;
+  const permitido =
+    u.rol !== "TESISTA" || u.id === exp.participante1Id || u.id === exp.participante2Id;
+  return permitido ? { id: u.id, dni: u.dni } : null;
 }

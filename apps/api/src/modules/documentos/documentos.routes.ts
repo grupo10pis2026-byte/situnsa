@@ -464,6 +464,7 @@ export function registerDocumentosRoutes(app: FastifyInstance): void {
                 eq(documentos.tipo, gen.tipo),
               ),
             )
+            .orderBy(desc(documentos.version))
             .limit(1);
           if (docRow[0]?.archivoContenido) {
             void reply

@@ -1,5 +1,6 @@
 import { createReadStream, existsSync } from "node:fs";
-import { resolve } from "node:path";
+import { isAbsolute, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { drive, type drive_v3 } from "@googleapis/drive";
 import { GoogleAuth, OAuth2Client } from "google-auth-library";
 
@@ -27,6 +28,9 @@ export function formatearNombreCarpetaExpediente(codigo: string, tesistas?: stri
   return `${cod} - ${nombres.join(" & ")}`;
 }
 
+/** Raíz del monorepo (igual desde src/ y dist/): base de las rutas relativas del `.env`. */
+const RAIZ_REPO = fileURLToPath(new URL("../../../../../", import.meta.url));
+
 export class GoogleDriveStorageService {
   private driveClient: drive_v3.Drive | null = null;
   private readonly sharedDriveId: string;
@@ -34,26 +38,22 @@ export class GoogleDriveStorageService {
 
   constructor() {
     this.sharedDriveId = process.env.GOOGLE_DRIVE_SHARED_DRIVE_ID ?? "";
+    // `||` y trim: una variable vacía cuenta como no configurada.
     const rawPath =
-      process.env.GOOGLE_SERVICE_ACCOUNT_KEY_FILE ?? "./secrets/google-service-account.json";
+      process.env.GOOGLE_SERVICE_ACCOUNT_KEY_FILE?.trim() ||
+      "./secrets/google-service-account.json";
     this.keyFilePath = this.resolverRutaClave(rawPath);
   }
 
+  /**
+   * Solo la ruta configurada: absoluta, o relativa al cwd o a la raíz del
+   * monorepo (como documenta `.env.example`). Nunca rutas fijas de una máquina.
+   */
   private resolverRutaClave(ruta: string): string {
-    const candidatas = [
-      ruta,
-      resolve(process.cwd(), ruta),
-      resolve(process.cwd(), "..", ruta),
-      resolve("/home/miguel/Projects/SITUNSA/situnsa", ruta),
-      resolve("/home/miguel/Projects/SITUNSA", ruta),
-      "/home/miguel/Projects/SITUNSA/secrets/google-service-account.json",
-      "/home/miguel/Projects/SITUNSA/situnsa/secrets/google-service-account.json",
-      "/home/miguel/Projects/SITUNSA/situnsa/apps/api/secrets/google-service-account.json",
-    ];
-    for (const c of candidatas) {
-      if (existsSync(c)) return c;
-    }
-    return ruta;
+    const candidatas = isAbsolute(ruta)
+      ? [ruta]
+      : [resolve(process.cwd(), ruta), resolve(RAIZ_REPO, ruta)];
+    return candidatas.find((c) => existsSync(c)) ?? candidatas[0] ?? ruta;
   }
 
   private obtenerCliente(): drive_v3.Drive {
@@ -77,6 +77,12 @@ export class GoogleDriveStorageService {
     }
 
     // Por defecto: Service Account (para Unidades Compartidas / Google Workspace)
+    if (!existsSync(this.keyFilePath)) {
+      // El worker lo registra como ERROR en el documento (drive_error).
+      throw new Error(
+        `Google Drive habilitado sin credenciales: no existe la clave ${this.keyFilePath} ni hay token OAuth`,
+      );
+    }
     const auth = new GoogleAuth({
       keyFile: this.keyFilePath,
       scopes: ["https://www.googleapis.com/auth/drive"],

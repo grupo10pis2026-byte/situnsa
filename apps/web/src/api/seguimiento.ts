@@ -141,6 +141,7 @@ export function useSeguimiento(expedienteId: string, enabled = true) {
           plazo: string | null;
           estado: string;
           responsable: string | null;
+          dependencia: string | null;
           inicio: string | null;
           fin: string | null;
         }>;

@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import { DrizzleUnitOfWork } from "../../../../infra/db/unit-of-work.js";
 import { enqueueCorreo } from "../../../../infra/jobs/colas.js";
 import { appendAuditoria } from "../../../expedientes/expedientes.auditoria.js";
+import { avanzarAutomaticamente, notificarCierres } from "../../../seguimiento/avance.js";
 
 export interface Actor {
   id: string;
@@ -13,7 +14,8 @@ export interface Actor {
 /**
  * V°B° académico del documento (RN-08): CARGADO/OBSERVADO → APROBADO
  * (aprobado=true) o → OBSERVADO (aprobado=false, exige comentario).
- * No cierra subetapas: eso lo hace FinalizarSubetapa (responsable).
+ * Tras el V°B° intenta el avance automático (p. ej. E2.1 «Carga y revisión
+ * de documentos» se cierra sola cuando la USE aprobó todo lo obligatorio).
  * Se audita en la cadena del expediente como pronunciamiento delegado.
  */
 export class VistoBuenoDocumentoUseCase {
@@ -92,7 +94,11 @@ export class VistoBuenoDocumentoUseCase {
           ? `V°B° ${doc.tipo} v${doc.version}`
           : `Observado ${doc.tipo} v${doc.version}: ${(input.comentario ?? "").trim().slice(0, 200)}`,
       });
+      const cierres = input.aprobado
+        ? await avanzarAutomaticamente(tx, doc.expedienteId, actor, new Date(), "V°B° de documento")
+        : [];
       return ok({
+        cierres,
         id: doc.id,
         estado: nuevo,
         version: doc.version,
@@ -102,6 +108,7 @@ export class VistoBuenoDocumentoUseCase {
     });
 
     if (!r.ok) return r;
+    await notificarCierres(r.value.cierres);
     if (r.value.estado === "OBSERVADO") {
       await enqueueCorreo({
         expedienteId: r.value.expedienteId,

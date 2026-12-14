@@ -1,4 +1,4 @@
-import { CHECKLIST_COMPLETO, FLUJO_TITULACION } from "@pis/domain";
+import { CHECKLIST_COMPLETO, CLAVES_CIERRE_AUTOMATICO, FLUJO_TITULACION } from "@pis/domain";
 import { and, eq } from "drizzle-orm";
 import type { Db } from "../client.js";
 import {
@@ -9,7 +9,8 @@ import {
 
 /**
  * Siembra del catálogo del proceso (idempotente, seguro en prod):
- * etapas + 38 subetapas + documentos requeridos desde el código actual.
+ * etapas + subetapas (con oficina y cierre automático) + documentos
+ * requeridos desde el código actual.
  */
 export async function seedCatalogoProceso(db: Db): Promise<void> {
   for (const etapa of FLUJO_TITULACION) {
@@ -36,6 +37,8 @@ export async function seedCatalogoProceso(db: Db): Promise<void> {
           nombre: s.nombre,
           plazo: s.plazo,
           obligatoria: true,
+          dependencia: s.dependencia,
+          cierreAutomatico: CLAVES_CIERRE_AUTOMATICO.has(s.clave),
         });
       }
     }
@@ -52,5 +55,7 @@ export async function seedCatalogoProceso(db: Db): Promise<void> {
       })
       .onConflictDoNothing({ target: catalogoDocsRequeridos.tipo });
   }
-  console.log("Catálogo del proceso (7 etapas, 38 subetapas, checklist)");
+  console.log(
+    `Catálogo del proceso (7 etapas, ${FLUJO_TITULACION.reduce((n, e) => n + e.subetapas.length, 0)} subetapas, checklist)`,
+  );
 }

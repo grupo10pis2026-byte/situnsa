@@ -108,7 +108,7 @@ export async function procesarSyncDrive(data: SyncDriveJobData): Promise<void> {
       rutaLocal,
       nombreArchivo: nombreEnDrive,
       carpetaId: carpetaDestinoId,
-      mimeType: "application/pdf",
+      // Sin mimeType: el servicio lo deduce de la extensión (PDF o DOCX).
     });
 
     // 7. Si corresponde a un documento cargado por el tesista, actualizar su registro

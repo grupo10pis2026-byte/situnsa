@@ -58,6 +58,10 @@ export function registerConfiguracionRoutes(app: FastifyInstance): void {
           ...(body.nombre !== undefined ? { nombre: body.nombre } : {}),
           ...(body.plazo !== undefined ? { plazo: body.plazo } : {}),
           ...(body.obligatoria !== undefined ? { obligatoria: body.obligatoria } : {}),
+          ...(body.dependencia !== undefined ? { dependencia: body.dependencia } : {}),
+          ...(body.cierreAutomatico !== undefined
+            ? { cierreAutomatico: body.cierreAutomatico }
+            : {}),
         },
         actor,
       );

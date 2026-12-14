@@ -91,6 +91,7 @@ export interface SubetapaRow {
   plazo: string | null;
   estado: "NO_INICIADO" | "EN_CURSO" | "FINALIZADO";
   responsable: string | null;
+  dependencia: string | null;
   inicio: string | null;
   fin: string | null;
   vencimiento: string | null;
@@ -271,6 +272,7 @@ function subetapaDTO(
     plazo: s.plazo,
     estado: s.estado,
     responsable: s.responsable,
+    dependencia: s.dependencia,
     inicio: s.inicio ? s.inicio.toISOString() : null,
     fin: s.fin ? s.fin.toISOString() : null,
     vencimiento: plazo ? plazo.vencimiento.toISOString().slice(0, 10) : null,

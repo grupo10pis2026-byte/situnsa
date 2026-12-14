@@ -4,7 +4,6 @@ import {
   assertTransitionSolicitud,
   DomainError,
   esProgramaOficial,
-  FLUJO_TITULACION,
   fail,
   ok,
   type Result,
@@ -17,6 +16,7 @@ import { EmitirAccesoUseCase } from "../../../auth/use-cases/acceso/emitir-acces
 import { GenerarDocumentosUseCase } from "../../../documentos/use-cases/generar-documentos/generar-documentos.use-case.js";
 import { appendAuditoria } from "../../../expedientes/expedientes.auditoria.js";
 import type { Actor } from "../../../expedientes/use-cases/inscribir-plan/inscribir-plan.use-case.js";
+import { filasSeguimiento, obtenerFlujo } from "../../../seguimiento/catalogo-reader.js";
 import { correoExpedienteCreado } from "../../correos-solicitud.js";
 import { sincronizarCuentasParticipantes } from "../../cuentas-participantes.js";
 import { appendHistorialSolicitud, getSolicitudRaw } from "../../solicitudes.repository.js";
@@ -35,7 +35,7 @@ export interface ExpedienteAceptado {
  * 3. Candado advisory sobre 'expedientes:codigo' → asigna SETNNN correlativo.
  * 4. Crea expediente formal en `expedientes`.
  * 5. Migra `solicitudDocumentos` a `documentos` (Etapa 'E1', estado 'APROBADO').
- * 6. Inicializa subetapas del FLUJO_TITULACION con la primera subetapa (E1.1) en EN_CURSO y fecha de inicio.
+ * 6. Inicializa el seguimiento desde el catálogo del proceso (DB, con fallback al código) con la primera subetapa (E1.1) en EN_CURSO y fecha de inicio.
  * 7. Vincula solicitud → expediente + historial y auditoría.
  * 8. Post-commit: usuarios sin clave (nuevos) → enlace de activación de un solo uso
  *    (`EmitirAccesoUseCase`); usuarios con clave → aviso de expediente creado.
@@ -143,23 +143,7 @@ export class AceptarSolicitudUseCase {
       }
 
       // --- 5. Inicializar subetapas del flujo de titulación (E1.1 en EN_CURSO con fecha de inicio actual) ---
-      const ahora = new Date();
-      const subetapasInsert = FLUJO_TITULACION.flatMap((etapaFlujo, iEtapa) =>
-        etapaFlujo.subetapas.map((se, iSub) => {
-          const primera = iEtapa === 0 && iSub === 0;
-          return {
-            expedienteId: expRow.id,
-            etapa: etapaFlujo.numero,
-            orden: se.orden,
-            nombre: se.nombre,
-            plazo: se.plazo ?? null,
-            clave: se.clave ?? null,
-            estado: primera ? ("EN_CURSO" as const) : ("NO_INICIADO" as const),
-            responsable: etapaFlujo.responsable,
-            inicio: primera ? ahora : null,
-          };
-        }),
-      );
+      const subetapasInsert = filasSeguimiento(await obtenerFlujo(tx), expRow.id, new Date());
       if (subetapasInsert.length > 0) {
         await tx.insert(subetapas).values(subetapasInsert);
       }

@@ -32,9 +32,9 @@ import {
   resolverSubcarpetaEtapa,
   VERSION_PLANTILLAS,
 } from "@pis/domain";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { DrizzleUnitOfWork } from "../../../../infra/db/unit-of-work.js";
-import { convertirDocxAPdf, verificarSaludGotenberg } from "../../../../infra/docx/docx-to-pdf.js";
+import { convertirDocxAPdf } from "../../../../infra/docx/docx-to-pdf.js";
 import { procesarDocxBuffer } from "../../../../infra/docx/render-docx.js";
 import { type MetaPdf, renderizarPdf } from "../../../../infra/pdf/render-documento.js";
 import type { AlmacenamientoPort } from "../../../../infra/storage/almacenamiento.port.js";
@@ -512,6 +512,13 @@ export class GenerarDocumentosUseCase {
     ).filter((x): x is NonNullable<typeof x> => x !== null);
 
     const uow = new DrizzleUnitOfWork(db);
+    // Archivos escritos en esta transacción (se borran si hay rollback) y
+    // borradores reemplazados (se borran solo tras el commit).
+    const rutasGuardadas: string[] = [];
+    const rutasDescartadas: string[] = [];
+    const borrar = async (rutas: string[]) => {
+      for (const ruta of rutas) await this.storage.delete?.(ruta)?.catch(() => undefined);
+    };
     const r = await uow.run(async (tx) => {
       if (opts?.overrides) {
         const cambios = extraerCambiosExpedienteYUsuarios(opts.overrides);
@@ -563,15 +570,15 @@ export class GenerarDocumentosUseCase {
         const bytesGenerado = bytesDocx ?? bytesPdf;
         if (!bytesGenerado) continue;
         const extGenerado = bytesDocx ? "docx" : "pdf";
-        if (previo[0]?.ruta) {
-          await this.storage.delete?.(previo[0].ruta);
-        }
+        // El borrador anterior se reemplaza; su archivo se borra tras el commit.
+        if (previo[0]?.ruta) rutasDescartadas.push(previo[0].ruta);
         const { ruta, sha256 } = await this.storage.save(
           expedienteId,
           `${plantilla.tipo}_v${version}.${extGenerado}`,
           bytesGenerado,
           "generados",
         );
+        rutasGuardadas.push(ruta);
         const valores = {
           etapa: plantilla.etapa,
           ruta,
@@ -603,44 +610,33 @@ export class GenerarDocumentosUseCase {
         // SOLO para documentos institucionales emitidos por la facultad/jurado.
         // NUNCA sobreescribir ni eliminar los documentos entregados formalmente por el tesista.
         if (!esDocumentoTesista(plantilla.tipo) && bytesPdf) {
-          const tiposEquivalentes = [plantilla.tipo];
-          if (plantilla.tipo === "SOLICITUD_INSCRIPCION" || plantilla.tipo === "ANEXO_17") {
-            tiposEquivalentes.push("SOLICITUD_INSCRIPCION", "ANEXO_17");
-          }
-          const tiposSet = Array.from(new Set(tiposEquivalentes));
-
-          const docsPrevios = await tx
-            .select({ id: documentos.id, ruta: documentos.ruta })
+          // Nueva versión en `documentos`: las anteriores se conservan (custodia).
+          // Mismo lock que la carga web para no duplicar versiones del tipo.
+          await tx.execute(
+            sql`select pg_advisory_xact_lock(hashtextextended(${`${expedienteId}:${plantilla.tipo}`}, 0))`,
+          );
+          const [ultimoDoc] = await tx
+            .select({ version: documentos.version })
             .from(documentos)
             .where(
-              and(eq(documentos.expedienteId, expedienteId), inArray(documentos.tipo, tiposSet)),
-            );
-
-          for (const dp of docsPrevios) {
-            if (dp.ruta) {
-              await this.storage.delete?.(dp.ruta);
-            }
-          }
-          if (docsPrevios.length > 0) {
-            await tx
-              .delete(documentos)
-              .where(
-                and(eq(documentos.expedienteId, expedienteId), inArray(documentos.tipo, tiposSet)),
-              );
-          }
-
+              and(eq(documentos.expedienteId, expedienteId), eq(documentos.tipo, plantilla.tipo)),
+            )
+            .orderBy(desc(documentos.version))
+            .limit(1);
+          const versionDoc = (ultimoDoc?.version ?? 0) + 1;
           const pdfGuardado = await this.storage.save(
             expedienteId,
-            `${plantilla.tipo}_v${version}.pdf`,
+            `${plantilla.tipo}_v${versionDoc}.pdf`,
             bytesPdf,
           );
+          rutasGuardadas.push(pdfGuardado.ruta);
 
           await tx.insert(documentos).values({
             expedienteId,
             tipo: plantilla.tipo,
             etapa: plantilla.etapa,
             ruta: pdfGuardado.ruta,
-            version,
+            version: versionDoc,
             sha256: pdfGuardado.sha256,
             estado: "CARGADO",
             origen: "SISTEMA",
@@ -676,6 +672,7 @@ export class GenerarDocumentosUseCase {
       });
       return ok({ generados });
     });
+    await borrar(r.ok ? rutasDescartadas : rutasGuardadas);
 
     if (r.ok && process.env.GOOGLE_DRIVE_ENABLED === "true") {
       try {

@@ -90,10 +90,15 @@ function SinExpediente() {
   );
 }
 
+/** Quién atiende la subetapa, dicho al tesista. */
+function textoAtiende(dependencia: string): string {
+  return dependencia === "Alumno" ? "Te corresponde a ti" : `Atiende: ${dependencia}`;
+}
+
 /** §5 Dashboard del Tesista: avance horizontal por etapas, subida documental e historial de observaciones. */
 export function MiTramitePage() {
   const id = useMiExpedienteId();
-  const query = useExpedienteDetalle(id ?? "", id !== undefined && id !== null);
+  const query = useExpedienteDetalle(id ?? "", id !== undefined && id !== null, { enVivo: true });
 
   const [etapaSeleccionada, setEtapaSeleccionada] = useState<number>(1);
   const [modo, setModo] = useModoVistaDocumentos();
@@ -283,6 +288,11 @@ export function MiTramitePage() {
               <p className="text-sm font-bold text-navy-950">
                 {activa.etapa}.{activa.orden} {activa.nombre}
               </p>
+              {activa.dependencia && (
+                <p className="text-xs font-semibold text-navy-800">
+                  {textoAtiende(activa.dependencia)}
+                </p>
+              )}
               <p className="text-xs text-grafito-600">
                 Plazo reglamentario: {activa.plazo ?? "—"}
                 {activa.vencimiento ? ` · vence el ${activa.vencimiento}` : ""}
@@ -408,9 +418,6 @@ export function MiTramitePage() {
                 </h3>
               </div>
               <p className="mt-0.5 text-xs text-grafito-600">
-                {subetapasDeEstaEtapa[0]?.responsable
-                  ? `Área responsable: ${subetapasDeEstaEtapa[0].responsable} · `
-                  : ""}
                 Progreso de la etapa:{" "}
                 <strong>
                   {hechosEstaEtapa} de {totalEstaEtapa} subetapas completadas
@@ -443,11 +450,18 @@ export function MiTramitePage() {
                           : "border-slate-100 bg-slate-50/60 text-slate-600"
                     }`}
                   >
-                    <span className="truncate">
-                      <strong className="tabular-nums">
-                        {s.etapa}.{s.orden}
-                      </strong>{" "}
-                      {s.nombre}
+                    <span className="min-w-0">
+                      <span className="block truncate">
+                        <strong className="tabular-nums">
+                          {s.etapa}.{s.orden}
+                        </strong>{" "}
+                        {s.nombre}
+                      </span>
+                      {s.dependencia && (
+                        <span className="block truncate text-[11px] font-normal text-grafito-600">
+                          {textoAtiende(s.dependencia)}
+                        </span>
+                      )}
                     </span>
                     <StatusBadge estado={s.estado} />
                   </div>

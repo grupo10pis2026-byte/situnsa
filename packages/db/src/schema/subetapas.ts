@@ -16,6 +16,8 @@ export const subetapas = pgTable("subetapas", {
   clave: varchar("clave", { length: 40 }),
   estado: estadoSubetapaEnum("estado").notNull().default("NO_INICIADO"),
   responsable: varchar("responsable", { length: 255 }),
+  /** Oficina o actor que atiende la subetapa (copiado del catálogo; visible al tesista). */
+  dependencia: text("dependencia"),
   inicio: timestamp("inicio", { withTimezone: true }),
   fin: timestamp("fin", { withTimezone: true }),
   /** Alerta de plazo vencido ya enviada (HU-0055: una sola vez por subetapa). */

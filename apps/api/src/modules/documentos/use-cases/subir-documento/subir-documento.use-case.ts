@@ -14,7 +14,7 @@ import {
   plantillaDe,
   type Result,
 } from "@pis/domain";
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { DrizzleUnitOfWork } from "../../../../infra/db/unit-of-work.js";
 import type { AlmacenamientoPort } from "../../../../infra/storage/almacenamiento.port.js";
 import { LocalStorageService } from "../../../../infra/storage/local-storage.service.js";
@@ -22,6 +22,11 @@ import { appendAuditoria } from "../../../expedientes/expedientes.auditoria.js";
 import { leerChecklist, subetapaActivaDe } from "../../../expedientes/expedientes.repository.js";
 import { esDeMesaDePartes, PREFIJO_AGREGADO } from "../../../formatos/catalogo-formatos.js";
 import { catalogoVigente } from "../../../formatos/formatos.repository.js";
+import {
+  avanzarAutomaticamente,
+  type CierreSubetapa,
+  notificarCierres,
+} from "../../../seguimiento/avance.js";
 
 const MAX_BYTES = 50 * 1024 * 1024; // R2: tesis de 20–50MB
 
@@ -118,6 +123,8 @@ export class SubirDocumentoUseCase {
       return fail(new DomainError("DOCUMENTO_INVALIDO", `Tipo desconocido: ${input.tipo}`));
     }
     const uow = new DrizzleUnitOfWork(db);
+    let cierres: CierreSubetapa[] = [];
+    let rutasDescartadas: string[] = [];
     const r = await uow.run(async (tx) => {
       // Serializa versiones del mismo tipo dentro del expediente.
       await tx.execute(
@@ -158,19 +165,15 @@ export class SubirDocumentoUseCase {
       if (expediente.estado === "ANULADO") {
         return fail(new DomainError("TRANSICION_INVALIDA", "El expediente está anulado"));
       }
-      const previos = await tx
-        .select({
-          id: documentos.id,
-          version: documentos.version,
-          estado: documentos.estado,
-          ruta: documentos.ruta,
-        })
+      const [previo] = await tx
+        .select({ version: documentos.version, estado: documentos.estado })
         .from(documentos)
         .where(
           and(eq(documentos.expedienteId, input.expedienteId), eq(documentos.tipo, input.tipo)),
         )
-        .orderBy(desc(documentos.version));
-      const ultimo = previos[0] ?? null;
+        .orderBy(desc(documentos.version))
+        .limit(1);
+      const ultimo = previo ?? null;
       if (input.comoTesista) {
         if (!esDocumentoTesista(input.tipo)) {
           return fail(
@@ -188,14 +191,13 @@ export class SubirDocumentoUseCase {
             ),
           );
         }
+        // RN-06: solo su subetapa activa o lo observado. Que exista una versión
+        // previa no habilita reemplazarla (podría ser de otra subetapa o del área).
         const activa = await subetapaActivaDe(tx, input.expedienteId);
-        const habilitado =
-          ultimo !== null ||
-          cargaHabilitadaTesista(
-            { tipo: def.tipo, requeridoEn: def.requeridoEn, estado: "PENDIENTE" },
-            activa?.clave ?? null,
-          );
-
+        const habilitado = cargaHabilitadaTesista(
+          { tipo: def.tipo, requeridoEn: def.requeridoEn, estado: ultimo?.estado ?? "PENDIENTE" },
+          activa?.clave ?? null,
+        );
         if (!habilitado) {
           return fail(
             new DomainError(
@@ -206,61 +208,20 @@ export class SubirDocumentoUseCase {
         }
       }
 
-      // Tipos equivalentes para limpieza integral (ej. ANEXO_17 y SOLICITUD_INSCRIPCION, participantes P1/P2)
-      const tiposEquivalentes = [input.tipo];
-      if (input.tipo === "SOLICITUD_INSCRIPCION" || input.tipo === "ANEXO_17") {
-        tiposEquivalentes.push("SOLICITUD_INSCRIPCION", "ANEXO_17");
-      }
-      if (input.tipo.startsWith("ANEXO_01_DJ")) {
-        tiposEquivalentes.push("ANEXO_01_DJ", "ANEXO_01_DJ_P1", "ANEXO_01_DJ_P2");
-      }
-      if (input.tipo.startsWith("ANEXO_02_DJ")) {
-        tiposEquivalentes.push("ANEXO_02_DJ", "ANEXO_02_DJ_P1", "ANEXO_02_DJ_P2");
-      }
-      const tiposSet = Array.from(new Set(tiposEquivalentes));
-
-      // 1. Limpiar archivo(s) anterior(es) en disco y registros en documentos para no acumular basura
-      if (previos.length > 0) {
-        for (const p of previos) {
-          if (p.ruta) {
-            await this.storage.delete?.(p.ruta);
-          }
-        }
-        await tx
-          .delete(documentos)
-          .where(
-            and(
-              eq(documentos.expedienteId, input.expedienteId),
-              inArray(documentos.tipo, tiposSet),
-            ),
-          );
-      }
-
-      // 2. Limpiar también cualquier formato autogenerado previo de la misma etapa/tipo
+      // Las versiones anteriores de `documentos` se conservan (cadena de custodia:
+      // cada versión auditada sigue existiendo con su archivo y sus revisiones).
+      // Solo se descarta el borrador autogenerado del mismo tipo, que la versión
+      // cargada (firmada) sustituye; su archivo se borra DESPUÉS del commit.
       const generadosPrevios = await tx
-        .select({ id: documentosGenerados.id, ruta: documentosGenerados.ruta })
-        .from(documentosGenerados)
+        .delete(documentosGenerados)
         .where(
           and(
             eq(documentosGenerados.expedienteId, input.expedienteId),
-            inArray(documentosGenerados.tipo, tiposSet),
+            eq(documentosGenerados.tipo, input.tipo),
           ),
-        );
-      for (const gp of generadosPrevios) {
-        if (gp.ruta) {
-          await this.storage.delete?.(gp.ruta);
-        }
-      }
-      if (generadosPrevios.length > 0) {
-        await tx
-          .delete(documentosGenerados)
-          .where(
-            and(
-              eq(documentosGenerados.expedienteId, input.expedienteId),
-              inArray(documentosGenerados.tipo, tiposSet),
-            ),
-          );
-      }
+        )
+        .returning({ ruta: documentosGenerados.ruta });
+      rutasDescartadas = generadosPrevios.map((g) => g.ruta).filter(Boolean);
       const version = (ultimo?.version ?? 0) + 1;
       const nombre = `${input.tipo}_v${version}.pdf`;
       const { ruta, sha256 } = input.contenido
@@ -295,8 +256,22 @@ export class SubirDocumentoUseCase {
         estadoNuevo: expediente.estado,
         detalle: `Documento ${input.tipo} v${version} cargado (sha256 ${sha256.slice(0, 12)}…)`,
       });
+      cierres = await avanzarAutomaticamente(
+        tx,
+        input.expedienteId,
+        input.actor,
+        new Date(),
+        `carga de ${input.tipo}`,
+      );
       return ok({ id: doc.id, tipo: input.tipo, version, sha256, estado: "CARGADO" });
     });
+    if (r.ok) {
+      // Tras el commit: si fallara, queda un archivo huérfano, nunca una fila rota.
+      for (const ruta of rutasDescartadas) {
+        await this.storage.delete?.(ruta)?.catch(() => undefined);
+      }
+      await notificarCierres(cierres);
+    }
     if (r.ok && process.env.GOOGLE_DRIVE_ENABLED === "true") {
       try {
         const { getBoss } = await import("../../../../infra/jobs/pg-boss.client.js");
