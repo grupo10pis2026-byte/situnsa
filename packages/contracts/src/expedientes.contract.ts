@@ -218,6 +218,8 @@ export const ExpedienteDetalleDTOSchema = ExpedienteDTOSchema.extend({
   mensajes: z.array(MensajeDTOSchema),
   historial: z.array(AuditoriaItemDTOSchema),
   updatedAt: z.string(),
+  /** El actor puede modificar los datos personales de los participantes (administrador). */
+  puedeEditarDatosPersonales: z.boolean().optional(),
 });
 
 export type ExpedienteDetalleDTO = z.infer<typeof ExpedienteDetalleDTOSchema>;
@@ -245,6 +247,19 @@ const patchBase = {
   modalidad02: EtiquetaModalidadSchema.optional(),
   modalidadFinal: EtiquetaModalidadFinalSchema.optional(),
   asesorNombre: z.string().max(160).optional(),
+  /** Datos personales de los participantes: solo un administrador (ADMIN_SISTEMA). */
+  participante1Nombres: z.string().trim().min(2).max(160).optional(),
+  participante1Apellidos: z.string().trim().min(2).max(160).optional(),
+  participante1Dni: z
+    .string()
+    .regex(/^\d{8}$/, "DNI debe tener 8 dígitos")
+    .optional(),
+  participante2Nombres: z.string().trim().min(2).max(160).optional(),
+  participante2Apellidos: z.string().trim().min(2).max(160).optional(),
+  participante2Dni: z
+    .string()
+    .regex(/^\d{8}$/, "DNI debe tener 8 dígitos")
+    .optional(),
   participante1Email: z.string().email().optional(),
   participante1Telefono: z.string().max(20).optional(),
   participante1Cui: z.string().max(16).optional(),

@@ -3,7 +3,13 @@ import { db, usuarios } from "@pis/db";
 import { initServer } from "@ts-rest/fastify";
 import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { autorizar, denegado, esPersonal, type Perfil } from "../../infra/auth/autorizacion.js";
+import {
+  autorizar,
+  denegado,
+  esPersonal,
+  type Perfil,
+  ROL_ADMIN,
+} from "../../infra/auth/autorizacion.js";
 import {
   errorEnvelope,
   respuestaError,
@@ -143,7 +149,13 @@ export function registerExpedientesRoutes(app: FastifyInstance): void {
           status: 404 as const,
           body: errorEnvelope("NO_ENCONTRADO", "Expediente no encontrado"),
         };
-      return { status: 200 as const, body: ExpedienteDetalleDTOSchema.parse(detalle) };
+      return {
+        status: 200 as const,
+        body: ExpedienteDetalleDTOSchema.parse({
+          ...detalle,
+          puedeEditarDatosPersonales: esAdmin(a.perfil),
+        }),
+      };
     },
     actualizarDatos: async ({ params, body, request }) => {
       const a = await autorizar(request.actor, {
@@ -151,7 +163,10 @@ export function registerExpedientesRoutes(app: FastifyInstance): void {
         expedienteId: params.id,
       });
       if (!a.ok) return denegado(a);
-      const actor = request.actor ?? { id: "", dni: "desconocido" };
+      const actor = {
+        ...(request.actor ?? { id: "", dni: "desconocido" }),
+        esAdmin: esAdmin(a.perfil),
+      };
       const r = await new ActualizarDatosUseCase().execute(params.id, body, actor);
       if (!r.ok) {
         if (r.error.code === "CONFLICTO_CONCURRENCIA") {
@@ -170,7 +185,13 @@ export function registerExpedientesRoutes(app: FastifyInstance): void {
         if (e.status === 403) return { status: 403 as const, body: e.body };
         return { status: 400 as const, body: e.body };
       }
-      return { status: 200 as const, body: ExpedienteDetalleDTOSchema.parse(r.value) };
+      return {
+        status: 200 as const,
+        body: ExpedienteDetalleDTOSchema.parse({
+          ...r.value,
+          puedeEditarDatosPersonales: actor.esAdmin,
+        }),
+      };
     },
     listar: async ({ query, request }) => {
       const a = await autorizar(request.actor, { permiso: ["expedientes", "ver"] });
@@ -225,4 +246,9 @@ export function registerExpedientesRoutes(app: FastifyInstance): void {
       await reply.status(200).send({ concurrentes });
     },
   );
+}
+
+/** Datos personales de los participantes: solo el rol RBAC de administrador. */
+function esAdmin(perfil: Perfil): boolean {
+  return perfil.roles.includes(ROL_ADMIN);
 }

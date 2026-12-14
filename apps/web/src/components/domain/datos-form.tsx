@@ -8,7 +8,6 @@ import {
 import { Link } from "@tanstack/react-router";
 import { ClipboardList, ExternalLink, FileSignature, FileText, Info, Users } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
-import { useAutoridades } from "../../api/autoridades.js";
 import { useProgramas } from "../../api/catalogos.js";
 import { type GuardadoEstado, useActualizarDatos } from "../../api/expedientes.js";
 import { cn } from "../../utils/cn.js";
@@ -17,6 +16,7 @@ import { FormSection } from "../ui/form-section.js";
 import { InputFechaLatina } from "../ui/input-fecha-latina.js";
 import { Select } from "../ui/select.js";
 import { NumeracionExpediente } from "./numeracion-expediente.js";
+import { SelectorAutoridad, type TipoAutoridad } from "./selector-autoridad.js";
 
 type Clave = keyof ActualizarDatosInput;
 
@@ -42,51 +42,16 @@ interface DefCampo {
   lectura?: string;
 }
 
-function AutoridadSelect({
-  label,
-  tipo,
-  opcional = false,
-  value,
-  onChange,
-}: {
-  label: string;
-  tipo?: "PRESIDENTE" | "SECRETARIO" | "ASESOR" | "CO_ASESOR" | "TODOS";
-  opcional?: boolean;
-  value: string;
-  onChange?: ((v: string) => void) | undefined;
-}) {
-  const query = useAutoridades(
-    tipo && tipo !== "TODOS" ? { tipo, activo: "true" } : { activo: "true" },
-  );
-  const items = query.data ?? [];
-
-  const opciones = items.map((a) => {
-    const texto = `${a.grado ? `${a.grado.trim()} ` : ""}${a.nombres.trim()} ${a.apellidos.trim()}`.toUpperCase();
-    return { id: a.id, texto };
-  });
-
-  const normalizar = (s: string) => s.trim().toUpperCase();
-  const valorNormalizado = normalizar(value);
-  const estaEnOpciones = opciones.some((o) => normalizar(o.texto) === valorNormalizado);
-
-  return (
-    <Select ariaLabel={label} value={value} onChange={onChange}>
-      {opcional ? (
-        <option value="">— Ninguno (Opcional) —</option>
-      ) : (
-        <option value="">— Seleccionar {label} —</option>
-      )}
-      {opciones.map((o) => (
-        <option key={o.id} value={o.texto}>
-          {o.texto}
-        </option>
-      ))}
-      {!query.isPending && value && !estaEnOpciones && (
-        <option value={value}>{value} (Registrado anteriormente)</option>
-      )}
-    </Select>
-  );
-}
+/** Controles que eligen una autoridad: modal con buscador (no combobox). */
+const AUTORIDAD_DE_CONTROL: Partial<
+  Record<DefCampo["control"], { tipo: TipoAutoridad; opcional: boolean }>
+> = {
+  "select-presidente": { tipo: "PRESIDENTE", opcional: false },
+  "select-asesor": { tipo: "ASESOR", opcional: false },
+  "select-secretario": { tipo: "SECRETARIO", opcional: false },
+  "select-coasesor": { tipo: "CO_ASESOR", opcional: true },
+  "select-suplente": { tipo: "TODOS", opcional: true },
+};
 
 function Campo({
   def,
@@ -124,40 +89,12 @@ function Campo({
           value={value}
           onChange={onChange ? (e) => onChange(e.target.value) : undefined}
         />
-      ) : def.control === "select-presidente" ? (
-        <AutoridadSelect
+      ) : AUTORIDAD_DE_CONTROL[def.control] ? (
+        <SelectorAutoridad
+          id={controlId}
           label={def.label}
-          tipo="PRESIDENTE"
-          value={value}
-          onChange={onChange}
-        />
-      ) : def.control === "select-asesor" ? (
-        <AutoridadSelect
-          label={def.label}
-          tipo="ASESOR"
-          value={value}
-          onChange={onChange}
-        />
-      ) : def.control === "select-secretario" ? (
-        <AutoridadSelect
-          label={def.label}
-          tipo="SECRETARIO"
-          value={value}
-          onChange={onChange}
-        />
-      ) : def.control === "select-coasesor" ? (
-        <AutoridadSelect
-          label={def.label}
-          tipo="CO_ASESOR"
-          opcional={true}
-          value={value}
-          onChange={onChange}
-        />
-      ) : def.control === "select-suplente" ? (
-        <AutoridadSelect
-          label={def.label}
-          tipo="TODOS"
-          opcional={true}
+          tipo={AUTORIDAD_DE_CONTROL[def.control]?.tipo ?? "TODOS"}
+          opcional={AUTORIDAD_DE_CONTROL[def.control]?.opcional ?? false}
           value={value}
           onChange={onChange}
         />
@@ -202,33 +139,52 @@ function Campo({
   );
 }
 
-/** Orden y controles exactos del formulario legacy (Dashboard.html #tab-datos). */
-const PERSONA_1: DefCampo[] = [
-  { clave: null, label: "NOMBRES", control: "texto", lectura: "p1nombre" },
-  { clave: "programa", label: "PROGRAMAS", control: "programas" },
-  { clave: "titulo", label: "TESIS", control: "area", ancho: "doble" },
-  { clave: null, label: "DNI", control: "texto", lectura: "p1dni" },
-  { clave: "modalidad", label: "MODALIDAD", control: "modalidad" },
-  { clave: null, label: "CORREO", control: "texto", lectura: "p1email" },
-  { clave: null, label: "CUI", control: "texto", lectura: "p1cui" },
-  { clave: null, label: "NACIONALIDAD", control: "texto", lectura: "p1nacionalidad" },
-  { clave: null, label: "CIUDAD", control: "texto", lectura: "p1ciudad" },
-  { clave: null, label: "TELÉFONO", control: "texto", lectura: "p1telefono" },
-  { clave: null, label: "DIRECCIÓN", control: "texto", lectura: "p1direccion" },
-];
+/**
+ * Datos personales de un participante. Solo un administrador los edita (la API
+ * lo exige); el resto del personal los ve como dato. Orden del formulario legacy.
+ */
+function datosPersona(n: 1 | 2, editable: boolean): DefCampo[] {
+  const p = `participante${n}` as const;
+  const suf = n === 2 ? " 02" : "";
+  const campo = (
+    clave: Clave,
+    label: string,
+    lectura: string,
+    control: DefCampo["control"] = "texto",
+  ): DefCampo =>
+    editable
+      ? { clave, label: label + suf, control }
+      : { clave: null, label: label + suf, control, lectura };
+  const nombre: DefCampo[] = editable
+    ? [campo(`${p}Nombres`, "NOMBRES", ""), campo(`${p}Apellidos`, "APELLIDOS", "")]
+    : [{ clave: null, label: `NOMBRES${suf}`, control: "texto", lectura: `p${n}nombre` }];
+  const programaYTesis: DefCampo[] =
+    n === 1
+      ? [
+          { clave: "programa", label: "PROGRAMAS", control: "programas" },
+          { clave: "titulo", label: "TESIS", control: "area", ancho: "doble" },
+        ]
+      : [{ clave: null, label: "PROGRAMAS 02", control: "texto", lectura: "programa02" }];
+  return [
+    ...nombre,
+    ...programaYTesis,
+    campo(`${p}Dni`, "DNI", `p${n}dni`),
+    {
+      clave: n === 1 ? "modalidad" : "modalidad02",
+      label: `MODALIDAD${suf}`,
+      control: "modalidad",
+    },
+    campo(`${p}Email`, "CORREO", `p${n}email`, "email"),
+    campo(`${p}Cui`, "CUI", `p${n}cui`),
+    campo(`${p}Nacionalidad`, "NACIONALIDAD", `p${n}nacionalidad`),
+    campo(`${p}Ciudad`, "CIUDAD", `p${n}ciudad`),
+    campo(`${p}Telefono`, "TELÉFONO", `p${n}telefono`),
+    campo(`${p}Direccion`, "DIRECCIÓN", `p${n}direccion`),
+  ];
+}
 
-const PERSONA_2: DefCampo[] = [
-  { clave: null, label: "NOMBRES 02", control: "texto", lectura: "p2nombre" },
-  { clave: null, label: "PROGRAMAS 02", control: "texto", lectura: "programa02" },
-  { clave: null, label: "DNI 02", control: "texto", lectura: "p2dni" },
-  { clave: "modalidad02", label: "MODALIDAD 02", control: "modalidad" },
-  { clave: null, label: "CORREO 02", control: "texto", lectura: "p2email" },
-  { clave: null, label: "CUI 02", control: "texto", lectura: "p2cui" },
-  { clave: null, label: "NACIONALIDAD 02", control: "texto", lectura: "p2nacionalidad" },
-  { clave: null, label: "CIUDAD 02", control: "texto", lectura: "p2ciudad" },
-  { clave: null, label: "TELÉFONO 02", control: "texto", lectura: "p2telefono" },
-  { clave: null, label: "DIRECCIÓN 02", control: "texto", lectura: "p2direccion" },
-];
+/** DNI: solo se envía completo (8 dígitos); la API también lo valida. */
+const DNI_VALIDO = /^\d{8}$/;
 
 /** N° DE OFICIO Y N° DE DECRETO (Valores únicos para cada expediente). */
 const NUMERACION_EXPEDIENTE: DefCampo[] = [
@@ -301,6 +257,9 @@ export function DatosForm({
   onConflicto: (msg: string) => void;
 }) {
   const grupo2 = detalle.participante2 !== null;
+  const editaPersonales = detalle.puedeEditarDatosPersonales === true;
+  const persona1 = datosPersona(1, editaPersonales);
+  const persona2 = datosPersona(2, editaPersonales);
   const [valores, setValores] = useState<Record<string, string>>(() => extraer(detalle));
   const tokenRef = useRef(detalle.updatedAt);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -358,6 +317,7 @@ export function DatosForm({
     setValores((prev) => ({ ...prev, [clave]: v }));
     if (timer.current) clearTimeout(timer.current);
     setEstado("editando");
+    if (clave.endsWith("Dni") && !DNI_VALIDO.test(v.trim())) return;
     timer.current = setTimeout(() => {
       setEstado("guardando");
       mutate.mutate({ [clave]: v, expectedUpdatedAt: tokenRef.current } as ActualizarDatosInput, {
@@ -408,16 +368,8 @@ export function DatosForm({
           titulo="ETAPA 01"
           ayuda="Datos del participante y de los documentos de la terna."
         >
-          <div className="col-span-full rounded-lg bg-blue-50/80 border border-blue-200/80 p-3 text-xs text-blue-900 flex items-center justify-between">
-            <span className="flex items-center gap-1.5 font-medium">
-              <Info size={15} className="text-blue-700 shrink-0" />
-              Los datos personales del tesista son de solo lectura y se centralizan en Gestión de Tesistas.
-            </span>
-            <Link to="/tesistas" className="inline-flex items-center gap-1 font-semibold text-blue-800 hover:text-blue-950 underline shrink-0">
-              Gestión de Tesistas <ExternalLink size={12} />
-            </Link>
-          </div>
-          {campos(PERSONA_1)}
+          <AvisoDatosPersonales editable={editaPersonales} />
+          {campos(persona1)}
           <h3 className={cn(subtitulo, "col-span-full mt-2 border-t border-slate-200/70 pt-4")}>
             DATOS DE DOCUMENTOS
           </h3>
@@ -431,21 +383,13 @@ export function DatosForm({
             titulo="ETAPA 01 · DATOS PERSONALES"
             ayuda="Dos participantes: complete los datos de cada uno."
           >
-            <div className="col-span-full rounded-lg bg-blue-50/80 border border-blue-200/80 p-3 text-xs text-blue-900 flex items-center justify-between">
-              <span className="flex items-center gap-1.5 font-medium">
-                <Info size={15} className="text-blue-700 shrink-0" />
-                Los datos personales de los tesistas son de solo lectura y se centralizan en Gestión de Tesistas.
-              </span>
-              <Link to="/tesistas" className="inline-flex items-center gap-1 font-semibold text-blue-800 hover:text-blue-950 underline shrink-0">
-                Gestión de Tesistas <ExternalLink size={12} />
-              </Link>
-            </div>
+            <AvisoDatosPersonales editable={editaPersonales} />
             <h3 className={cn(subtitulo, "col-span-full")}>PARTICIPANTE 01</h3>
-            {campos(PERSONA_1)}
+            {campos(persona1)}
             <h3 className={cn(subtitulo, "col-span-full mt-2 border-t border-slate-200/70 pt-4")}>
               PARTICIPANTE 02
             </h3>
-            {campos(PERSONA_2)}
+            {campos(persona2)}
           </FormSection>
           <FormSection
             icono={<FileText size={16} />}
@@ -467,6 +411,26 @@ export function DatosForm({
   );
 }
 
+/** Aviso sobre quién modifica los datos personales (se mantiene el enlace a Gestión de Tesistas). */
+function AvisoDatosPersonales({ editable }: { editable: boolean }) {
+  return (
+    <div className="col-span-full rounded-lg bg-blue-50/80 border border-blue-200/80 p-3 text-xs text-blue-900 flex items-center justify-between">
+      <span className="flex items-center gap-1.5 font-medium">
+        <Info size={15} className="text-blue-700 shrink-0" />
+        {editable
+          ? "Como administrador puedes modificar los datos personales; el cambio también se ve en Gestión de Tesistas."
+          : "Los datos personales del tesista solo los modifica un administrador."}
+      </span>
+      <Link
+        to="/tesistas"
+        className="inline-flex items-center gap-1 font-semibold text-blue-800 hover:text-blue-950 underline shrink-0"
+      >
+        Gestión de Tesistas <ExternalLink size={12} />
+      </Link>
+    </div>
+  );
+}
+
 function extraer(d: ExpedienteDetalleDTO): Record<string, string> {
   const p1 = d.participante1;
   const p2 = d.participante2;
@@ -480,12 +444,18 @@ function extraer(d: ExpedienteDetalleDTO): Record<string, string> {
     modalidadFinal: get(admin.modalidadFinal),
     asesorNombre:
       get(admin.asesorNombre) || (d.asesor ? `${d.asesor.nombres} ${d.asesor.apellidos}` : ""),
+    participante1Nombres: get(p1?.nombres),
+    participante1Apellidos: get(p1?.apellidos),
+    participante1Dni: get(p1?.dni),
     participante1Email: get(p1?.email),
     participante1Cui: get(p1?.cui),
     participante1Nacionalidad: get(p1?.nacionalidad),
     participante1Ciudad: get(p1?.ciudad),
     participante1Telefono: get(p1?.telefono),
     participante1Direccion: get(p1?.direccion),
+    participante2Nombres: get(p2?.nombres),
+    participante2Apellidos: get(p2?.apellidos),
+    participante2Dni: get(p2?.dni),
     participante2Email: get(p2?.email),
     participante2Cui: get(p2?.cui),
     participante2Nacionalidad: get(p2?.nacionalidad),

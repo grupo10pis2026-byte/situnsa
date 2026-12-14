@@ -27,6 +27,8 @@ export interface Actor {
   id: string;
   dni: string;
   rol?: string;
+  /** Rol RBAC ADMIN_SISTEMA: único que modifica datos personales de los participantes. */
+  esAdmin?: boolean;
 }
 
 const CAMPOS_EXPEDIENTE = [
@@ -72,6 +74,9 @@ export const CAMPOS_FECHAS_DOCUMENTOS = [
 ] as const;
 
 const CAMPOS_PERSONA = [
+  ["Nombres", "nombres"],
+  ["Apellidos", "apellidos"],
+  ["Dni", "dni"],
   ["Email", "email"],
   ["Telefono", "telefono"],
   ["Cui", "cui"],
@@ -105,6 +110,18 @@ export function numeracionBloqueada(
   return null;
 }
 
+/** Campos de datos personales (participante1/2 × CAMPOS_PERSONA) presentes en el patch. */
+export function camposPersonales(input: ActualizarDatosInput): string[] {
+  const presentes: string[] = [];
+  for (const prefijo of ["participante1", "participante2"] as const) {
+    for (const [sufijo] of CAMPOS_PERSONA) {
+      const k = `${prefijo}${sufijo}`;
+      if (input[k as keyof ActualizarDatosInput] !== undefined) presentes.push(k);
+    }
+  }
+  return presentes;
+}
+
 const NOMBRES_PROGRAMAS = new Set(PROGRAMAS_OFICIALES.map((p) => p.nombre));
 
 function patchPersona(
@@ -115,8 +132,13 @@ function patchPersona(
   for (const [sufijo, columna] of CAMPOS_PERSONA) {
     const v = input[`${prefijo}${sufijo}` as keyof ActualizarDatosInput];
     if (v === undefined) continue;
-    if (v === "") patch[columna] = null;
-    else patch[columna] = columna === "email" && typeof v === "string" ? v.trim().toLowerCase() : v;
+    if (typeof v !== "string") continue;
+    const limpio = v.trim();
+    // Nombres, apellidos, DNI y correo son obligatorios: vacío no los borra.
+    if (limpio === "") {
+      if (["nombres", "apellidos", "dni", "email"].includes(columna)) continue;
+      patch[columna] = null;
+    } else patch[columna] = columna === "email" ? limpio.toLowerCase() : limpio;
   }
   return patch;
 }
@@ -132,27 +154,18 @@ export class ActualizarDatosUseCase {
     input: ActualizarDatosInput,
     actor: Actor,
   ): Promise<Result<DetalleRow, DomainError>> {
-    // Matriz: el tesista solo edita sus datos de contacto (permissions-matrix).
-    let patch: ActualizarDatosInput = input;
-    if (actor.rol === "TESISTA") {
-      const actual = await getDetalleById(db, id);
-      if (!actual) return fail(new DomainError("NO_ENCONTRADO", "Expediente no encontrado"));
-      const propio =
-        actual.participante1?.dni === actor.dni
-          ? "participante1"
-          : actual.participante2?.dni === actor.dni
-            ? "participante2"
-            : null;
-      if (!propio) return fail(new DomainError("PERMISO_DENEGADO", "Solo tu propio expediente"));
-      const soloContacto: ActualizarDatosInput = { expectedUpdatedAt: input.expectedUpdatedAt };
-      const contacto = soloContacto as Record<string, unknown>;
-      for (const [sufijo] of CAMPOS_PERSONA) {
-        const k = `${propio}${sufijo}` as keyof ActualizarDatosInput;
-        const v = input[k];
-        if (v !== undefined) contacto[k] = v;
-      }
-      patch = soloContacto;
+    // Datos personales de los participantes: solo un administrador. El resto
+    // del personal los ve en solo lectura (también en Gestión de Tesistas).
+    const personales = camposPersonales(input);
+    if (personales.length > 0 && !actor.esAdmin) {
+      return fail(
+        new DomainError(
+          "PERMISO_DENEGADO",
+          "Solo un administrador puede modificar los datos personales del tesista",
+        ),
+      );
     }
+    const patch: ActualizarDatosInput = input;
     // RN-L04: programa de catálogo ("Seleccione" inválido).
     if (patch.programa !== undefined && !NOMBRES_PROGRAMAS.has(patch.programa)) {
       return fail(new DomainError("VALIDACION_FALLIDA", "Programa inválido: elige del catálogo"));
@@ -233,30 +246,47 @@ export class ActualizarDatosUseCase {
       }
       if (canon) patchExp.modalidad = canon;
       await tx.update(expedientes).set(patchExp).where(eq(expedientes.id, id));
-      // INC-02: un correo de otra persona se informa como conflicto (409),
+      // INC-02: un correo o DNI de otra persona se informa como conflicto (409),
       // nunca como error SQL de la restricción única.
-      for (const [persona, correo] of [
-        [actual.participante1, patch.participante1Email],
-        [actual.participante2, patch.participante2Email],
+      for (const [persona, correo, dni] of [
+        [actual.participante1, patch.participante1Email, patch.participante1Dni],
+        [actual.participante2, patch.participante2Email, patch.participante2Dni],
       ] as const) {
-        if (!persona || !correo) continue;
-        const otro = await tx
-          .select({ id: usuarios.id })
-          .from(usuarios)
-          .where(
-            and(
-              sql`lower(${usuarios.email}) = ${correo.trim().toLowerCase()}`,
-              ne(usuarios.id, persona.id),
-            ),
-          )
-          .limit(1);
-        if (otro.length > 0) {
-          return fail(
-            new DomainError(
-              "DATOS_DUPLICADOS",
-              `El correo ${correo} ya está registrado para otra persona`,
-            ),
-          );
+        if (!persona) continue;
+        if (correo?.trim()) {
+          const otro = await tx
+            .select({ id: usuarios.id })
+            .from(usuarios)
+            .where(
+              and(
+                sql`lower(${usuarios.email}) = ${correo.trim().toLowerCase()}`,
+                ne(usuarios.id, persona.id),
+              ),
+            )
+            .limit(1);
+          if (otro.length > 0) {
+            return fail(
+              new DomainError(
+                "DATOS_DUPLICADOS",
+                `El correo ${correo} ya está registrado para otra persona`,
+              ),
+            );
+          }
+        }
+        if (dni) {
+          const otro = await tx
+            .select({ id: usuarios.id })
+            .from(usuarios)
+            .where(and(eq(usuarios.dni, dni), ne(usuarios.id, persona.id)))
+            .limit(1);
+          if (otro.length > 0) {
+            return fail(
+              new DomainError(
+                "DATOS_DUPLICADOS",
+                `El DNI ${dni} ya está registrado para otra persona`,
+              ),
+            );
+          }
         }
       }
       if (actual.participante1) {
@@ -277,7 +307,10 @@ export class ActualizarDatosUseCase {
         actorDni: actor.dni,
         estadoAnterior: actual.estado,
         estadoNuevo: actual.estado,
-        detalle: "Actualización de datos (autoguardado)",
+        detalle:
+          personales.length > 0
+            ? `Actualización de datos personales por administrador: ${personales.join(", ")}`
+            : "Actualización de datos (autoguardado)",
       });
       // N° de decreto (E1.6) o resolución decanal (E3.1) pueden completar una guarda.
       cierres = await avanzarAutomaticamente(tx, id, actor, new Date(), "datos del expediente");
