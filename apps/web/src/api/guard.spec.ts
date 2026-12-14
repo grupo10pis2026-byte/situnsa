@@ -15,11 +15,12 @@ describe("redirigirSiNoPuede", () => {
     expect(redirigirSiNoPuede("SECRETARIA", "/inscripciones")).toBeNull();
     expect(redirigirSiNoPuede("TESISTA", "/admin")).toBe("/mi-tramite");
     expect(redirigirSiNoPuede("ASESOR", "/talleres")).toBe("/asesor");
-    // Documentos (oficios, formatos, grupos): solo el administrador.
+    // Documentos y configuración: administrador y Secretaría (mismos permisos).
     expect(redirigirSiNoPuede("ADMIN_FIPS", "/grupos-documentos")).toBeNull();
-    expect(redirigirSiNoPuede("SECRETARIA", "/grupos-documentos")).toBe("/admin");
-    expect(redirigirSiNoPuede("SECRETARIA", "/formatos")).toBe("/admin");
-    expect(redirigirSiNoPuede("SECRETARIA", "/registro-oficios")).toBe("/admin");
+    expect(redirigirSiNoPuede("SECRETARIA", "/grupos-documentos")).toBeNull();
+    expect(redirigirSiNoPuede("SECRETARIA", "/formatos")).toBeNull();
+    expect(redirigirSiNoPuede("SECRETARIA", "/configuracion")).toBeNull();
+    expect(redirigirSiNoPuede("DECANO", "/registro-oficios")).toBe("/admin");
     expect(redirigirSiNoPuede("SECRETARIA", "/autoridades")).toBeNull();
     expect(redirigirSiNoPuede("TESISTA", "/autoridades")).toBe("/mi-tramite");
     expect(redirigirSiNoPuede("TESISTA", "/grupos-documentos")).toBe("/mi-tramite");
@@ -51,7 +52,9 @@ describe("rutas nuevas (activación, restablecimiento, configuración)", () => {
   });
   it("la configuración del proceso es solo de administración (HU-0052)", () => {
     expect(redirigirSiNoPuede("ADMIN_FIPS", "/configuracion")).toBeNull();
-    expect(redirigirSiNoPuede("SECRETARIA", "/configuracion")).toBe("/admin");
+    // La Secretaría tiene los mismos permisos que el administrador.
+    expect(redirigirSiNoPuede("SECRETARIA", "/configuracion")).toBeNull();
+    expect(redirigirSiNoPuede("DECANO", "/configuracion")).toBe("/admin");
     expect(redirigirSiNoPuede("TESISTA", "/configuracion")).toBe("/mi-tramite");
   });
 });

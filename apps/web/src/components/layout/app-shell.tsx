@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { createContext, useContext, useState } from "react";
+import { esAdministrador } from "../../api/guard.js";
 import { useSession } from "../../api/session.js";
 import { cn } from "../../utils/cn.js";
 import { CampanaNotificaciones } from "../domain/campana-notificaciones.js";
@@ -41,7 +42,7 @@ interface Seccion {
 
 /**
  * Menú por rol. El personal lo ve en secciones según el tipo de trabajo;
- * Documentos y Sistema solo los ve el administrador (ADMIN_FIPS).
+ * Documentos y Sistema solo los ve la administración (administrador y Secretaría).
  */
 function navPorRol(rol: string | undefined): Seccion[] {
   if (rol === "TESISTA") {
@@ -73,7 +74,7 @@ function navPorRol(rol: string | undefined): Seccion[] {
       },
     ];
   }
-  const esAdmin = rol === "ADMIN_FIPS";
+  const esAdmin = esAdministrador(rol);
   return [
     {
       titulo: "Trámite",

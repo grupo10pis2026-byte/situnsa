@@ -55,10 +55,9 @@ export async function perfilDe(usuarioId: string): Promise<Perfil> {
       .limit(1);
     const legacyRol = uRows[0]?.rol;
     if (legacyRol) {
-      if (legacyRol === "ADMIN_FIPS") {
+      // La Secretaría tiene los mismos permisos que el administrador.
+      if (legacyRol === "ADMIN_FIPS" || legacyRol === "SECRETARIA") {
         nombres.add("ADMIN_SISTEMA");
-        nombres.add("RESP_TITULACION");
-      } else if (legacyRol === "SECRETARIA") {
         nombres.add("RESP_TITULACION");
       } else if (legacyRol === "DECANO") {
         nombres.add("AUTORIDAD");

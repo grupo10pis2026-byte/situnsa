@@ -2,7 +2,7 @@ import type { EstadoNumeracionDTO, RegistroNumeracionDTO } from "@pis/contracts"
 import { Link } from "@tanstack/react-router";
 import { AlertTriangle, Link2, Unlink } from "lucide-react";
 import { type ReactNode, useState } from "react";
-import { esStaff, rolGuardado } from "../../api/guard.js";
+import { esAdministrador, esStaff, rolGuardado } from "../../api/guard.js";
 import { useCambiarVinculo, useNumeracionExpediente } from "../../api/numeracion.js";
 import { Button } from "../ui/button.js";
 import { ConfirmDialog } from "../ui/confirm-dialog.js";
@@ -39,8 +39,8 @@ export function NumeracionExpediente({
   manual: ReactNode;
 }) {
   const numeracion = useNumeracionExpediente(expedienteId);
-  // Oficios y decretos es una página solo del administrador.
-  const esAdmin = rolGuardado() === "ADMIN_FIPS";
+  // Oficios y decretos es una página de administración (administrador y Secretaría).
+  const esAdmin = esAdministrador(rolGuardado());
   if (numeracion.isPending) return <p className="text-sm text-grafito-600">Cargando…</p>;
   if (numeracion.isError || !numeracion.data.registroDisponible) {
     return (

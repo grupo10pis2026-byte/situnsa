@@ -32,7 +32,7 @@ const ETAPAS = ["", "1", "2", "3", "4", "5", "6", "7"];
 /** Todos los estados del expediente (fuente única: el contrato). */
 const ESTADOS = EstadoExpedienteSchema.options;
 /** Roles con `reportes.exportar` (HU-0046). */
-const ROLES_REPORTES = ["ADMIN_FIPS", "DECANO"];
+const ROLES_REPORTES = ["ADMIN_FIPS", "SECRETARIA", "DECANO"];
 const ORDENES = [
   { v: "recientes", l: "Más recientes" },
   { v: "antiguos", l: "Más antiguos" },

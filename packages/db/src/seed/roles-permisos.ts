@@ -203,7 +203,8 @@ export const ROLES_SISTEMA: DefRol[] = [
 /** Rol legacy `usuarios.rol` → roles nuevos (migración de alcance). */
 export const MAPA_ROL_LEGACY: Record<string, string[]> = {
   ADMIN_FIPS: ["ADMIN_SISTEMA", "RESP_TITULACION"],
-  SECRETARIA: ["RESP_TITULACION"],
+  // La Secretaría tiene los mismos permisos que el administrador (migración 0035).
+  SECRETARIA: ["ADMIN_SISTEMA", "RESP_TITULACION"],
   DECANO: ["AUTORIDAD"],
   ASESOR: ["ASESOR"],
   JURADO: ["JURADO"],

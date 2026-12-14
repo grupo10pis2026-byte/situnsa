@@ -9,8 +9,16 @@ import { destinoPorRol } from "./auth.js";
 const CLAVE = "pis-sesion";
 
 const STAFF = new Set(["ADMIN_FIPS", "SECRETARIA", "DECANO"]);
-/** Documentos (oficios, formatos, grupos) y configuración: solo el administrador. */
-const ADMIN = new Set(["ADMIN_FIPS"]);
+/**
+ * Administración (documentos, configuración, datos personales): administrador
+ * y Secretaría, que tiene los mismos permisos. La API revalida con RBAC.
+ */
+const ADMIN = new Set(["ADMIN_FIPS", "SECRETARIA"]);
+
+/** ¿El rol legacy de la sesión es de administración? */
+export function esAdministrador(rol: string | null | undefined): boolean {
+  return !!rol && ADMIN.has(rol);
+}
 
 /** Rutas sin sesión: login, enlaces de acceso y mesa de partes pública. */
 const PUBLICAS = new Set(["/", "/login", "/activar", "/restablecer", "/mesa-de-partes"]);
