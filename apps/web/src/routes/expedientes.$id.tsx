@@ -644,24 +644,6 @@ function DocumentosTab({
                   {totalCompletados}/{totalDocumentos} · {pct}%
                 </span>
               </span>
-              {modo === "tarjetas" && <span className="text-slate-400">|</span>}
-              {modo === "tarjetas" && (
-                <span>
-                  Requisitos:{" "}
-                  <strong className="text-navy-900">
-                    {tesistaCompletados}/{docsTesista.length}
-                  </strong>
-                </span>
-              )}
-              {modo === "tarjetas" && <span className="text-slate-400">·</span>}
-              {modo === "tarjetas" && (
-                <span>
-                  Institucionales:{" "}
-                  <strong className="text-navy-900">
-                    {institucionalesCompletados}/{docsInstitucionales.length}
-                  </strong>
-                </span>
-              )}
             </p>
             <div
               className="mt-2 h-2 w-56 overflow-hidden rounded-full bg-slate-200"
@@ -706,12 +688,6 @@ function DocumentosTab({
                 <UserCheck size={16} className="text-navy-700" />
                 Requisitos cargados por el postulante ({tesistaCompletados}/{docsTesista.length})
               </h3>
-              {modo === "tarjetas" && (
-                <p className="text-xs text-grafito-600">
-                  Documentos de autoría, declaraciones juradas y requisitos que el tesista entrega
-                  formalmente.
-                </p>
-              )}
             </div>
           </div>
 
@@ -748,12 +724,6 @@ function DocumentosTab({
                 Formatos institucionales emitidos por la facultad ({institucionalesCompletados}/
                 {docsInstitucionales.length})
               </h3>
-              {modo === "tarjetas" && (
-                <p className="text-xs text-grafito-600">
-                  Actas, decretos y oficios oficiales generados con las plantillas oficiales de la
-                  facultad.
-                </p>
-              )}
             </div>
           </div>
 

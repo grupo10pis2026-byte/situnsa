@@ -1,6 +1,6 @@
 /**
  * /propuestas/documentos — comparación de presentaciones de los documentos del
- * expediente (tarjetas actuales, filas y tabla compacta) con datos de ejemplo,
+ * expediente (filas, tabla compacta y panel) con datos de ejemplo,
  * para revisarlas con el cliente. No consulta la API ni modifica nada.
  */
 
@@ -18,7 +18,6 @@ import {
 import {
   DocumentoFila,
   DocumentoFilaTabla,
-  DocumentoTarjeta,
   ENCABEZADOS_TABLA_DOCUMENTOS,
   ListaFilasDocumentos,
 } from "../components/domain/documentos/documento-vistas.js";
@@ -257,8 +256,7 @@ function accionesEjemplo(avisar: Avisar, nombre: string): AccionesDocumento {
 function ItemEjemplo({ modo, v }: { modo: ModoVistaDocumentos; v: DocumentoVista }) {
   const acciones = accionesEjemplo(useToast(), v.nombre);
   if (modo === "panel") return <ItemPanelDocumento acciones={acciones} vista={v} />;
-  const Vista =
-    modo === "tabla" ? DocumentoFilaTabla : modo === "filas" ? DocumentoFila : DocumentoTarjeta;
+  const Vista = modo === "tabla" ? DocumentoFilaTabla : DocumentoFila;
   return <Vista acciones={acciones} vista={v} />;
 }
 
@@ -267,21 +265,18 @@ function Lista({ modo, docs }: { modo: ModoVistaDocumentos; docs: DocumentoVista
   if (modo === "tabla") {
     return <TablaCompacta encabezados={ENCABEZADOS_TABLA_DOCUMENTOS}>{items}</TablaCompacta>;
   }
-  if (modo === "filas") return <ListaFilasDocumentos>{items}</ListaFilasDocumentos>;
   if (modo === "panel") return <ListaPanelDocumentos>{items}</ListaPanelDocumentos>;
-  return <div className="grid grid-cols-1 gap-3 md:grid-cols-2">{items}</div>;
+  return <ListaFilasDocumentos>{items}</ListaFilasDocumentos>;
 }
 
 function Seccion({
   icono,
   titulo,
-  descripcion,
   modo,
   docs,
 }: {
   icono: ReactNode;
   titulo: string;
-  descripcion: string;
   modo: ModoVistaDocumentos;
   docs: DocumentoVista[];
 }) {
@@ -293,15 +288,13 @@ function Seccion({
           {icono}
           {titulo} ({completos}/{docs.length})
         </h3>
-        {/* En filas y tabla la explicación sobra: el estado de cada documento la reemplaza. */}
-        {modo === "tarjetas" && <p className="text-xs text-grafito-600">{descripcion}</p>}
       </div>
       <Lista docs={docs} modo={modo} />
     </section>
   );
 }
 
-/** Las 4 vistas propuestas + 2 exploratorias que por ahora solo viven aquí. */
+/** Las 3 vistas propuestas + 2 exploratorias que por ahora solo viven aquí. */
 type ModoEjemplo = ModoVistaDocumentos | "atender" | "tablero";
 
 const OPCIONES_EJEMPLO: ReadonlyArray<OpcionSegmentada<ModoEjemplo>> = [

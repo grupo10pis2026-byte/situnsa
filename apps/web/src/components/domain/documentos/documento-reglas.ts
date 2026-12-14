@@ -171,17 +171,12 @@ export function resolverAvisoDocumento(e: {
   return null;
 }
 
-// ── Modelo de vista compartido por tarjeta, fila y tabla compacta ─────────
+// ── Modelo de vista compartido por fila, tabla compacta y panel ─────────
 
 /** Presentaciones intercambiables de la lista de documentos de una etapa. */
-export type ModoVistaDocumentos = "tarjetas" | "filas" | "tabla" | "panel";
+export type ModoVistaDocumentos = "filas" | "tabla" | "panel";
 
-export const MODOS_VISTA_DOCUMENTOS: readonly ModoVistaDocumentos[] = [
-  "tarjetas",
-  "filas",
-  "tabla",
-  "panel",
-];
+export const MODOS_VISTA_DOCUMENTOS: readonly ModoVistaDocumentos[] = ["filas", "tabla", "panel"];
 
 /** Qué puede hacer el rol actual con este documento (la API revalida todo). */
 export interface PermisosDocumento {

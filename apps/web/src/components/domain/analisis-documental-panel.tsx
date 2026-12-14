@@ -6,7 +6,7 @@ import { Button } from "../ui/button.js";
 import { Card } from "../ui/card.js";
 
 /**
- * Panel de DocumentoCard en /expedientes/$id y /mi-tramite para PLAN_ESTRUCTURADO.
+ * Panel del documento en /expedientes/$id y /mi-tramite para PLAN_ESTRUCTURADO.
  * Consume POST /api/documentos/:id/analisis mediante useAnalizarDocumento.
  * Muestra el resumen compacto de carátula/título y delega el informe detallado
  * con observaciones y fragmentos al modal emergente.

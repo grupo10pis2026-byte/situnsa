@@ -2,7 +2,6 @@
  * Presentaciones puras de un documento (sin hooks de datos): reciben la vista
  * y las acciones de `useDocumento`, o datos de ejemplo en /propuestas/documentos.
  *
- * - DocumentoTarjeta: la tarjeta actual (grilla de 2 columnas).
  * - DocumentoFila: una línea por documento; acción principal + menú «⋯».
  * - DocumentoFilaTabla: fila de tabla densa (~36 px) para etapas largas.
  */
@@ -12,7 +11,6 @@ import {
   Download,
   Edit3,
   Eye,
-  FileText,
   Loader2,
   MessageSquare,
   PenTool,
@@ -22,7 +20,7 @@ import {
 } from "lucide-react";
 import type { DragEvent, ReactNode } from "react";
 import { cn } from "../../../utils/cn.js";
-import { Aviso, AvisoCompacto } from "../../ui/aviso.js";
+import { AvisoCompacto } from "../../ui/aviso.js";
 import { Button } from "../../ui/button.js";
 import { Card } from "../../ui/card.js";
 import { type ItemMenuAcciones, MenuAcciones } from "../../ui/menu-acciones.js";
@@ -71,193 +69,6 @@ function zonaProps(zona: PropsVistaDocumento["zona"]) {
   return zona
     ? { onDragOver: zona.onDragOver, onDragLeave: zona.onDragLeave, onDrop: zona.onDrop }
     : {};
-}
-
-// ── Tarjeta (vista actual) ────────────────────────────────────────────────
-
-export function DocumentoTarjeta({ vista: v, acciones: a, zona, children }: PropsVistaDocumento) {
-  const p = v.permisos;
-  const accionAviso =
-    p.detalle && v.aviso?.tono === "aviso" ? (
-      <Button
-        tamano="xs"
-        variante="contorno"
-        type="button"
-        disabled={v.ocupado.analizando}
-        onClick={a.detalle}
-        className="mt-1 border-amber-300 bg-white/90 text-amber-950 hover:bg-white hover:text-amber-900 text-xs font-semibold gap-1.5 shadow-2xs"
-        title="Ver cotejo y análisis detallado de datos"
-      >
-        {v.ocupado.analizando ? (
-          <>
-            <Loader2 size={12} className="animate-spin" />
-            Analizando datos…
-          </>
-        ) : (
-          <>
-            <Search size={12} />
-            Ver más a detalle
-          </>
-        )}
-      </Button>
-    ) : null;
-
-  return (
-    <Card
-      className={cn(
-        "p-4 transition-colors",
-        zona?.arrastrando && "border-dashed border-navy-800 bg-navy-950/[0.03]",
-      )}
-      {...zonaProps(zona)}
-    >
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-navy-950/[0.06] text-navy-800">
-            <FileText size={18} aria-hidden />
-          </span>
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <h3 className="truncate text-sm font-bold text-navy-950">{v.nombre}</h3>
-              {v.version !== null ? (
-                <span className="inline-flex items-center rounded-md bg-blue-50 px-2 py-0.5 text-xs font-bold text-blue-700 border border-blue-200">
-                  v{v.version}
-                </span>
-              ) : v.versionFormato !== null ? (
-                <span className="inline-flex items-center rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-bold text-emerald-700 border border-emerald-200">
-                  v{v.versionFormato}
-                </span>
-              ) : null}
-              {v.firma && (
-                <Tooltip texto="Requiere firma del interesado o del jurado">
-                  <span className="inline-flex shrink-0 text-purple-700">
-                    <PenTool size={13} aria-label="Requiere firma" />
-                  </span>
-                </Tooltip>
-              )}
-            </div>
-            <p className="truncate text-xs text-grafito-600">{v.subtitulo}</p>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          {v.etiquetaEtapa && (
-            <span className="inline-flex items-center gap-1 rounded-full border border-navy-200 bg-navy-50 px-2.5 py-0.5 text-[11px] font-bold text-navy-800">
-              {v.etiquetaEtapa}
-            </span>
-          )}
-          <StatusBadge estado={v.estado} />
-        </div>
-      </div>
-      {v.aviso && (
-        <Aviso
-          tono={v.aviso.tono}
-          className="mt-2.5"
-          accion={accionAviso}
-          {...(v.aviso.detalle ? { detalle: v.aviso.detalle } : {})}
-        >
-          {v.aviso.texto}
-        </Aviso>
-      )}
-      {v.error && (
-        <p className="mt-2 text-xs font-medium text-red-700" role="alert">
-          {v.error}
-        </p>
-      )}
-      <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-200/70 pt-3 empty:hidden">
-        <Button
-          tamano="sm"
-          variante="oscuro"
-          disabled={!p.ver}
-          onClick={a.ver}
-          title={
-            p.ver
-              ? "Ver documento oficial y acceder a descargas (PDF / Word)"
-              : "Documento aún no disponible para visualización"
-          }
-          type="button"
-        >
-          <Eye size={14} />
-          VER
-        </Button>
-
-        {p.editar && (
-          <Button
-            tamano="sm"
-            variante="contorno"
-            onClick={a.editar}
-            title="Editar y corregir datos de este formato"
-            type="button"
-          >
-            <Edit3 size={14} />
-            EDITAR
-          </Button>
-        )}
-
-        {p.cargar && (
-          <Button
-            tamano="sm"
-            variante="contorno"
-            disabled={v.ocupado.subiendo}
-            onClick={a.adjuntar}
-            type="button"
-            title="Cargar o reemplazar archivo en la plataforma"
-          >
-            <UploadCloud size={14} />
-            {v.ocupado.subiendo ? "SUBIENDO…" : v.version === null ? "ADJUNTAR" : "VOLVER A SUBIR"}
-          </Button>
-        )}
-        {p.cargaBloqueada && (
-          <Tooltip texto={MENSAJE_CARGA_BLOQUEADA}>
-            {/* El span recibe el hover: un botón deshabilitado no emite eventos de puntero. */}
-            <span className="inline-flex">
-              <Button
-                tamano="sm"
-                variante="contorno"
-                disabled
-                type="button"
-                aria-label="Adjuntar (aún no habilitado en esta subetapa)"
-              >
-                <UploadCloud size={14} />
-                ADJUNTAR
-              </Button>
-            </span>
-          </Tooltip>
-        )}
-
-        {p.observaciones && (
-          <Button
-            tamano="sm"
-            variante="contorno"
-            onClick={a.observaciones}
-            type="button"
-            title="Ver historial o registrar observaciones de este documento"
-          >
-            <MessageSquare size={14} />
-            OBSERVACIONES
-            {v.observacionesPendientes > 0 && (
-              <span className="rounded-full bg-red-700 px-1.5 text-[10px] font-black text-white">
-                {v.observacionesPendientes}
-              </span>
-            )}
-          </Button>
-        )}
-
-        {p.visar && (
-          <Button
-            tamano="sm"
-            variante="exito"
-            disabled={v.ocupado.visando}
-            onClick={a.visar}
-            type="button"
-            title="Otorgar Visto Bueno institucional"
-          >
-            <Stamp size={14} />
-            V°B°
-          </Button>
-        )}
-      </div>
-      {children}
-    </Card>
-  );
 }
 
 // ── Piezas compartidas por fila y tabla ───────────────────────────────────

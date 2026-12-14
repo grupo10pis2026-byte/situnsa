@@ -476,7 +476,7 @@ export function MiTramitePage() {
         {/* ============================================================== */}
         <div className="p-4 md:p-5 space-y-6">
           {docsTesista.length > 0 ? (
-            /* 1. DOCUMENTOS A PRESENTAR POR EL ALUMNO (con observaciones en cada tarjeta) */
+            /* 1. DOCUMENTOS A PRESENTAR POR EL ALUMNO (con observaciones en cada documento) */
             <PanelDocumentos activo={modo === "panel"}>
               <div className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 pb-2">
@@ -485,13 +485,6 @@ export function MiTramitePage() {
                       <FileText size={16} className="text-navy-800" />
                       Documentos a presentar por el alumno ({docsTesista.length})
                     </h4>
-                    {modo === "tarjetas" && (
-                      <p className="text-xs text-grafito-600">
-                        Archivos de tu autoría, solicitudes y declaraciones juradas que debes firmar
-                        y adjuntar en PDF. En caso de recibir observaciones a un documento, se
-                        mostrarán directamente en su tarjeta.
-                      </p>
-                    )}
                   </div>
                   <SelectorVistaDocumentos modo={modo} onCambio={setModo} />
                 </div>

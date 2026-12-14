@@ -11,7 +11,7 @@ import {
   obtenerCamposPendientesUnificados,
   requiereFirma,
   resolverAvisoDocumento,
-} from "./documento-card.js";
+} from "./documentos/documento-reglas.js";
 
 describe("DocumentoCard: Nombres normativos oficiales y consistencia de tipos", () => {
   it("contiene títulos amigables y normativos para todos los tipos de Etapa 01 (1 y 2 tesistas)", () => {

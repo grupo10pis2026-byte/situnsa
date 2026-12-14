@@ -1,7 +1,7 @@
 /**
  * Estado y acciones de un documento del expediente, independientes de cómo se
- * presente (tarjeta, fila o fila de tabla). Extraído de DocumentoCard sin
- * cambiar reglas: la API vuelve a comprobar autorización y reglas.
+ * presente (fila, fila de tabla o panel). La API vuelve a comprobar
+ * autorización y reglas.
  */
 
 import type { AnalisisDocumentoDTO } from "@pis/contracts";
