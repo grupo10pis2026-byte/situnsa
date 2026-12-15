@@ -1,5 +1,6 @@
 import { PLANTILLAS } from "@pis/domain";
 import { describe, expect, it } from "vitest";
+import { obtenerPlantillaDocx } from "../../../../infra/docx/render-docx.js";
 import { aplicarAjustes, CATALOGO_FORMATOS } from "../../../formatos/catalogo-formatos.js";
 import {
   descartarOverridesNumeracion,
@@ -211,5 +212,32 @@ describe("itemsDeEtapa (formatos agrupados por etapa en «Gestión de formatos»
     expect(tipos(itemsDeEtapa(PLANTILLAS, CATALOGO_FORMATOS, 1, "E6"))).toEqual([
       "INFORME_SECRETARIA",
     ]);
+  });
+
+  it("incluye ANEXO_18, ANEXO_33 y todos los requisitos autogenerables del tesista en E1 y E2", () => {
+    const e1 = tipos(itemsDeEtapa(PLANTILLAS, CATALOGO_FORMATOS, 1, "E1"));
+    expect(e1).toContain("SOLICITUD_INSCRIPCION");
+    expect(e1).toContain("ACEPTACION_ASESORIA");
+    expect(e1).toContain("DJ_CONFIDENCIALIDAD");
+    expect(e1).toContain("ANEXO_18");
+    expect(e1).toContain("ANEXO_33");
+    expect(e1).not.toContain("PLAN_ESTRUCTURADO");
+
+    const e2v1 = tipos(itemsDeEtapa(PLANTILLAS, CATALOGO_FORMATOS, 1, "E2"));
+    expect(e2v1).toContain("ANEXO_27");
+    expect(e2v1).toContain("ANEXO_01_DJ");
+    expect(e2v1).toContain("ANEXO_02_DJ");
+    expect(e2v1).toContain("ANEXO_32_VERACIDAD");
+
+    const e2v2 = tipos(itemsDeEtapa(PLANTILLAS, CATALOGO_FORMATOS, 2, "E2"));
+    expect(e2v2).toContain("ANEXO_01_DJ_P1");
+    expect(e2v2).toContain("ANEXO_01_DJ_P2");
+    expect(e2v2).toContain("ANEXO_02_DJ_P1");
+    expect(e2v2).toContain("ANEXO_02_DJ_P2");
+
+    expect(obtenerPlantillaDocx("ANEXO_18", "E1", 1)).not.toBeNull();
+    expect(obtenerPlantillaDocx("ANEXO_18", "E1", 2)).not.toBeNull();
+    expect(obtenerPlantillaDocx("ANEXO_33", "E1", 1)).not.toBeNull();
+    expect(obtenerPlantillaDocx("ANEXO_33", "E1", 2)).not.toBeNull();
   });
 });

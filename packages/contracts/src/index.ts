@@ -65,6 +65,7 @@ export interface AppContract {
   tallerConfiguracion: typeof tallerConfiguracionContract;
   programas: typeof programasContract;
   formatos: typeof formatosContract;
+  gruposDocumentos: typeof gruposDocumentosContract;
   numeracion: typeof numeracionContract;
   gruposDocumentos: typeof gruposDocumentosContract;
   health: (typeof healthContract)["health"];
@@ -94,6 +95,7 @@ export const appContract: AppContract = c.router({
   tallerConfiguracion: tallerConfiguracionContract,
   programas: programasContract,
   formatos: formatosContract,
+  gruposDocumentos: gruposDocumentosContract,
   numeracion: numeracionContract,
   gruposDocumentos: gruposDocumentosContract,
   health: healthContract.health,

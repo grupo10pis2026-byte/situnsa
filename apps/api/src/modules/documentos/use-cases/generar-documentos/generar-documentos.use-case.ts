@@ -159,6 +159,8 @@ export function itemsDeEtapa(
   );
   const etapaVigente = new Map(propios.map((f) => [f.tipo, f.etapa]));
   const eliminados = new Set(propios.filter((f) => f.archivado).map((f) => f.tipo));
+  // ANEXO_18 y ANEXO_33 pertenecen a E1 aunque compartan plantilla física con tipos de E2.
+  const ETAPA_PROPIA = new Set(["ANEXO_18", "ANEXO_33"]);
   const delSistema = plantillas
     .filter((p) =>
       variante === 1
@@ -166,15 +168,19 @@ export function itemsDeEtapa(
         : p.tipo !== "ANEXO_01_DJ" && p.tipo !== "ANEXO_02_DJ",
     )
     .filter((p) => !eliminados.has(tipoFormatoCanonico(p.tipo, variante)))
-    .map(
-      (p): ItemGeneracion => ({
+    .map((p): ItemGeneracion => {
+      const canon = tipoFormatoCanonico(p.tipo, variante);
+      const etapa = ETAPA_PROPIA.has(p.tipo)
+        ? (etapaVigente.get(p.tipo) ?? p.etapa)
+        : (etapaVigente.get(canon) ?? p.etapa);
+      return {
         tipo: p.tipo,
         nombre: p.nombre,
-        etapa: etapaVigente.get(tipoFormatoCanonico(p.tipo, variante)) ?? p.etapa,
+        etapa,
         etapaBase: p.etapa,
         plantilla: p,
-      }),
-    );
+      };
+    });
   const agregados = propios
     .filter((f) => f.agregado && !f.archivado)
     .map(
@@ -414,7 +420,7 @@ export class GenerarDocumentosUseCase {
         : opts.tipo === "ANEXO_02_DJ" && numTesistas === 2
           ? itemsEtapa.filter((p) => p.tipo.startsWith("ANEXO_02_DJ_P"))
           : itemsEtapa.filter((p) => p.tipo === opts.tipo)
-      : itemsEtapa.filter((p) => !esDocumentoTesista(p.tipo));
+      : itemsEtapa;
 
     if (items.length === 0) {
       return fail(

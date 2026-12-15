@@ -23,11 +23,25 @@ export interface SubsanacionRegistrada {
 }
 
 /**
+ * Un documento que el área ya declaró CONFORME no se reemplaza al subsanar
+ * (evita reabrir lo aprobado). Devuelve el motivo del rechazo o `null`.
+ */
+export function motivoNoReemplazable(
+  doc: Pick<typeof solicitudDocumentos.$inferSelect, "estadoConformidad">,
+): string | null {
+  return doc.estadoConformidad === "CONFORME"
+    ? "El documento ya fue declarado conforme y no puede reemplazarse"
+    : null;
+}
+
+/**
  * RF-02xx[009] — Subsanar solicitud desde el portal del tesista.
  *
  * - Alcance: solo un participante con cuenta vinculada (si no, 404: no se
  *   revela si la solicitud existe).
  * - Solo en estado OBSERVADA; sin fecha límite (decisión del cliente).
+ * - Solo se reemplazan documentos aún no aprobados: uno CONFORME se rechaza
+ *   (400) y se revierte todo el reenvío.
  * - Cada archivo reemplaza a un documento de la solicitud: formato real por
  *   magic bytes (fotografía JPG, resto PDF). Se guarda como versión nueva sin
  *   pisar la anterior; la conformidad vuelve a PENDIENTE.
@@ -99,6 +113,8 @@ export class SubsanarSolicitudUseCase {
               new DomainError("VALIDACION_FALLIDA", "El documento no pertenece a la solicitud"),
             );
           }
+          const bloqueo = motivoNoReemplazable(doc);
+          if (bloqueo) return fail(new DomainError("VALIDACION_FALLIDA", bloqueo));
           const v = validarArchivoSolicitud(doc.tipo, archivo.filename, archivo.bytes);
           if (!v.ok) return fail(new DomainError("VALIDACION_FALLIDA", v.mensaje));
 

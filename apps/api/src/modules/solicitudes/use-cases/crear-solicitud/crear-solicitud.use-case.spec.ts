@@ -12,6 +12,7 @@ const basePayload: CrearSolicitudPayload = {
     nombres: "Juan Carlos",
     apellidos: "Pérez Gómez",
     dni: "76543210",
+    cui: "20180456",
     email: "jperez@unsa.edu.pe",
     nacionalidad: "Peruana",
   },

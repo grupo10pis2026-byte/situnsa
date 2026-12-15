@@ -20,6 +20,7 @@ describe("Contratos y Validación Zod de Solicitudes", () => {
         nombres: "Juan Carlos",
         apellidos: "Pérez Quispe",
         dni: "71234567",
+        cui: "20180456",
         email: "jperez@unsa.edu.pe",
         telefono: "987654321",
         ciudad: "Arequipa",
@@ -43,6 +44,7 @@ describe("Contratos y Validación Zod de Solicitudes", () => {
         nombres: "Juan Carlos",
         apellidos: "Pérez Quispe",
         dni: "71234567",
+        cui: "20180456",
         email: "jperez@unsa.edu.pe",
         telefono: "987654321", // 9 dígitos
       },
@@ -96,6 +98,26 @@ describe("Contratos y Validación Zod de Solicitudes", () => {
     expect(CrearSolicitudPayloadSchema.safeParse(invalidCuiLetras).success).toBe(false);
   });
 
+  it("exige el CUI: rechaza el payload sin CUI o con CUI vacío", () => {
+    const base = {
+      modalidad: "TESIS",
+      programa: "Segunda Especialidad en Ingeniería de Sistemas",
+      titulo: "Diseño e implementación de arquitectura serverless para expedientes",
+      cantidadTesistas: 1,
+      declaracionJurada: true,
+      participante1: {
+        nombres: "Juan Carlos",
+        apellidos: "Pérez Quispe",
+        dni: "71234567",
+        email: "jperez@unsa.edu.pe",
+      },
+    };
+    expect(CrearSolicitudPayloadSchema.safeParse(base).success).toBe(false);
+
+    const cuiVacio = { ...base, participante1: { ...base.participante1, cui: "  " } };
+    expect(CrearSolicitudPayloadSchema.safeParse(cuiVacio).success).toBe(false);
+  });
+
   it("valida exitosamente un payload de 2 participantes con DNIs y correos distintos", () => {
     const valid = {
       modalidad: "ARTICULO",
@@ -106,12 +128,14 @@ describe("Contratos y Validación Zod de Solicitudes", () => {
         nombres: "Juan Carlos",
         apellidos: "Pérez Quispe",
         dni: "71234567",
+        cui: "20180456",
         email: "jperez@unsa.edu.pe",
       },
       participante2: {
         nombres: "María Elena",
         apellidos: "Torres Flores",
         dni: "79876543",
+        cui: "20190789",
         email: "mtorres@unsa.edu.pe",
       },
       declaracionJurada: true,
@@ -132,6 +156,7 @@ describe("Contratos y Validación Zod de Solicitudes", () => {
         nombres: "Juan Carlos",
         apellidos: "Pérez Quispe",
         dni: "71234567",
+        cui: "20180456",
         email: "jperez@gmail.com",
       },
     };
@@ -149,6 +174,7 @@ describe("Contratos y Validación Zod de Solicitudes", () => {
         nombres: "Juan Carlos",
         apellidos: "Pérez Quispe",
         dni: "71234567",
+        cui: "20180456",
         email: "jperez@unsa.edu.pe",
       },
       declaracionJurada: true,
@@ -168,12 +194,14 @@ describe("Contratos y Validación Zod de Solicitudes", () => {
         nombres: "Juan Carlos",
         apellidos: "Pérez Quispe",
         dni: "71234567",
+        cui: "20180456",
         email: "jperez@unsa.edu.pe",
       },
       participante2: {
         nombres: "María Elena",
         apellidos: "Torres Flores",
         dni: "71234567",
+        cui: "20180456",
         email: "mtorres@unsa.edu.pe",
       },
       declaracionJurada: true,
@@ -193,6 +221,7 @@ describe("Contratos y Validación Zod de Solicitudes", () => {
         nombres: "Juan Carlos",
         apellidos: "Pérez Quispe",
         dni: "71234567",
+        cui: "20180456",
         email: "jperez@unsa.edu.pe",
       },
       declaracionJurada: false,
