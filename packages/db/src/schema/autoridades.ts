@@ -18,9 +18,7 @@ export const autoridades = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
-  (t) => [
-    uniqueIndex("autoridades_tipo_dni_idx").on(t.tipo, t.dni),
-  ],
+  (t) => [uniqueIndex("autoridades_tipo_dni_idx").on(t.tipo, t.dni)],
 );
 
 export type Autoridad = typeof autoridades.$inferSelect;

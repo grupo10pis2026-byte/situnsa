@@ -13,7 +13,7 @@ import { Card, CardEncabezado } from "../components/ui/card.js";
 import { ConfirmDialog } from "../components/ui/confirm-dialog.js";
 import { DataTable } from "../components/ui/data-table.js";
 import { Dialogo } from "../components/ui/dialog.js";
-import { controlClase } from "../components/ui/field.js";
+import { controlClase, Field } from "../components/ui/field.js";
 import { PageHeader } from "../components/ui/page-header.js";
 import { StatCard } from "../components/ui/stat-card.js";
 import { StatusBadge } from "../components/ui/status-badge.js";
@@ -281,8 +281,7 @@ export function SecretariosPage() {
       >
         <div className="space-y-4 py-2">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
-              <label className="mb-1 block text-xs font-bold text-navy-950 uppercase">DNI *</label>
+            <Field etiqueta="DNI *">
               <input
                 className={cn(controlClase, "h-10")}
                 placeholder="DNI (8 dígitos)"
@@ -290,36 +289,32 @@ export function SecretariosPage() {
                 value={f.dni}
                 onChange={(e) => setF({ ...f, dni: e.target.value.replace(/\D/g, "") })}
               />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-bold text-navy-950 uppercase">Grado</label>
+            </Field>
+            <Field etiqueta="Grado">
               <input
                 className={cn(controlClase, "h-10")}
                 placeholder="Dr. / Dra. / Mg. / MSc."
                 value={f.grado}
                 onChange={(e) => setF({ ...f, grado: e.target.value })}
               />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-bold text-navy-950 uppercase">Nombres *</label>
+            </Field>
+            <Field etiqueta="Nombres *">
               <input
                 className={cn(controlClase, "h-10")}
                 placeholder="Nombres"
                 value={f.nombres}
                 onChange={(e) => setF({ ...f, nombres: e.target.value })}
               />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-bold text-navy-950 uppercase">Apellidos *</label>
+            </Field>
+            <Field etiqueta="Apellidos *">
               <input
                 className={cn(controlClase, "h-10")}
                 placeholder="Apellidos"
                 value={f.apellidos}
                 onChange={(e) => setF({ ...f, apellidos: e.target.value })}
               />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-bold text-navy-950 uppercase">Correo *</label>
+            </Field>
+            <Field etiqueta="Correo *">
               <input
                 className={cn(controlClase, "h-10")}
                 placeholder="correo@unsa.edu.pe"
@@ -327,16 +322,15 @@ export function SecretariosPage() {
                 value={f.email}
                 onChange={(e) => setF({ ...f, email: e.target.value })}
               />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-bold text-navy-950 uppercase">Teléfono</label>
+            </Field>
+            <Field etiqueta="Teléfono">
               <input
                 className={cn(controlClase, "h-10")}
                 placeholder="999999999"
                 value={f.telefono}
                 onChange={(e) => setF({ ...f, telefono: e.target.value })}
               />
-            </div>
+            </Field>
           </div>
 
           <div className="mt-4 flex justify-end gap-2 border-t border-slate-100 pt-3">

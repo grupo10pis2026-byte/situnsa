@@ -40,7 +40,10 @@ export const CrearTesistaSchema = z.object({
 export type CrearTesistaInput = z.infer<typeof CrearTesistaSchema>;
 
 export const ActualizarTesistaSchema = z.object({
-  dni: z.string().regex(/^\d{8}$/, "DNI debe tener 8 dígitos").optional(),
+  dni: z
+    .string()
+    .regex(/^\d{8}$/, "DNI debe tener 8 dígitos")
+    .optional(),
   cui: z.string().max(16).nullable().optional(),
   nombres: z.string().min(2).max(160).optional(),
   apellidos: z.string().min(2).max(160).optional(),

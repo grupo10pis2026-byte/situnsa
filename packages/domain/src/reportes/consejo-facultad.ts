@@ -5,7 +5,7 @@
  * los 3 alumnos de la Comisión Académica. Puro: sin I/O ni formato de archivo.
  */
 
-import { type ModalidadCanon, normalizarAdministrativo } from "../expediente/modalidades.js";
+import type { ModalidadCanon } from "../expediente/modalidades.js";
 
 export const CASILLEROS_CONSEJO = [
   "DOCENTE 1",

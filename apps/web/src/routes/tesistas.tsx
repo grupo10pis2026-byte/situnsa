@@ -13,7 +13,7 @@ import { Card, CardEncabezado } from "../components/ui/card.js";
 import { ConfirmDialog } from "../components/ui/confirm-dialog.js";
 import { DataTable } from "../components/ui/data-table.js";
 import { Dialogo } from "../components/ui/dialog.js";
-import { controlClase } from "../components/ui/field.js";
+import { controlClase, Field } from "../components/ui/field.js";
 import { PageHeader } from "../components/ui/page-header.js";
 import { StatCard } from "../components/ui/stat-card.js";
 import { StatusBadge } from "../components/ui/status-badge.js";
@@ -250,7 +250,11 @@ export function TesistasPage() {
                 celda: (t) => (
                   <div className="text-xs text-grafito-700">
                     <span>{t.ciudad ?? "—"}</span>
-                    {t.direccion && <span className="block text-[11px] text-grafito-500 truncate max-w-[180px]">{t.direccion}</span>}
+                    {t.direccion && (
+                      <span className="block text-[11px] text-grafito-500 truncate max-w-[180px]">
+                        {t.direccion}
+                      </span>
+                    )}
                   </div>
                 ),
               },
@@ -261,7 +265,10 @@ export function TesistasPage() {
                     <div className="text-xs">
                       <span className="font-bold text-navy-950">{t.expedienteCodigo}</span>
                       <br />
-                      <span className="text-grafito-600 truncate max-w-[160px] block" title={t.programa ?? ""}>
+                      <span
+                        className="text-grafito-600 truncate max-w-[160px] block"
+                        title={t.programa ?? ""}
+                      >
                         {t.programa ?? "—"}
                       </span>
                     </div>
@@ -322,8 +329,7 @@ export function TesistasPage() {
       >
         <div className="space-y-4 py-2">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3">
-            <div>
-              <label className="mb-1 block text-xs font-bold text-navy-950 uppercase">DNI *</label>
+            <Field etiqueta="DNI *">
               <input
                 className={cn(controlClase, "h-10")}
                 placeholder="DNI (8 dígitos)"
@@ -331,45 +337,40 @@ export function TesistasPage() {
                 value={f.dni}
                 onChange={(e) => setF({ ...f, dni: e.target.value.replace(/\D/g, "") })}
               />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-bold text-navy-950 uppercase">CUI</label>
+            </Field>
+            <Field etiqueta="CUI">
               <input
                 className={cn(controlClase, "h-10")}
                 placeholder="Código Universitario"
                 value={f.cui}
                 onChange={(e) => setF({ ...f, cui: e.target.value })}
               />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-bold text-navy-950 uppercase">Grado / Título</label>
+            </Field>
+            <Field etiqueta="Grado / Título">
               <input
                 className={cn(controlClase, "h-10")}
                 placeholder="Bachiller, Lic., etc."
                 value={f.grado}
                 onChange={(e) => setF({ ...f, grado: e.target.value })}
               />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-bold text-navy-950 uppercase">Nombres *</label>
+            </Field>
+            <Field etiqueta="Nombres *">
               <input
                 className={cn(controlClase, "h-10")}
                 placeholder="Nombres"
                 value={f.nombres}
                 onChange={(e) => setF({ ...f, nombres: e.target.value })}
               />
-            </div>
-            <div className="sm:col-span-2">
-              <label className="mb-1 block text-xs font-bold text-navy-950 uppercase">Apellidos *</label>
+            </Field>
+            <Field etiqueta="Apellidos *" className="sm:col-span-2">
               <input
                 className={cn(controlClase, "h-10")}
                 placeholder="Apellidos completos"
                 value={f.apellidos}
                 onChange={(e) => setF({ ...f, apellidos: e.target.value })}
               />
-            </div>
-            <div className="sm:col-span-2">
-              <label className="mb-1 block text-xs font-bold text-navy-950 uppercase">Correo Electrónico *</label>
+            </Field>
+            <Field etiqueta="Correo Electrónico *" className="sm:col-span-2">
               <input
                 className={cn(controlClase, "h-10")}
                 placeholder="alumno@unsa.edu.pe"
@@ -377,43 +378,39 @@ export function TesistasPage() {
                 value={f.email}
                 onChange={(e) => setF({ ...f, email: e.target.value })}
               />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-bold text-navy-950 uppercase">Teléfono</label>
+            </Field>
+            <Field etiqueta="Teléfono">
               <input
                 className={cn(controlClase, "h-10")}
                 placeholder="999999999"
                 value={f.telefono}
                 onChange={(e) => setF({ ...f, telefono: e.target.value })}
               />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-bold text-navy-950 uppercase">Nacionalidad</label>
+            </Field>
+            <Field etiqueta="Nacionalidad">
               <input
                 className={cn(controlClase, "h-10")}
                 placeholder="PERUANA"
                 value={f.nacionalidad}
                 onChange={(e) => setF({ ...f, nacionalidad: e.target.value })}
               />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-bold text-navy-950 uppercase">Ciudad</label>
+            </Field>
+            <Field etiqueta="Ciudad">
               <input
                 className={cn(controlClase, "h-10")}
                 placeholder="AREQUIPA"
                 value={f.ciudad}
                 onChange={(e) => setF({ ...f, ciudad: e.target.value })}
               />
-            </div>
-            <div className="sm:col-span-2 md:col-span-3">
-              <label className="mb-1 block text-xs font-bold text-navy-950 uppercase">Dirección</label>
+            </Field>
+            <Field etiqueta="Dirección" className="sm:col-span-2 md:col-span-3">
               <input
                 className={cn(controlClase, "h-10")}
                 placeholder="Av. / Calle / Nro / Urbanización"
                 value={f.direccion}
                 onChange={(e) => setF({ ...f, direccion: e.target.value })}
               />
-            </div>
+            </Field>
           </div>
 
           <div className="mt-4 flex justify-end gap-2 border-t border-slate-100 pt-3">

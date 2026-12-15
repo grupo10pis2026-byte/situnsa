@@ -33,7 +33,7 @@ export function registerAutoridadesRoutes(app: FastifyInstance): void {
 
       // Si se buscan asesores o coasesores o todas, y no hay aún en autoridades,
       // verificar si hay en usuarios para no perder retrocompatibilidad
-      let items = rows.map((r) => ({
+      const items = rows.map((r) => ({
         id: r.id,
         tipo: r.tipo as "PRESIDENTE" | "SECRETARIO" | "ASESOR" | "CO_ASESOR",
         dni: r.dni,
@@ -49,10 +49,7 @@ export function registerAutoridadesRoutes(app: FastifyInstance): void {
       // Sincronizar asesores legacy desde usuarios si aplica
       if (!query.tipo || query.tipo === "ASESOR") {
         const dnisExistentes = new Set(items.map((i) => i.dni));
-        const usuariosAsesores = await db
-          .select()
-          .from(usuarios)
-          .where(eq(usuarios.rol, "ASESOR"));
+        const usuariosAsesores = await db.select().from(usuarios).where(eq(usuarios.rol, "ASESOR"));
 
         for (const u of usuariosAsesores) {
           if (!dnisExistentes.has(u.dni)) {
@@ -126,7 +123,8 @@ export function registerAutoridadesRoutes(app: FastifyInstance): void {
         }
 
         // Si es ASESOR o CO_ASESOR, asegurar que exista en usuarios con rol ASESOR para talleres
-        const rolAsignar = body.tipo === "ASESOR" || body.tipo === "CO_ASESOR" ? "ASESOR" : "JURADO";
+        const rolAsignar =
+          body.tipo === "ASESOR" || body.tipo === "CO_ASESOR" ? "ASESOR" : "JURADO";
         const existeUsuario = await db
           .select({ id: usuarios.id })
           .from(usuarios)
@@ -166,7 +164,7 @@ export function registerAutoridadesRoutes(app: FastifyInstance): void {
             createdAt: creado.createdAt.toISOString(),
           },
         };
-      } catch (err) {
+      } catch {
         throw new DomainError("VALIDACION_FALLIDA", "Ya existe una autoridad con este DNI y tipo");
       }
     },

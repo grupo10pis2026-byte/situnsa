@@ -454,15 +454,15 @@ export function registerDocumentosRoutes(app: FastifyInstance): void {
             .send(pdfBuffer);
           return;
         } catch (err) {
-          req.log.warn(err, "[documentos-generados/pdf] Gotenberg no disponible, buscando PDF oficial de respaldo");
+          req.log.warn(
+            err,
+            "[documentos-generados/pdf] Gotenberg no disponible, buscando PDF oficial de respaldo",
+          );
           const docRow = await db
             .select()
             .from(documentos)
             .where(
-              and(
-                eq(documentos.expedienteId, gen.expedienteId),
-                eq(documentos.tipo, gen.tipo),
-              ),
+              and(eq(documentos.expedienteId, gen.expedienteId), eq(documentos.tipo, gen.tipo)),
             )
             .orderBy(desc(documentos.version))
             .limit(1);

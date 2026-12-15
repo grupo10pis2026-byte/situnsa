@@ -11,7 +11,8 @@ describe("Gestión de Autoridades (Presidentes, Secretarios, Asesores y Co-aseso
       dni: "12345678",
       activo: true,
     };
-    const textoDr = `${autoridadDr.grado ? `${autoridadDr.grado.trim()} ` : ""}${autoridadDr.nombres.trim()} ${autoridadDr.apellidos.trim()}`.toUpperCase();
+    const textoDr =
+      `${autoridadDr.grado ? `${autoridadDr.grado.trim()} ` : ""}${autoridadDr.nombres.trim()} ${autoridadDr.apellidos.trim()}`.toUpperCase();
     expect(textoDr).toBe("DR. JUAN CARLOS PÉREZ GÓMEZ");
 
     const autoridadSinGrado: {
@@ -31,7 +32,8 @@ describe("Gestión de Autoridades (Presidentes, Secretarios, Asesores y Co-aseso
       dni: "87654321",
       activo: true,
     };
-    const textoSinGrado = `${autoridadSinGrado.grado ? `${autoridadSinGrado.grado.trim()} ` : ""}${autoridadSinGrado.nombres.trim()} ${autoridadSinGrado.apellidos.trim()}`.toUpperCase();
+    const textoSinGrado =
+      `${autoridadSinGrado.grado ? `${autoridadSinGrado.grado.trim()} ` : ""}${autoridadSinGrado.nombres.trim()} ${autoridadSinGrado.apellidos.trim()}`.toUpperCase();
     expect(textoSinGrado).toBe("ANA MARÍA TORRES QUISPE");
   });
 

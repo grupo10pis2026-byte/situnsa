@@ -34,7 +34,10 @@ export type CrearAutoridadInput = z.infer<typeof CrearAutoridadSchema>;
 
 export const ActualizarAutoridadSchema = z.object({
   tipo: AutoridadTipoSchema.optional(),
-  dni: z.string().regex(/^\d{8}$/, "DNI debe tener 8 dígitos").optional(),
+  dni: z
+    .string()
+    .regex(/^\d{8}$/, "DNI debe tener 8 dígitos")
+    .optional(),
   nombres: z.string().min(2).max(160).optional(),
   apellidos: z.string().min(2).max(160).optional(),
   email: z.string().email().optional(),

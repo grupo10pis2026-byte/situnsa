@@ -25,7 +25,8 @@ export interface Tesista {
 export function useTesistas(filtro?: { q?: string; activo?: string }) {
   const queryParams = new URLSearchParams();
   if (filtro?.q) queryParams.set("q", filtro.q);
-  if (filtro?.activo !== undefined && filtro.activo !== "") queryParams.set("activo", filtro.activo);
+  if (filtro?.activo !== undefined && filtro.activo !== "")
+    queryParams.set("activo", filtro.activo);
   const qs = queryParams.toString();
 
   return useQuery({

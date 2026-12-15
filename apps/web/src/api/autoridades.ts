@@ -18,7 +18,8 @@ export interface Autoridad {
 export function useAutoridades(filtro?: { tipo?: string; activo?: string }) {
   const queryParams = new URLSearchParams();
   if (filtro?.tipo) queryParams.set("tipo", filtro.tipo);
-  if (filtro?.activo !== undefined && filtro.activo !== "") queryParams.set("activo", filtro.activo);
+  if (filtro?.activo !== undefined && filtro.activo !== "")
+    queryParams.set("activo", filtro.activo);
   const qs = queryParams.toString();
 
   return useQuery({

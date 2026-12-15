@@ -22,17 +22,17 @@ export function registerTesistasRoutes(app: FastifyInstance): void {
         conditions.push(eq(usuarios.activo, query.activo === "true"));
       }
 
-      if (query.q && query.q.trim()) {
-        const search = `%${query.q.trim()}%`;
-        conditions.push(
-          or(
-            ilike(usuarios.dni, search),
-            ilike(usuarios.cui, search),
-            ilike(usuarios.nombres, search),
-            ilike(usuarios.apellidos, search),
-            ilike(usuarios.email, search),
-          )!,
+      const texto = query.q?.trim();
+      if (texto) {
+        const search = `%${texto}%`;
+        const coincidencia = or(
+          ilike(usuarios.dni, search),
+          ilike(usuarios.cui, search),
+          ilike(usuarios.nombres, search),
+          ilike(usuarios.apellidos, search),
+          ilike(usuarios.email, search),
         );
+        if (coincidencia) conditions.push(coincidencia);
       }
 
       const rows = await db
@@ -159,7 +159,7 @@ export function registerTesistasRoutes(app: FastifyInstance): void {
             createdAt: creado.createdAt.toISOString(),
           },
         };
-      } catch (err) {
+      } catch {
         throw new DomainError("VALIDACION_FALLIDA", "DNI o correo ya registrado para otro usuario");
       }
     },
@@ -168,11 +168,7 @@ export function registerTesistasRoutes(app: FastifyInstance): void {
       const a = await autorizar(request.actor, { permiso: ["expediente", "editar"] });
       if (!a.ok) return denegado(a);
 
-      const filas = await db
-        .select()
-        .from(usuarios)
-        .where(eq(usuarios.id, params.id))
-        .limit(1);
+      const filas = await db.select().from(usuarios).where(eq(usuarios.id, params.id)).limit(1);
 
       const actual = filas[0];
       if (!actual) {
@@ -189,7 +185,8 @@ export function registerTesistasRoutes(app: FastifyInstance): void {
       if (body.apellidos !== undefined) updateData.apellidos = body.apellidos.trim();
       if (body.email !== undefined) updateData.email = body.email.trim().toLowerCase();
       if (body.telefono !== undefined) updateData.telefono = body.telefono?.trim() ?? null;
-      if (body.nacionalidad !== undefined) updateData.nacionalidad = body.nacionalidad?.trim() ?? null;
+      if (body.nacionalidad !== undefined)
+        updateData.nacionalidad = body.nacionalidad?.trim() ?? null;
       if (body.ciudad !== undefined) updateData.ciudad = body.ciudad?.trim() ?? null;
       if (body.direccion !== undefined) updateData.direccion = body.direccion?.trim() ?? null;
       if (body.grado !== undefined) updateData.grado = body.grado?.trim() ?? null;
@@ -250,7 +247,7 @@ export function registerTesistasRoutes(app: FastifyInstance): void {
             createdAt: modificado.createdAt.toISOString(),
           },
         };
-      } catch (err) {
+      } catch {
         throw new DomainError("VALIDACION_FALLIDA", "DNI o correo duplicado");
       }
     },
@@ -259,11 +256,7 @@ export function registerTesistasRoutes(app: FastifyInstance): void {
       const a = await autorizar(request.actor, { permiso: ["expediente", "editar"] });
       if (!a.ok) return denegado(a);
 
-      const filas = await db
-        .select()
-        .from(usuarios)
-        .where(eq(usuarios.id, params.id))
-        .limit(1);
+      const filas = await db.select().from(usuarios).where(eq(usuarios.id, params.id)).limit(1);
 
       if (!filas[0]) {
         return {
