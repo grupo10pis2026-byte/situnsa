@@ -33,6 +33,7 @@ type Respuesta = { status: number; json: Config & { error?: { codigo: string; me
 let api: APIRequestContext;
 let admin = "";
 let secretaria = "";
+let asesor = "";
 
 // Datos únicos por corrida (el año lejano evita chocar con feriados reales).
 const sufijo = String(Date.now()).slice(-6);
@@ -73,15 +74,18 @@ test.beforeAll(async ({ playwright, baseURL }) => {
   api = await playwright.request.newContext({ baseURL: baseURL ?? "http://localhost:80" });
   admin = await login("00000001");
   secretaria = await login("00000002");
+  asesor = await login("87654321");
 });
 
 test.afterAll(async () => {
   await api.dispose();
 });
 
-test("solo el Administrador ve y cambia la configuración del taller", async () => {
-  expect((await llamar("GET", "/api/configuracion/taller", secretaria)).status).toBe(403);
-  const r = await llamar("POST", "/api/configuracion/taller/feriados", secretaria, {
+// Desde la migración 0035 la Secretaría tiene los permisos del Administrador.
+test("solo el Administrador y la Secretaría ven y cambian la configuración del taller", async () => {
+  expect((await llamar("GET", "/api/configuracion/taller", secretaria)).status).toBe(200);
+  expect((await llamar("GET", "/api/configuracion/taller", asesor)).status).toBe(403);
+  const r = await llamar("POST", "/api/configuracion/taller/feriados", asesor, {
     fecha: FECHA,
     nombre: "No debería guardarse",
   });

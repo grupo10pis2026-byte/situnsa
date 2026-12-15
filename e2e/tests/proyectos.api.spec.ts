@@ -210,9 +210,16 @@ test("aceptación #6 y #4: el proyecto que llena el cupo cierra el taller", asyn
   expect(sinCupo.json.error?.mensaje).toContain("Cupo lleno");
 });
 
+// Desde la migración 0035 la Secretaría tiene los permisos del Administrador:
+// pasa la autorización y choca con la regla de negocio (cupo lleno).
 test("permisos: asigna la Secretaría; el asesor ve solo su taller", async () => {
+  const sec = await llamar("POST", `/api/talleres/${tallerId}/proyectos`, secretaria, {
+    dni1: alumnos[3],
+  });
+  expect(sec.status).toBe(400);
+  expect(sec.json.error?.mensaje).toContain("Cupo lleno");
   expect(
-    (await llamar("POST", `/api/talleres/${tallerId}/proyectos`, secretaria, { dni1: alumnos[3] }))
+    (await llamar("POST", `/api/talleres/${tallerId}/proyectos`, asesorDemo, { dni1: alumnos[3] }))
       .status,
   ).toBe(403);
   const propio = await llamar<Lista>("GET", `/api/talleres/${taller06}/proyectos`, asesorDemo);

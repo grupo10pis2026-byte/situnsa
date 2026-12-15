@@ -342,11 +342,21 @@ test("generador documental: formatos PDF con campos pendientes", async () => {
   expect(generados.length).toBeGreaterThanOrEqual(4);
   const decreto = generados.find((g) => g.tipo === "DECRETO_APROBACION");
   expect(decreto?.pendientes).not.toContain("DECRETO");
-  const pdf = await api.get(`/api/documentos-generados/${decreto?.id}/descargar`, {
-    headers: { Authorization: `Bearer ${admin}` },
-  });
-  expect(pdf.status()).toBe(200);
-  expect((await pdf.body()).subarray(0, 5).toString()).toBe("%PDF-");
+  // Desde el 20-11-2026 /descargar entrega el Word oficial (DOCX); la vista
+  // PDF sale de /pdf, convertida con Gotenberg (502 si el servicio no está).
+  const auth = { headers: { Authorization: `Bearer ${admin}` } };
+  const docx = await api.get(`/api/documentos-generados/${decreto?.id}/descargar`, auth);
+  expect(docx.status()).toBe(200);
+  expect(docx.headers()["content-type"]).toContain("wordprocessingml");
+  expect((await docx.body()).subarray(0, 4).toString("latin1")).toBe("PK\x03\x04");
+
+  const pdf = await api.get(`/api/documentos-generados/${decreto?.id}/pdf`, auth);
+  if (pdf.status() === 502) {
+    expect(((await pdf.json()) as Json).error?.codigo).toBe("CONVERSION_FALLIDA");
+  } else {
+    expect(pdf.status()).toBe(200);
+    expect((await pdf.body()).subarray(0, 5).toString()).toBe("%PDF-");
+  }
 });
 
 test("E2–E3: borrador y dictamen de jurados → APTO_SUSTENTACION", async () => {

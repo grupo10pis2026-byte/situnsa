@@ -42,7 +42,11 @@ test.beforeAll(async ({ request }) => {
     `UNIVERSIDAD\nTítulo: ${titulo}\nTesista: María Núñez García\nDNI: ${dni}`,
     "Resumen\nSe estudió el consumo energético del sistema.\nPalabras clave: energía",
     "Abstract\nThe energy use was studied.",
-    "SOLO_PAGINA_4",
+    "Índice",
+    "Introducción",
+    "Capítulo I",
+    // El extractor lee solo las 6 primeras páginas: esta no debe aparecer.
+    "SOLO_PAGINA_7",
   ];
   for (const texto of textos)
     pdf.addPage().drawText(texto, { x: 50, y: 720, size: 11, font, lineHeight: 18 });
@@ -107,16 +111,18 @@ test("API: permisos, páginas, identidad y revisión parcial sin proveedor", asy
   );
   expect(resultado.editorial).toBe("NO_SOLICITADA");
   expect(resultado.documentoId).toBe(documentoId);
-  expect(resultado.paginasAnalizadas).toEqual([1, 2, 3]);
+  // El extractor lee hasta 6 páginas (18-10-2026); el PDF de prueba tiene 7.
+  expect(resultado.paginasAnalizadas).toEqual([1, 2, 3, 4, 5, 6]);
   expect(resultado.controles).toContainEqual({
     tipo: "TITULO",
     estado: "CONFORME",
     mensaje: "El título coincide con el registrado.",
   });
-  expect(resultado.controles.find((c: { tipo: string }) => c.tipo === "TESISTA_1_DNI").estado).toBe(
+  // La identidad se verifica por nombre en la carátula (control TESISTA_<n>).
+  expect(resultado.controles.find((c: { tipo: string }) => c.tipo === "TESISTA_1")?.estado).toBe(
     "CONFORME",
   );
-  expect(JSON.stringify(resultado)).not.toContain("SOLO_PAGINA_4");
+  expect(JSON.stringify(resultado)).not.toContain("SOLO_PAGINA_7");
   const editorial = await request.post(`/api/documentos/${documentoId}/analisis`, {
     headers: { Authorization: `Bearer ${token}` },
     data: { revisionEditorial: true },

@@ -145,18 +145,16 @@ test("#18/#19 la subida del borrador final y el informe quedan bloqueados con su
   await expect(page.getByText("Aún no hay borrador final entregado").first()).toBeVisible();
 });
 
-test("#24 la Secretaría abre las entregas de un proyecto en solo lectura", async ({ page }) => {
+// Desde la migración 0035 la Secretaría tiene los permisos del Administrador:
+// ya no es de solo lectura y gestiona las entregas (puedeGestionar del API).
+test("#24 la Secretaría abre las entregas de un proyecto y puede gestionarlas", async ({
+  page,
+}) => {
   await entrarComo(page, SECRETARIA);
   await page.goto(`/proyectos/${p01}/entregas`);
   await expect(page.getByRole("heading", { name: "Proyecto P-01" })).toBeVisible();
   await expect(page.getByText("Plan de tesis").first()).toBeVisible();
-  for (const accion of [
-    /^Habilitar$/,
-    /Revisar v/,
-    /Aprobar plan/,
-    /Ajustar fecha/,
-    /Subir versión/,
-  ]) {
-    await expect(page.getByRole("button", { name: accion })).toHaveCount(0);
-  }
+  await expect(page.getByRole("button", { name: /Revisar v/ }).first()).toBeVisible();
+  // Subir versiones sigue siendo exclusivo del tesista.
+  await expect(page.getByRole("button", { name: /Subir versión/ })).toHaveCount(0);
 });

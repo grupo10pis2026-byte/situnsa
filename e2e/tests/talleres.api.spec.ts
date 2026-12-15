@@ -47,6 +47,7 @@ type Calendario = {
 let api: APIRequestContext;
 let admin = "";
 let secretaria = "";
+let asesorDemo = "";
 let asesorA = "";
 let asesorB = "";
 let taller: Detalle;
@@ -119,6 +120,7 @@ test.beforeAll(async ({ playwright, baseURL }) => {
   api = await playwright.request.newContext({ baseURL: baseURL ?? "http://localhost:80" });
   admin = await login("00000001");
   secretaria = await login("00000002");
+  asesorDemo = await login("87654321");
   asesorA = await nuevoAsesor("1");
   asesorB = await nuevoAsesor("2");
 });
@@ -157,20 +159,24 @@ test("aceptación #2: el calendario propuesto omite el feriado y avisa si no sum
   expect(corto.json.coincide).toBe(false);
 });
 
-test("solo la Secretaría crea y gestiona talleres", async () => {
+// Desde la migración 0035 la Secretaría tiene los permisos del Administrador;
+// el asesor no gestiona talleres. (No se crea un taller aquí: ocuparía a asesorA.)
+test("solo la Secretaría y el Administrador crean y gestionan talleres", async () => {
+  const calendario = {
+    inicio: "2026-10-10",
+    fin: "2026-12-27",
+    dias: DIAS,
+    numeroSesiones: 24,
+  };
+  expect((await llamar("POST", "/api/talleres/calendario", secretaria, calendario)).status).toBe(
+    200,
+  );
   expect(
-    (await llamar("POST", "/api/talleres", secretaria, { ...datos(), asesorId: asesorA })).status,
+    (await llamar("POST", "/api/talleres", asesorDemo, { ...datos(), asesorId: asesorA })).status,
   ).toBe(403);
-  expect(
-    (
-      await llamar("POST", "/api/talleres/calendario", secretaria, {
-        inicio: "2026-10-10",
-        fin: "2026-12-27",
-        dias: DIAS,
-        numeroSesiones: 24,
-      })
-    ).status,
-  ).toBe(403);
+  expect((await llamar("POST", "/api/talleres/calendario", asesorDemo, calendario)).status).toBe(
+    403,
+  );
 });
 
 test("nuevo taller: errores por campo y aceptación #1 (asesor con taller activo)", async () => {

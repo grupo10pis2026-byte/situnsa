@@ -85,12 +85,13 @@ test.beforeAll(async ({ playwright, baseURL }) => {
   expect(taller06).not.toBe("");
 });
 
-test("solo el Administrador configura la encuesta", async () => {
-  for (const quien of [ASESOR, MARIA, SECRETARIA])
+// Desde la migración 0035 la Secretaría tiene los permisos del Administrador.
+test("solo el Administrador y la Secretaría configuran la encuesta", async () => {
+  expect((await llamar("GET", "/api/encuestas/configuracion", SECRETARIA)).status).toBe(200);
+  for (const quien of [ASESOR, MARIA])
     expect((await llamar("GET", "/api/encuestas/configuracion", quien)).status).toBe(403);
   expect(
-    (await llamar("POST", "/api/encuestas/preguntas", SECRETARIA, { texto: "Pregunta nueva" }))
-      .status,
+    (await llamar("POST", "/api/encuestas/preguntas", ASESOR, { texto: "Pregunta nueva" })).status,
   ).toBe(403);
 });
 

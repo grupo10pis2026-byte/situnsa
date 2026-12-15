@@ -198,13 +198,14 @@ test("A2: el asesor arma grupos con horario por día dentro del bloque de cada d
   expect(ok.status, JSON.stringify(ok.json)).toBe(201);
   const c = ok.json.grupos.find((g) => g.nombre === nombre);
   expect(c?.horario).toBe("Sáb 15:00–16:00 · Dom 08:00–09:30");
-  // La Secretaría ve los grupos pero no los arma.
+  // Desde la migración 0035 la Secretaría tiene los permisos del Administrador
+  // (antes veía los grupos sin poder armarlos).
   const sec = await llamar<{ puedeGrupos: boolean }>(
     "GET",
     `/api/talleres/${taller06}/sesiones`,
     SECRETARIA,
   );
-  expect(sec.json.puedeGrupos).toBe(false);
+  expect(sec.json.puedeGrupos).toBe(true);
   expect((await llamar("DELETE", `/api/grupos/${c?.id}`, ASESOR, {})).status).toBe(200);
 });
 

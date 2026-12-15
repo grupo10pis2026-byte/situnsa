@@ -1,4 +1,4 @@
-.PHONY: install dev build lint format test typecheck check prod prod-local prod-down backup restore db-push db-seed
+.PHONY: install dev build lint format test typecheck check prod prod-local prod-down backup restore db-push db-seed test-rapido test-smoke test-seguridad test-e2e test-carga test-sistema test-todo
 
 install: ## Instala dependencias con pnpm
 	pnpm install
@@ -60,3 +60,28 @@ db-seed: ## Catálogos + demo (idempotente, solo dev)
 
 db-seed-base: ## Solo catálogos (seguro en prod)
 	pnpm --filter @pis/db db:seed:base
+
+# ── Pruebas del sistema (ver scripts/pruebas/ejecutar-pruebas.sh --help) ──
+# BASE_URL=http://localhost para prod-local (default: dev en :5173)
+PRUEBAS = bash scripts/pruebas/ejecutar-pruebas.sh
+
+test-rapido: ## Estáticas + unitarias (sin entorno; antes de cada commit)
+	$(PRUEBAS) rapido
+
+test-smoke: ## Humo HTTP contra el entorno levantado
+	$(PRUEBAS) smoke
+
+test-seguridad: ## Autenticación, RBAC, fugas de error, cabeceras
+	$(PRUEBAS) seguridad
+
+test-e2e: ## E2E de API + interfaz (Playwright)
+	$(PRUEBAS) e2e-api e2e-ui
+
+test-carga: ## Carga y rendimiento (CARGA_USUARIOS, CARGA_SEGUNDOS, CARGA_P95_MS)
+	$(PRUEBAS) carga
+
+test-sistema: ## smoke + seguridad + e2e + auditoría
+	$(PRUEBAS) sistema
+
+test-todo: ## Todas las pruebas
+	$(PRUEBAS) todo
