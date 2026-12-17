@@ -61,9 +61,15 @@ if ! command -v docker >/dev/null; then
 fi
 docker info >/dev/null 2>&1 || fallar "docker no responde para $(whoami): ¿está en el grupo docker? (guía §2)."
 docker compose version >/dev/null 2>&1 || fallar "falta Docker Compose v2 (sudo apt-get install -y docker-compose-v2)."
-libre=$(df -BG --output=avail "$HOME" | tail -1 | tr -dc '0-9')
-[ "$libre" -ge 10 ] || fallar "solo ${libre} GB libres en $HOME; se necesitan >= 10 GB."
-echo "Docker $(docker info --format '{{.ServerVersion}}') · $(docker compose version --short) · ${libre} GB libres"
+# Imágenes y caché de compilación van al directorio de Docker; los datos, a $HOME.
+gb_libres() { df -BG --output=avail "$1" 2>/dev/null | tail -1 | tr -dc '0-9'; }
+RAIZ_DOCKER=$(docker info --format '{{.DockerRootDir}}')
+libre_docker=$(gb_libres "$RAIZ_DOCKER"); libre_docker=${libre_docker:-0}
+libre_home=$(gb_libres "$HOME"); libre_home=${libre_home:-0}
+[ "$libre_docker" -ge 10 ] || fallar "solo ${libre_docker} GB libres para Docker ($RAIZ_DOCKER); la compilación necesita >= 10 GB."
+[ "$libre_home" -ge 2 ] || fallar "solo ${libre_home} GB libres en $HOME para datos y respaldos; se necesitan >= 2 GB."
+echo "Docker $(docker info --format '{{.ServerVersion}}') · Compose $(docker compose version --short)"
+echo "Libre: ${libre_docker} GB para Docker · ${libre_home} GB en $HOME (datos)"
 [ -n "$SERVICIOS_VIGILADOS" ] && { echo "Servicios vigilados (deben seguir 'active' al final):"; servicios; }
 
 PUERTO="${PUERTO:-$(leer_env PROD_PORT)}"
