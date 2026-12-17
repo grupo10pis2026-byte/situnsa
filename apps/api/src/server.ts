@@ -37,6 +37,7 @@ import { registerProyectosRoutes } from "./modules/talleres/proyectos/proyectos.
 import { registerSesionesRoutes } from "./modules/talleres/sesiones/sesiones.routes.js";
 import { registerTalleresRoutes } from "./modules/talleres/talleres.routes.js";
 import { registerTesistasRoutes } from "./modules/tesistas/tesistas.routes.js";
+import { registerUsuariosRoutes } from "./modules/usuarios/usuarios.routes.js";
 
 const PORT = Number(process.env.PORT ?? 3001);
 
@@ -95,6 +96,7 @@ export async function buildServer() {
   registerAsesoresRoutes(app);
   registerReportesTitulacionRoutes(app);
   registerConfiguracionRoutes(app);
+  registerUsuariosRoutes(app);
   registerFormatosRoutes(app);
   registerNumeracionRoutes(app);
   registerSolicitudesPublicasRoutes(app);

@@ -37,6 +37,8 @@ export async function perfilDe(usuarioId: string): Promise<Perfil> {
   const rows = await db
     .select({ rol: roles.nombre, clave: permisos.clave })
     .from(usuariosRoles)
+    // Una cuenta desactivada no conserva permisos aunque su token siga vigente.
+    .innerJoin(usuarios, and(eq(usuarios.id, usuariosRoles.usuarioId), eq(usuarios.activo, true)))
     .innerJoin(roles, and(eq(usuariosRoles.rolId, roles.id), eq(roles.activo, true)))
     .leftJoin(rolesPermisos, eq(rolesPermisos.rolId, roles.id))
     .leftJoin(permisos, eq(permisos.id, rolesPermisos.permisoId))
@@ -51,7 +53,7 @@ export async function perfilDe(usuarioId: string): Promise<Perfil> {
     const uRows = await db
       .select({ rol: usuarios.rol })
       .from(usuarios)
-      .where(eq(usuarios.id, usuarioId))
+      .where(and(eq(usuarios.id, usuarioId), eq(usuarios.activo, true)))
       .limit(1);
     const legacyRol = uRows[0]?.rol;
     if (legacyRol) {

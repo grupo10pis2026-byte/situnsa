@@ -7,6 +7,9 @@ describe("redirigirSiNoPuede", () => {
     expect(redirigirSiNoPuede("SECRETARIA", "/ayuda")).toBeNull();
     expect(redirigirSiNoPuede("TESISTA", "/ayuda")).toBe("/mi-tramite");
     expect(redirigirSiNoPuede(null, "/ayuda")).toBe("/login");
+    expect(redirigirSiNoPuede("SECRETARIA", "/usuarios")).toBeNull();
+    expect(redirigirSiNoPuede("DECANO", "/usuarios")).toBe("/admin");
+    expect(redirigirSiNoPuede("ASESOR", "/usuarios")).not.toBeNull();
   });
   it("sin sesión → /login en rutas protegidas", () => {
     expect(redirigirSiNoPuede(null, "/admin")).toBe("/login");

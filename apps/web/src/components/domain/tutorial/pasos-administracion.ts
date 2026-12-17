@@ -124,9 +124,20 @@ export const PASOS_ADMINISTRACION: readonly PasoTutorial[] = [
   {
     id: "sistema",
     ancla: ANCLA.sistema,
-    titulo: "Configuración",
-    resumen:
-      "Etapas, subetapas y documentos requeridos del trámite, y los parámetros del Taller (feriados, plan institucional). Los cambios se aplican a los expedientes que se validen desde ese momento.",
+    titulo: "Sistema",
+    resumen: "Las cuentas de acceso y la configuración del proceso.",
+    puntos: [
+      {
+        nombre: "Usuarios",
+        detalle:
+          "Registre al personal (Administración, Secretaría, Decanato), reenvíe enlaces de acceso, desbloquee o desactive cuentas.",
+      },
+      {
+        nombre: "Configuración",
+        detalle:
+          "Etapas, subetapas, documentos requeridos y parámetros del Taller. Los cambios rigen para los expedientes que se validen desde ese momento.",
+      },
+    ],
   },
   {
     id: "notificaciones",
@@ -139,7 +150,7 @@ export const PASOS_ADMINISTRACION: readonly PasoTutorial[] = [
     ancla: ANCLA.cuenta,
     titulo: "Su cuenta",
     resumen:
-      "Aquí ve con qué usuario está trabajando. Cierre sesión al terminar, sobre todo en equipos compartidos.",
+      "Aquí ve con qué usuario está trabajando. Con «Mi clave» cambia su clave; cierre sesión con «Salir» al terminar, sobre todo en equipos compartidos.",
   },
   {
     id: "ayuda",
@@ -158,14 +169,24 @@ export const PREGUNTAS_FRECUENTES: ReadonlyArray<{ pregunta: string; respuesta: 
       "Por un enlace de un solo uso que les llega al correo: al aceptar u observar su solicitud, o al registrar al asesor. Si no lo recibieron, compruebe que el correo registrado sea correcto, abra el expediente y pulse «Enviar enlace de acceso» (disponible tras validar la inscripción).",
   },
   {
-    pregunta: "Olvidé mi clave",
+    pregunta: "¿Cómo doy acceso a una nueva persona del personal?",
     respuesta:
-      "En la pantalla de inicio de sesión pulse «¿Primera vez u olvidaste tu clave?» y siga el enlace que llega a su correo.",
+      "En Sistema › Usuarios pulse «Nuevo usuario», escriba su DNI, nombres y correo y elija el rol. Le llega un enlace (válido 72 horas) para crear su clave. Si vence, use «Reenviar enlace de activación» en el menú «⋯» de su fila.",
   },
   {
-    pregunta: "Mi cuenta está bloqueada",
+    pregunta: "Olvidé mi clave",
     respuesta:
-      "Tras 5 intentos fallidos la cuenta se bloquea 15 minutos. Espere y vuelva a intentarlo.",
+      "En la pantalla de inicio de sesión pulse «¿Primera vez u olvidaste tu clave?» y siga el enlace que llega a su correo. La administración también puede enviárselo desde Usuarios.",
+  },
+  {
+    pregunta: "Una cuenta está bloqueada",
+    respuesta:
+      "Tras 5 intentos fallidos la cuenta se bloquea 15 minutos. Puede esperar o, desde Usuarios, pulsar «Desbloquear» en su fila.",
+  },
+  {
+    pregunta: "Alguien dejó de trabajar en la Facultad",
+    respuesta:
+      "En Usuarios abra el menú «⋯» de su fila y elija «Desactivar cuenta». No podrá entrar y se cierran sus sesiones; su historial se conserva. Siempre debe quedar al menos una cuenta de administración activa.",
   },
   {
     pregunta: "¿Cuánto dura la sesión?",

@@ -9,6 +9,7 @@ import {
   GraduationCap,
   Hash,
   Inbox,
+  KeyRound,
   LayoutList,
   LifeBuoy,
   LogOut,
@@ -17,6 +18,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Settings2,
+  UserCog,
   Users,
   Wallet,
   X,
@@ -26,6 +28,7 @@ import { createContext, useContext, useEffect, useState } from "react";
 import { esAdministrador } from "../../api/guard.js";
 import { useSession } from "../../api/session.js";
 import { cn } from "../../utils/cn.js";
+import { CambiarClaveDialogo } from "../domain/cambiar-clave-dialogo.js";
 import { CampanaNotificaciones } from "../domain/campana-notificaciones.js";
 import { ANCLA, type Ancla } from "../domain/tutorial/pasos-administracion.js";
 import { ProveedorTutorial, useTutorial } from "../domain/tutorial/tutorial.js";
@@ -144,6 +147,7 @@ function navPorRol(rol: string | undefined): Seccion[] {
             titulo: "Sistema",
             ancla: ANCLA.sistema,
             items: [
+              { to: "/usuarios", etiqueta: "Usuarios", icono: <UserCog size={18} /> },
               { to: "/configuracion", etiqueta: "Configuración", icono: <Settings2 size={18} /> },
             ],
           },
@@ -237,6 +241,7 @@ function MarcoConSesion({
     () => localStorage.getItem("pis-sidebar") === "colapsado",
   );
   const [abierto, setAbierto] = useState(false);
+  const [cambiandoClave, setCambiandoClave] = useState(false);
 
   // En móvil el menú es un cajón oculto: el tutorial lo abre para mostrarlo.
   useEffect(() => {
@@ -401,14 +406,24 @@ function MarcoConSesion({
               </span>
             </span>
           </div>
-          <button
-            className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-md bg-white/10 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-white/15 active:bg-white/20"
-            onClick={cerrarSesion}
-            type="button"
-          >
-            <LogOut size={14} />
-            Cerrar sesión
-          </button>
+          <div className="mt-2.5 grid grid-cols-2 gap-1.5">
+            <button
+              className="flex items-center justify-center gap-1.5 rounded-md bg-white/10 px-2 py-2 text-xs font-semibold text-white transition-colors hover:bg-white/15 active:bg-white/20"
+              onClick={() => setCambiandoClave(true)}
+              type="button"
+            >
+              <KeyRound size={14} />
+              Mi clave
+            </button>
+            <button
+              className="flex items-center justify-center gap-1.5 rounded-md bg-white/10 px-2 py-2 text-xs font-semibold text-white transition-colors hover:bg-white/15 active:bg-white/20"
+              onClick={cerrarSesion}
+              type="button"
+            >
+              <LogOut size={14} />
+              Salir
+            </button>
+          </div>
         </div>
       </aside>
       <div className="min-w-0 flex-1">
@@ -433,6 +448,15 @@ function MarcoConSesion({
             {iniciales}
           </span>
           <button
+            aria-label="Cambiar mi clave"
+            title="Cambiar mi clave"
+            className="rounded p-1.5 text-navy-800 hover:bg-slate-100"
+            onClick={() => setCambiandoClave(true)}
+            type="button"
+          >
+            <KeyRound size={18} />
+          </button>
+          <button
             aria-label="Cerrar sesión"
             title="Cerrar sesión"
             className="rounded p-1.5 text-navy-800 hover:bg-slate-100"
@@ -452,6 +476,7 @@ function MarcoConSesion({
           <DentroDeShell.Provider value={true}>{children}</DentroDeShell.Provider>
         </div>
       </div>
+      <CambiarClaveDialogo abierto={cambiandoClave} onCerrar={() => setCambiandoClave(false)} />
     </div>
   );
 }

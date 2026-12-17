@@ -6,7 +6,8 @@ Todo corre en Docker: el servidor no necesita Node, pnpm ni `make`.
 | Pieza | Dónde |
 |---|---|
 | Instalador | `deploy/servidor/desplegar.sh` |
-| Alta de cuentas del personal | `deploy/servidor/crear-cuenta.sh` |
+| Primera cuenta de administración | `deploy/servidor/crear-cuenta.sh` |
+| Resto de cuentas | Página **Usuarios** del sistema (Sistema › Usuarios) |
 | Código desplegado | `~/situnsa` (rama `demo`) |
 | Configuración y secretos | `~/situnsa/.env` (permisos 600) |
 | Datos (base de datos y documentos) | `~/situnsa-datos/` |
@@ -52,7 +53,7 @@ docker run --rm hello-world && docker compose version
 | | `base` — **despliegue real** | `demo` — solo presentaciones |
 |---|---|---|
 | Qué crea | Catálogos institucionales: programas, roles y permisos, etapas del trámite, feriados, plan del Taller | Lo mismo más usuarios y expedientes **ficticios** |
-| Usuarios | **Ninguno**: se crean con `crear-cuenta.sh` (§4) | 9 cuentas de prueba con una clave común (`DEMO_PASSWORD`, 12+ caracteres) |
+| Usuarios | **Ninguno**: el primero con `crear-cuenta.sh`, el resto desde la página Usuarios (§4) | 9 cuentas de prueba con una clave común (`DEMO_PASSWORD`, 12+ caracteres) |
 
 Para una entrega usar siempre **`base`**. Pasar después de `demo` a `base` no
 borra los datos ficticios: habría que empezar con una base limpia (§8.4).
@@ -89,14 +90,40 @@ ni `POSTGRES_PASSWORD` no se pueden recuperar los datos en otro servidor.
 
 ## 4. Cuentas del personal
 
+### 4.1 Primera cuenta (desde el servidor)
+
+Con la base vacía nadie puede entrar todavía: la primera cuenta de
+administración se crea en la terminal.
+
 ```bash
 bash ~/situnsa/deploy/servidor/crear-cuenta.sh                  # administrador
-ROL=SECRETARIA bash ~/situnsa/deploy/servidor/crear-cuenta.sh   # Secretaría
+ROL=SECRETARIA bash ~/situnsa/deploy/servidor/crear-cuenta.sh   # Secretaría (opcional)
 ```
 
 Pide DNI, correo, nombres, apellidos y clave (mínimo 12 caracteres; no se muestra
 ni queda en el historial). Las dos cuentas tienen los mismos permisos de
-administración.
+administración. No necesita correo: la clave se fija aquí mismo.
+
+### 4.2 Las demás cuentas (página Usuarios)
+
+Desde **Sistema › Usuarios** la administración:
+
+- **registra al personal** (Administración, Secretaría o Decanato): la persona
+  recibe por correo un enlace válido 72 horas para crear su clave;
+- **reenvía enlaces** de activación o de restablecimiento de clave;
+- **desbloquea** cuentas bloqueadas por 5 intentos fallidos;
+- **desactiva y reactiva** cuentas (se cierran sus sesiones al instante; nada se
+  borra) y **cambia el rol** del personal.
+
+El sistema impide quedarse sin acceso: nadie se desactiva ni cambia su propio
+rol, y siempre queda al menos una cuenta de administración activa. Las altas y
+cambios quedan en el log del API con el canal `auditoria-usuarios`.
+
+Cualquier usuario cambia su propia clave con **Mi clave** (bloque de la cuenta,
+abajo en el menú); al hacerlo se cierran sus sesiones en otros equipos.
+
+> Los enlaces de la página Usuarios salen **por correo**: sin SMTP (§5) solo
+> funciona `crear-cuenta.sh`.
 
 En su **primer acceso** la administración ve un **tutorial guiado** que recorre
 cada sección del menú. Se puede omitir y repetir desde **Ayuda** en el menú, que

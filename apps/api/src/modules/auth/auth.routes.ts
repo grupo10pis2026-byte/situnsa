@@ -9,6 +9,7 @@ import {
   ActivarCuentaUseCase,
   SolicitarRestablecimientoUseCase,
 } from "./use-cases/acceso/activar-cuenta.use-case.js";
+import { CambiarClaveUseCase } from "./use-cases/cambiar-clave/cambiar-clave.use-case.js";
 import {
   dominioGooglePermitido,
   LoginGoogleUseCase,
@@ -114,6 +115,29 @@ export function registerAuthRoutes(app: FastifyInstance): void {
         .execute(body.identificador)
         .catch((err: unknown) => console.error("[auth] restablecimiento falló", err));
       return { status: 202 as const, body: { ok: true as const } };
+    },
+    cambiarClave: async ({ body, request }) => {
+      const auth = request.headers.authorization;
+      const p =
+        typeof auth === "string" && auth.startsWith("Bearer ")
+          ? verificarAcceso(auth.slice(7).trim())
+          : null;
+      if (!p)
+        return {
+          status: 401 as const,
+          body: errorEnvelope("SESION_INVALIDA", "Sesión expirada o inválida"),
+        };
+      const r = await new CambiarClaveUseCase().execute(
+        p.sub,
+        body.actual,
+        body.nueva,
+        request.cookies?.[NOMBRE_COOKIE_REFRESH] ?? null,
+      );
+      if (!r.ok) {
+        const status = r.error.code === "SESION_INVALIDA" ? (401 as const) : (400 as const);
+        return { status, body: errorEnvelope(r.error.code, r.error.message) };
+      }
+      return { status: 200 as const, body: { ok: true as const } };
     },
     sesion: async ({ request }) => {
       const auth = request.headers.authorization;

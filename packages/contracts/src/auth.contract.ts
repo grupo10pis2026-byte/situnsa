@@ -37,6 +37,12 @@ export const ActivarCuentaSchema = z.object({
   password: ClaveNuevaSchema,
 });
 
+/** Cambio de la clave propia estando dentro del sistema. */
+export const CambiarClaveSchema = z.object({
+  actual: z.string().min(1).max(128),
+  nueva: ClaveNuevaSchema,
+});
+
 export const SolicitarRestablecimientoSchema = z.object({
   identificador: z.string().min(2).max(255).describe("DNI, CUI o correo"),
 });
@@ -108,6 +114,17 @@ export const authContract = c.router({
     body: SolicitarRestablecimientoSchema,
     responses: { 202: z.object({ ok: z.literal(true) }) },
     summary: "Envía un enlace de restablecimiento (respuesta idéntica exista o no la cuenta)",
+  },
+  cambiarClave: {
+    method: "POST",
+    path: "/api/auth/cambiar-clave",
+    body: CambiarClaveSchema,
+    responses: {
+      200: z.object({ ok: z.literal(true) }),
+      400: ErrorEnvelopeSchema,
+      401: ErrorEnvelopeSchema,
+    },
+    summary: "Cambia la clave propia (exige la actual); cierra las demás sesiones",
   },
   sesion: {
     method: "GET",

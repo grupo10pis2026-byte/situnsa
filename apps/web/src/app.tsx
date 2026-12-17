@@ -43,6 +43,7 @@ import { TallerDetallePage } from "./routes/taller-detalle.js";
 import { TalleresPage } from "./routes/talleres-asesores.js";
 import { TallerEditarPage, TalleresNuevoPage } from "./routes/talleres-nuevo.js";
 import { TesistasPage } from "./routes/tesistas.js";
+import { UsuariosPage } from "./routes/usuarios.js";
 
 const rootRoute = createRootRoute();
 
@@ -111,6 +112,13 @@ const registroOficiosRoute = createRoute({
   beforeLoad: guard("/registro-oficios"),
   component: RegistroOficiosPage,
 });
+const usuariosRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/usuarios",
+  beforeLoad: guard("/usuarios"),
+  component: UsuariosPage,
+});
+
 const ayudaRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/ayuda",
@@ -304,6 +312,7 @@ const solicitudDetalleRoute = createRoute({
 });
 const routeTree = rootRoute.addChildren([
   ayudaRoute,
+  usuariosRoute,
   indexRoute,
   loginRoute,
   activarRoute,

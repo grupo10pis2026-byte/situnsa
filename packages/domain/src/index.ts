@@ -17,6 +17,7 @@ export * from "./expediente/seguimiento-catalogo.js";
 export * from "./expediente/specifications/expedito-para-sustentar.specification.js";
 export * from "./numeracion/registro-numeracion.js";
 export * from "./reportes/consejo-facultad.js";
+export * from "./seguridad/cuentas.js";
 export * from "./shared/domain-error.base.js";
 export * from "./shared/domain-event.base.js";
 export * from "./shared/result.js";

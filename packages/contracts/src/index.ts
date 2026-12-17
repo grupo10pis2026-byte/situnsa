@@ -25,6 +25,7 @@ import { solicitudesContract } from "./solicitudes.contract.js";
 import { tallerConfiguracionContract } from "./taller-configuracion.contract.js";
 import { talleresContract } from "./talleres.contract.js";
 import { tesistasContract } from "./tesistas.contract.js";
+import { usuariosContract } from "./usuarios.contract.js";
 
 const c = initContract();
 
@@ -58,6 +59,7 @@ export interface AppContract {
   asesores: typeof asesoresContract;
   autoridades: typeof autoridadesContract;
   tesistas: typeof tesistasContract;
+  usuarios: typeof usuariosContract;
   seguridad: typeof seguridadContract;
   seguimiento: typeof seguimientoContract;
   cierre: typeof cierreContract;
@@ -87,6 +89,7 @@ export const appContract: AppContract = c.router({
   asesores: asesoresContract,
   autoridades: autoridadesContract,
   tesistas: tesistasContract,
+  usuarios: usuariosContract,
   seguridad: seguridadContract,
   seguimiento: seguimientoContract,
   cierre: cierreContract,
@@ -131,3 +134,4 @@ export * from "./solicitudes.contract.js";
 export * from "./taller-configuracion.contract.js";
 export * from "./talleres.contract.js";
 export * from "./tesistas.contract.js";
+export * from "./usuarios.contract.js";
