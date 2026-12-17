@@ -49,6 +49,14 @@ services:
       AUTH_STUB: "0"
       NODE_ENV: production
       SEED_MODE: ${SEED_MODE:-demo}
+      # Cookie de refresco: vacío = Secure (producción). "false" solo si se sirve
+      # por HTTP sin certificado (si no, la sesión se pierde al recargar).
+      COOKIE_SECURE: ${COOKIE_SECURE:-}
+      # Proxies de confianza para la IP real del cliente (límite de peticiones y
+      # auditoría). loopback = el Nginx de este contenedor; añadir el proxy de
+      # entrada si lo hay, p. ej. "loopback,10.100.100.93".
+      TRUST_PROXY: ${TRUST_PROXY:-loopback}
+      RATE_LIMIT_MAX: ${RATE_LIMIT_MAX:-500}
       # Análisis documental: habilitado por defecto; admite direct o docker-queue.
       ANALISIS_DOCUMENTAL_ENABLED: ${ANALISIS_DOCUMENTAL_ENABLED:-1}
       PDF_EXTRACTOR_MODE: ${PDF_EXTRACTOR_MODE:-direct}

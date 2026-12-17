@@ -59,7 +59,19 @@ export function expiracionRefresh(desde: Date = new Date()): Date {
   return new Date(desde.getTime() + REFRESH_HORAS * 3_600_000);
 }
 
-/** Cookie HttpOnly SameSite=Strict 8h (Secure solo en prod/https). */
+/**
+ * `Secure` de la cookie de refresco. `COOKIE_SECURE=true|false` manda; si no
+ * está, solo en producción. `false` existe para despliegues internos sobre HTTP
+ * (IP sin certificado): con `Secure` el navegador descarta la cookie y la
+ * sesión se pierde al recargar. Con HTTPS debe quedar vacío o en `true`.
+ */
+export function cookieSegura(env: NodeJS.ProcessEnv = process.env): boolean {
+  if (env.COOKIE_SECURE === "true") return true;
+  if (env.COOKIE_SECURE === "false") return false;
+  return env.NODE_ENV === "production";
+}
+
+/** Cookie HttpOnly SameSite=Strict 8h (Secure según `cookieSegura`). */
 export function opcionesCookieRefresh(): {
   httpOnly: boolean;
   sameSite: "strict";
@@ -70,7 +82,7 @@ export function opcionesCookieRefresh(): {
   return {
     httpOnly: true,
     sameSite: "strict",
-    secure: process.env.NODE_ENV === "production",
+    secure: cookieSegura(),
     path: "/api/auth",
     maxAge: REFRESH_HORAS * 3_600,
   };

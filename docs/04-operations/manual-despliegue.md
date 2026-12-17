@@ -165,6 +165,8 @@ el sistema tiene hoy; los otros cuatro fallan en silencio.
 | Variable | Valor para la UNSA | Nota |
 |---|---|---|
 | `NODE_ENV` | `production` | Ya fijado en la imagen. Si no lo es, se acepta un secreto JWT de desarrollo y la cookie pierde `Secure` |
+| `COOKIE_SECURE` | vacío con HTTPS; `false` solo sobre HTTP plano | Vacío = `Secure` en producción. Sobre HTTP sin certificado la cookie `Secure` se descarta y F5 cierra la sesión (`sesiones.ts`, `cookieSegura`) |
+| `TRUST_PROXY` | `loopback,<IP del proxy de entrada>` | Sin él la API ve todo como `127.0.0.1`: un solo cupo de peticiones para todos y auditoría sin IP real. Nunca `true` (falsificable) |
 | `DATABASE_URL` | la del Postgres del contenedor | Sin ella el entrypoint aborta; la app suelta, en cambio, cae a un localhost inexistente **sin avisar** |
 | `DOCS_VOLUME_PATH` | `/var/data/titulacion-docs` | Debe estar bind-montada |
 | `DOCS_ENTREGA` | vacío (`accel`) con la topología de §1.2 | Con front y back separados de verdad: `stream` |
@@ -325,7 +327,7 @@ primer despliegue.
 |---|---|
 | B1 | No existe ningún artefacto de despliegue para dos hosts. El compose de producción es de **paridad local** (su cabecera lo dice) y `render.yaml` apunta a Render, no a un servidor propio |
 | B2 | `X-Accel-Redirect` exige Nginx y API en el mismo sistema de archivos |
-| B3 | Cookie de refresh con `SameSite=Strict` y `Secure` codificados a fuego: cross-origin no funciona y sobre HTTP plano no hay renovación de sesión |
+| B3 | Cookie de refresh con `SameSite=Strict`: cross-origin no funciona. *`Secure` ya es configurable con `COOKIE_SECURE` (sobre HTTP plano: `false`)* |
 | B4 | **No hay TLS en ninguna parte del repositorio.** Sin él, las contraseñas de login viajan en claro por la red interna |
 | B5 | Valores por defecto inseguros activos en el compose de producción (seed demo, secreto de ejemplo) |
 | B6 | **No hay procedimiento para crear el administrador real.** Con `SEED_MODE=base` no hay forma documentada de entrar al sistema |

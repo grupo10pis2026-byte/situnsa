@@ -6,6 +6,7 @@ import helmet from "@fastify/helmet";
 import multipart from "@fastify/multipart";
 import rateLimit from "@fastify/rate-limit";
 import Fastify from "fastify";
+import { proxiesConfiables } from "./config/proxy-confiable.js";
 import { manejarError, manejarNoEncontrado } from "./infra/http/manejador-errores.js";
 import { registerAsesoresRoutes } from "./modules/asesores/asesores.routes.js";
 import { registerAuthRoutes } from "./modules/auth/auth.routes.js";
@@ -40,7 +41,8 @@ import { registerTesistasRoutes } from "./modules/tesistas/tesistas.routes.js";
 const PORT = Number(process.env.PORT ?? 3001);
 
 export async function buildServer() {
-  const app = Fastify({ logger: true });
+  // TRUST_PROXY: IP real del cliente detrás de Nginx (límite de peticiones y auditoría).
+  const app = Fastify({ logger: true, trustProxy: proxiesConfiables(process.env.TRUST_PROXY) });
   await app.register(cors, {
     origin: true,
     credentials: true,

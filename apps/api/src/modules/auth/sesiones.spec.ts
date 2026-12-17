@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { hashearClaveTest, verificarClave } from "./hash.js";
 import {
+  cookieSegura,
   estaBloqueado,
   expiracionRefresh,
   firmarAcceso,
@@ -37,6 +38,23 @@ describe("sesiones JWT + refresh", () => {
   it("expira en 8h", () => {
     const desde = new Date("2026-01-01T00:00:00Z");
     expect(expiracionRefresh(desde).toISOString()).toBe("2026-01-01T08:00:00.000Z");
+  });
+});
+
+describe("cookie de refresco: Secure", () => {
+  it("por defecto solo en producción", () => {
+    expect(cookieSegura({ NODE_ENV: "production" })).toBe(true);
+    expect(cookieSegura({ NODE_ENV: "development" })).toBe(false);
+  });
+
+  it("COOKIE_SECURE manda sobre NODE_ENV (despliegue interno sobre HTTP)", () => {
+    expect(cookieSegura({ NODE_ENV: "production", COOKIE_SECURE: "false" })).toBe(false);
+    expect(cookieSegura({ NODE_ENV: "development", COOKIE_SECURE: "true" })).toBe(true);
+  });
+
+  it("valores vacíos o desconocidos no relajan la protección en producción", () => {
+    expect(cookieSegura({ NODE_ENV: "production", COOKIE_SECURE: "" })).toBe(true);
+    expect(cookieSegura({ NODE_ENV: "production", COOKIE_SECURE: "no" })).toBe(true);
   });
 });
 
