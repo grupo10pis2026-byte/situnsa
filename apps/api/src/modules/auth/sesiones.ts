@@ -90,13 +90,27 @@ export function opcionesCookieRefresh(): {
 
 export const NOMBRE_COOKIE_REFRESH = "pis_refresh";
 
-/** Lógica pura de bloqueo: 5 fallos → 15 min (S-FIPS). Testeable sin DB. */
+/**
+ * Bloqueo de cuenta por intentos fallidos: activo salvo `BLOQUEO_CUENTA=0`.
+ * En la entrega inicial (2026-12) se despliega apagado y se reactiva con
+ * `BLOQUEO_CUENTA=1` en el .env del servidor, sin cambiar código.
+ */
+export function bloqueoCuentaActivo(valor = process.env.BLOQUEO_CUENTA): boolean {
+  return valor?.trim() !== "0";
+}
+
+/**
+ * Lógica pura de bloqueo: 5 fallos → 15 min (S-FIPS). Testeable sin DB.
+ * Con el bloqueo apagado no acumula fallos, para que al reactivarlo ninguna
+ * cuenta quede bloqueada por intentos antiguos.
+ */
 export function proximoEstadoIntento(
   fallidosPrevios: number,
   exito: boolean,
   ahora: Date,
+  bloqueo: boolean = bloqueoCuentaActivo(),
 ): { fallidos: number; bloqueadoHasta: Date | null } {
-  if (exito) return { fallidos: 0, bloqueadoHasta: null };
+  if (exito || !bloqueo) return { fallidos: 0, bloqueadoHasta: null };
   const fallidos = fallidosPrevios + 1;
   if (fallidos >= MAX_INTENTOS) {
     return { fallidos: 0, bloqueadoHasta: new Date(ahora.getTime() + BLOQUEO_MINUTOS * 60_000) };
@@ -104,6 +118,11 @@ export function proximoEstadoIntento(
   return { fallidos, bloqueadoHasta: null };
 }
 
-export function estaBloqueado(bloqueadoHasta: Date | null, ahora: Date): boolean {
-  return bloqueadoHasta !== null && bloqueadoHasta.getTime() > ahora.getTime();
+/** Con el bloqueo apagado se ignoran también los bloqueos que ya existían. */
+export function estaBloqueado(
+  bloqueadoHasta: Date | null,
+  ahora: Date,
+  bloqueo: boolean = bloqueoCuentaActivo(),
+): boolean {
+  return bloqueo && bloqueadoHasta !== null && bloqueadoHasta.getTime() > ahora.getTime();
 }

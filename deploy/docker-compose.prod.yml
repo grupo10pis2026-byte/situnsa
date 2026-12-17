@@ -57,6 +57,9 @@ services:
       # entrada si lo hay, p. ej. "loopback,10.100.100.93".
       TRUST_PROXY: ${TRUST_PROXY:-loopback}
       RATE_LIMIT_MAX: ${RATE_LIMIT_MAX:-500}
+      # Bloqueo de 15 min tras 5 intentos fallidos: 1 = activo, 0 = apagado.
+      # Apagado en la entrega inicial; se reactiva con BLOQUEO_CUENTA=1 en el .env.
+      BLOQUEO_CUENTA: ${BLOQUEO_CUENTA:-0}
       # Análisis documental: habilitado por defecto; admite direct o docker-queue.
       ANALISIS_DOCUMENTAL_ENABLED: ${ANALISIS_DOCUMENTAL_ENABLED:-1}
       PDF_EXTRACTOR_MODE: ${PDF_EXTRACTOR_MODE:-direct}

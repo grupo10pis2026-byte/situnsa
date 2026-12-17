@@ -229,7 +229,8 @@ app.get<{ Params: { id: string } }>(url,
 ### 5.1 Autenticación
 
 - **Bearer JWT** de acceso (15 min, solo en memoria) y **refresh rotativo**
-  en cookie HttpOnly (8 h). Bloqueo tras 5 intentos fallidos durante 15 minutos.
+  en cookie HttpOnly (8 h). Bloqueo tras 5 intentos fallidos durante 15 minutos,
+  controlado por `BLOQUEO_CUENTA` (apagado en la entrega inicial; ver §8).
 - **Google OIDC** (`login-google.use-case.ts`): solo cuentas del dominio
   `GOOGLE_DOMINIO` (claim `hd` + correo) que ya existen y están activas. No crea
   cuentas. La web obtiene el Client ID de `GET /api/auth/google/config`.
@@ -360,6 +361,7 @@ producción las inyecta el orquestador (Render o Compose).
 | `INBOUND_EMAIL_ENABLED`, `IMAP_*` | Correo entrante opcional |
 | `ANALISIS_DOCUMENTAL_ENABLED`, `PDF_EXTRACTOR_MODE`, `PDF_SANDBOX_QUEUE`, `GEMINI_*` | Análisis documental experimental |
 | `RATE_LIMIT_MAX` | Límite de peticiones por minuto e IP (500 por defecto) |
+| `BLOQUEO_CUENTA` | `1` bloquea la cuenta 15 minutos tras 5 intentos fallidos; `0` lo apaga (no cuenta fallos e ignora bloqueos vigentes). Sin la variable queda activo; el instalador y `docker-compose.prod.yml` lo dejan en `0` en la entrega inicial |
 | `TRUST_PROXY` | Proxies de confianza para leer la IP real: lista de IPs, CIDR o nombres (`loopback`, `uniquelocal`). Ej.: `loopback,10.100.100.93`. Vacío = ninguno. No acepta `true` ni números |
 | `COOKIE_SECURE` | `true`/`false` fuerza el atributo `Secure` de la cookie de sesión. Vacío = según `NODE_ENV`. Con HTTP sin TLS: `false` |
 | `VITE_API_URL` | Vacío = mismo origen por el proxy `/api` (necesario para la cookie de sesión) |

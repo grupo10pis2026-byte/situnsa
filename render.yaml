@@ -27,6 +27,9 @@ services:
         value: "0"
       - key: NODE_ENV
         value: production
+      # Bloqueo de 15 min tras 5 intentos fallidos: apagado por ahora (1 = activo)
+      - key: BLOQUEO_CUENTA
+        value: "0"
       # Enlaces de los correos (activación, Mi Trámite): sin APP_URL la API
       # usa RENDER_EXTERNAL_URL, la URL pública que Render inyecta. Definir
       # APP_URL solo con un dominio propio.

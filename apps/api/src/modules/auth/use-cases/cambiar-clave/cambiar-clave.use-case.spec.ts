@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { hashearClaveTest } from "../../hash.js";
 import { hashRefresh } from "../../sesiones.js";
 import type { CuentaAuth, RepositorioCuentas } from "../repositorios.js";
@@ -57,6 +57,10 @@ function caso(cuenta: CuentaAuth = base) {
 }
 
 describe("CambiarClaveUseCase", () => {
+  // El bloqueo depende de BLOQUEO_CUENTA: se fija para no heredar el del shell.
+  beforeEach(() => vi.stubEnv("BLOQUEO_CUENTA", "1"));
+  afterEach(() => vi.unstubAllEnvs());
+
   it("guarda la clave nueva y conserva la sesión actual (por su hash)", async () => {
     const { uc, guardar } = caso();
     const r = await uc.execute("u1", "clave-actual1", "nueva-clave2", "refresh-actual");

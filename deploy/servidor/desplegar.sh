@@ -17,6 +17,8 @@
 #   PUERTO           puerto publicado: 80 | 8081 | 127.0.0.1:8081 (tras un proxy local)
 #   TRUST_PROXY      proxies de confianza (ver guía); por defecto loopback
 #   COOKIE_SECURE    true|false; por defecto según URL_PUBLICA (https → true)
+#   BLOQUEO_CUENTA   1 = bloquea 15 min tras 5 intentos fallidos; 0 = apagado
+#                    (por defecto 0 en la entrega inicial)
 #   RAMA / COMMIT    qué desplegar (rama demo por defecto)
 #   DIR / DATOS      código (~/situnsa) y datos (~/situnsa-datos)
 #   SERVICIOS_VIGILADOS  servicios ajenos que deben seguir activos (servidor compartido)
@@ -181,6 +183,12 @@ fijar PROD_APP_URL "$URL_PUBLICA"
 case "$URL_PUBLICA" in https://*) segura=true ;; *) segura=false ;; esac
 fijar COOKIE_SECURE "${COOKIE_SECURE:-$segura}"
 if [ -n "${TRUST_PROXY:-}" ]; then fijar TRUST_PROXY "$TRUST_PROXY"; else asegurar TRUST_PROXY "${TRUST_PROXY_DEFECTO:-loopback}"; fi
+if [ -n "${BLOQUEO_CUENTA:-}" ]; then
+  case "$BLOQUEO_CUENTA" in 0|1) ;; *) fallar "BLOQUEO_CUENTA debe ser 0 o 1." ;; esac
+  fijar BLOQUEO_CUENTA "$BLOQUEO_CUENTA"
+else
+  asegurar BLOQUEO_CUENTA 0
+fi
 asegurar POSTGRES_USER pis
 asegurar POSTGRES_DB pis_titulacion
 asegurar DOCKER_VOLUMES_PATH "$DATOS"

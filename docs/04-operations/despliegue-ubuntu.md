@@ -111,7 +111,7 @@ Desde **Sistema › Usuarios** la administración:
 - **registra al personal** (Administración, Secretaría o Decanato): la persona
   recibe por correo un enlace válido 72 horas para crear su clave;
 - **reenvía enlaces** de activación o de restablecimiento de clave;
-- **desbloquea** cuentas bloqueadas por 5 intentos fallidos;
+- **desbloquea** cuentas bloqueadas por 5 intentos fallidos (si el bloqueo está activo, §4.3);
 - **desactiva y reactiva** cuentas (se cierran sus sesiones al instante; nada se
   borra) y **cambia el rol** del personal.
 
@@ -121,6 +121,19 @@ cambios quedan en el log del API con el canal `auditoria-usuarios`.
 
 Cualquier usuario cambia su propia clave con **Mi clave** (bloque de la cuenta,
 abajo en el menú); al hacerlo se cierran sus sesiones en otros equipos.
+
+### 4.3 Bloqueo por intentos fallidos
+
+En esta entrega el bloqueo está **apagado** (`BLOQUEO_CUENTA=0` en
+`~/situnsa/.env`): un error al escribir la clave nunca bloquea la cuenta.
+Para activarlo (5 intentos fallidos → 15 minutos bloqueada, desbloqueo desde
+**Usuarios**):
+
+```bash
+BLOQUEO_CUENTA=1 bash ~/situnsa/deploy/servidor/desplegar.sh
+```
+
+Para volver a apagarlo, lo mismo con `BLOQUEO_CUENTA=0`.
 
 > Los enlaces de la página Usuarios salen **por correo**: sin SMTP (§5) solo
 > funciona `crear-cuenta.sh`.
