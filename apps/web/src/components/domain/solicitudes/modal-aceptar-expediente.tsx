@@ -215,7 +215,7 @@ export function ModalAceptarExpediente({
               Se creará el expediente formal con código definitivo{" "}
               <strong className="font-mono text-navy-950">{codigoConfirmado}</strong>.
             </li>
-            <li>Se inicializarán las 38 subetapas del flujo de titulación oficial.</li>
+            <li>Se inicializarán las 32 subetapas del flujo de titulación oficial.</li>
             <li>
               Se notificará por correo a los tesistas; las cuentas nuevas reciben un enlace de
               activación (no se envían contraseñas).
