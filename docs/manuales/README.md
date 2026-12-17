@@ -1,0 +1,39 @@
+# Manuales de SITUNSA
+
+Manuales de uso por rol y manual técnico del Sistema de Titulación de Segunda
+Especialidad (FIPS – UNSA). El Markdown de esta carpeta es la fuente; los PDF
+de `pdf/` se generan a partir de él.
+
+| Manual | Para quién | Markdown | PDF |
+|---|---|---|---|
+| Tesista | Postulantes y tesistas | [01-manual-tesista.md](01-manual-tesista.md) | [PDF](pdf/01-manual-tesista.pdf) |
+| Docente asesor y jurado | Asesores del Taller de Tesis y jurados | [02-manual-docente.md](02-manual-docente.md) | [PDF](pdf/02-manual-docente.pdf) |
+| Secretaría | Personal de la Unidad de Segunda Especialidad | [03-manual-secretaria.md](03-manual-secretaria.md) | [PDF](pdf/03-manual-secretaria.pdf) |
+| Administración del sistema | Administrador y Secretaría (formatos, oficios y decretos, configuración) | [04-manual-administracion.md](04-manual-administracion.md) | [PDF](pdf/04-manual-administracion.pdf) |
+| Técnico | Desarrolladores y TI | [05-manual-tecnico.md](05-manual-tecnico.md) | [PDF](pdf/05-manual-tecnico.pdf) |
+
+Versión 1.1 (16 de diciembre de 2026): los manuales de uso incluyen **capturas
+del sistema** (`img/<rol>/`) y cubren la página **Usuarios**, **Mi clave**, el
+**tutorial guiado** y la página **Ayuda**. El manual técnico añade la gestión de
+cuentas, `TRUST_PROXY`/`COOKIE_SECURE` y el instalador para Ubuntu.
+
+Las capturas se tomaron sobre una base con **datos ficticios** (seed demo),
+nunca con datos reales de estudiantes. Están en PNG de 256 colores para que el
+repositorio no crezca; al reemplazar una, conserve el nombre del archivo.
+
+Reemplazan al manual anterior (`docs/manual-de-usuario.html` y
+`docs/MANUAL_DE_USUARIO_SITUNSA.*`, de octubre de 2026), que no cubre el Taller
+de Tesis, el menú por secciones, los grupos de documentos ni los oficios y
+decretos.
+
+## Regenerar los PDF
+
+```bash
+python3 docs/manuales/generar-pdf.py
+```
+
+Requiere Python 3 con el paquete `markdown` y el Chromium de Playwright
+(`pnpm --filter pis-e2e exec playwright install chromium`).
+
+Cuando cambie una pantalla, actualice el Markdown del manual afectado en el
+mismo PR y vuelva a generar el PDF.

@@ -1,0 +1,142 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 640" width="960" height="640" font-family="Liberation Sans, Arial, Helvetica, sans-serif">
+  <defs>
+    <marker id="f" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#1d4f91"/>
+    </marker>
+    <marker id="fg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#7b8794"/>
+    </marker>
+    <style>
+      .t { font-size: 15px; font-weight: bold; fill: #0f2a4a; }
+      .tb { font-size: 15px; font-weight: bold; fill: #ffffff; }
+      .s { font-size: 11.5px; fill: #3e4c59; }
+      .sb { font-size: 11.5px; fill: #c7d3e3; }
+      .l { font-size: 13px; font-weight: bold; fill: #0f2a4a; }
+      .ls { font-size: 11.5px; fill: #3e4c59; }
+      .e { font-size: 11px; fill: #1d4f91; font-weight: bold; paint-order: stroke; stroke: #ffffff; stroke-width: 5px; stroke-linejoin: round; }
+      .eg { font-size: 11px; fill: #616e7c; font-style: italic; }
+      .caja { fill: #e8eef5; stroke: #9fb3c8; stroke-width: 1.2; }
+      .capa { fill: #ffffff; stroke: #9fb3c8; stroke-width: 1.2; }
+      .ext { fill: #f6f8fb; stroke: #9fb3c8; stroke-width: 1.2; }
+      .flecha { stroke: #1d4f91; stroke-width: 2; fill: none; marker-end: url(#f); }
+      .flechag { stroke: #7b8794; stroke-width: 1.6; fill: none; stroke-dasharray: 5 4; marker-end: url(#fg); }
+    </style>
+  </defs>
+
+  <rect width="960" height="640" fill="#ffffff"/>
+
+  <!-- ===== Columna 1: usuarios y navegador ===== -->
+  <text x="20" y="28" class="l">Clientes</text>
+
+  <rect x="20" y="70" width="180" height="106" rx="10" fill="#0f2a4a"/>
+  <text x="36" y="100" class="tb">Navegador</text>
+  <text x="36" y="122" class="sb">SPA React 19 + Vite</text>
+  <text x="36" y="140" class="sb">TanStack Router / Query</text>
+  <text x="36" y="158" class="sb">Token JWT en memoria</text>
+
+  <rect x="20" y="214" width="180" height="214" rx="10" class="ext"/>
+  <text x="36" y="240" class="t">Usuarios</text>
+  <text x="36" y="266" class="l">Postulante</text>
+  <text x="36" y="282" class="ls">Mesa de Partes pública</text>
+  <text x="36" y="308" class="l">Tesista</text>
+  <text x="36" y="324" class="ls">Mi Trámite · Mi Taller</text>
+  <text x="36" y="350" class="l">Docente</text>
+  <text x="36" y="366" class="ls">Asesor y jurado</text>
+  <text x="36" y="392" class="l">Secretaría / Admin.</text>
+  <text x="36" y="408" class="ls">Trámite · Taller · Sistema</text>
+  <path d="M110,214 L110,180" class="flecha"/>
+
+  <!-- ===== Columna 2: servidor ===== -->
+  <text x="236" y="28" class="l">Servidor de aplicación</text>
+  <rect x="230" y="40" width="430" height="560" rx="14" fill="none" stroke="#0f2a4a" stroke-width="1.5" stroke-dasharray="7 5"/>
+  <text x="246" y="62" class="eg">Contenedor «web» (deploy/Dockerfile.render)</text>
+
+  <!-- Nginx -->
+  <rect x="260" y="74" width="370" height="84" rx="10" class="caja"/>
+  <text x="278" y="100" class="t">Nginx</text>
+  <text x="278" y="120" class="s">Sirve la SPA (archivos estáticos)</text>
+  <text x="278" y="137" class="s">Proxy inverso de /api/ hacia la API</text>
+  <text x="278" y="154" class="s">Entrega interna de archivos /protected-files/</text>
+
+  <path d="M200,112 L258,112" class="flecha"/>
+  <text x="202" y="104" class="e">HTTPS</text>
+
+  <!-- API -->
+  <rect x="260" y="196" width="370" height="392" rx="10" class="caja"/>
+  <text x="278" y="222" class="t">API Fastify (Node.js)</text>
+  <path d="M445,158 L445,194" class="flecha"/>
+  <text x="452" y="182" class="e">/api/*</text>
+
+  <rect x="282" y="236" width="326" height="52" rx="8" class="capa"/>
+  <text x="298" y="258" class="l">1 · Transporte</text>
+  <text x="298" y="277" class="ls">*.routes.ts · ts-rest + Zod (packages/contracts)</text>
+
+  <rect x="282" y="304" width="326" height="52" rx="8" class="capa"/>
+  <text x="298" y="326" class="l">2 · Use cases</text>
+  <text x="298" y="345" class="ls">Result + Unit of Work · autorizar() (RBAC + alcance)</text>
+
+  <rect x="282" y="372" width="326" height="52" rx="8" class="capa"/>
+  <text x="298" y="394" class="l">3 · Dominio  @pis/domain</text>
+  <text x="298" y="413" class="ls">FSM · reglas de avance · plazos · hash chain</text>
+
+  <rect x="282" y="440" width="326" height="52" rx="8" class="capa"/>
+  <text x="298" y="462" class="l">4 · Persistencia e infraestructura</text>
+  <text x="298" y="481" class="ls">Drizzle · almacenamiento · DOCX · correo · XLSX</text>
+
+  <rect x="282" y="508" width="326" height="60" rx="8" class="capa" stroke-dasharray="4 3"/>
+  <text x="298" y="530" class="l">Workers en segundo plano (pg-boss)</text>
+  <text x="298" y="548" class="ls">correos · recordatorios · estados-taller</text>
+  <text x="298" y="563" class="ls">sync-drive · inbound-email · revisión documental</text>
+
+  <path d="M445,288 L445,302" class="flecha"/>
+  <path d="M445,356 L445,370" class="flecha"/>
+  <path d="M445,424 L445,438" class="flecha"/>
+
+  <!-- ===== Columna 3: servicios ===== -->
+  <text x="700" y="28" class="l">Datos y servicios</text>
+
+  <rect x="700" y="74" width="240" height="84" rx="10" class="caja"/>
+  <text x="716" y="100" class="t">Disco de documentos</text>
+  <text x="716" y="120" class="s">DOCS_VOLUME_PATH</text>
+  <text x="716" y="137" class="s">PDF cargados y formatos generados</text>
+
+  <path d="M630,112 L698,112" class="flecha"/>
+  <text x="667" y="104" class="e">X-Accel</text>
+
+  <path d="M630,206 L780,206 L780,160" class="flecha"/>
+  <text x="667" y="198" class="e">escribe archivos</text>
+
+  <rect x="700" y="226" width="240" height="104" rx="10" fill="#0f2a4a"/>
+  <text x="716" y="254" class="tb">PostgreSQL 16</text>
+  <text x="716" y="276" class="sb">Datos del trámite y del taller</text>
+  <text x="716" y="294" class="sb">Colas pg-boss (esquema pgboss)</text>
+  <text x="716" y="312" class="sb">Auditoría con cadena SHA-256</text>
+
+  <path d="M630,278 L698,278" class="flecha"/>
+  <text x="667" y="270" class="e">SQL</text>
+
+  <rect x="700" y="350" width="240" height="64" rx="10" class="caja"/>
+  <text x="716" y="376" class="t">Gotenberg 8</text>
+  <text x="716" y="396" class="s">Convierte DOCX a PDF (LibreOffice)</text>
+  <path d="M630,382 L698,382" class="flecha"/>
+  <text x="667" y="374" class="e">HTTP</text>
+
+  <rect x="700" y="434" width="240" height="64" rx="10" class="caja"/>
+  <text x="716" y="460" class="t">Servidor SMTP</text>
+  <text x="716" y="480" class="s">Correo institucional (dev: Mailpit)</text>
+  <path d="M630,466 L698,466" class="flecha"/>
+  <text x="667" y="458" class="e">SMTP</text>
+
+  <rect x="700" y="518" width="240" height="82" rx="10" class="ext" stroke-dasharray="5 4"/>
+  <text x="716" y="542" class="t">Google (opcional)</text>
+  <text x="716" y="562" class="s">OIDC: ingreso @unsa.edu.pe</text>
+  <text x="716" y="579" class="s">Drive: respaldo de documentos</text>
+  <text x="716" y="596" class="s">IMAP: correo entrante</text>
+  <path d="M630,556 L698,556" class="flechag"/>
+
+  <!-- Leyenda -->
+  <path d="M20,624 L60,624" class="flecha"/>
+  <text x="68" y="628" class="ls">Comunicación principal</text>
+  <path d="M230,624 L270,624" class="flechag"/>
+  <text x="278" y="628" class="ls">Opcional (se activa por variables de entorno)</text>
+</svg>
