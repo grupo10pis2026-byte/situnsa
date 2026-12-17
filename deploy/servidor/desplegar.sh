@@ -78,8 +78,11 @@ PUERTO_NUM="${PUERTO##*:}"
 [[ "$PUERTO_NUM" =~ ^[0-9]+$ ]] || fallar "PUERTO inválido: '$PUERTO' (80, 8081 o 127.0.0.1:8081)."
 URL_PUBLICA="${URL_PUBLICA:-$(leer_env PROD_APP_URL)}"
 if [ -z "$URL_PUBLICA" ]; then
-  ip=$(hostname -I | awk '{print $1}')
-  URL_PUBLICA="http://${ip}$([ "$PUERTO_NUM" = 80 ] || echo ":$PUERTO_NUM")"
+  # IP con la que el servidor sale a la red (iproute2); si no, la primera de hostname -I.
+  ip_srv=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for (i = 1; i < NF; i++) if ($i == "src") print $(i + 1)}' || true)
+  [ -n "$ip_srv" ] || ip_srv=$(hostname -I 2>/dev/null | awk '{print $1}' || true)
+  [ -n "$ip_srv" ] || fallar "no se pudo averiguar la IP del servidor: indicar URL_PUBLICA=http://<ip-o-dominio>."
+  URL_PUBLICA="http://${ip_srv}$([ "$PUERTO_NUM" = 80 ] || echo ":$PUERTO_NUM")"
 fi
 URL_PUBLICA="${URL_PUBLICA%/}"
 case "$URL_PUBLICA" in http://*|https://*) ;; *) fallar "URL_PUBLICA debe empezar por http:// o https://" ;; esac
