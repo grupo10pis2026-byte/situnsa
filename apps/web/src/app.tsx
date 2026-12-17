@@ -16,6 +16,7 @@ import { AsesorPage } from "./routes/asesor.js";
 import { AsesorPerfilPage } from "./routes/asesor-perfil.js";
 import { AsesorTallerPage } from "./routes/asesor-taller.js";
 import { AutoridadesPage } from "./routes/autoridades.js";
+import { AyudaPage } from "./routes/ayuda.js";
 import { ConfiguracionPage } from "./routes/configuracion.js";
 import { EncuestaPage, EncuestasResultadosPage } from "./routes/encuesta.js";
 import { ExpedienteDetallePage } from "./routes/expedientes.$id.js";
@@ -109,6 +110,12 @@ const registroOficiosRoute = createRoute({
   path: "/registro-oficios",
   beforeLoad: guard("/registro-oficios"),
   component: RegistroOficiosPage,
+});
+const ayudaRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/ayuda",
+  beforeLoad: guard("/ayuda"),
+  component: AyudaPage,
 });
 const adminRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -296,6 +303,7 @@ const solicitudDetalleRoute = createRoute({
   component: SolicitudDetallePage,
 });
 const routeTree = rootRoute.addChildren([
+  ayudaRoute,
   indexRoute,
   loginRoute,
   activarRoute,

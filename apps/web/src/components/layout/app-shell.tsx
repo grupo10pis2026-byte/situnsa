@@ -10,6 +10,7 @@ import {
   Hash,
   Inbox,
   LayoutList,
+  LifeBuoy,
   LogOut,
   Menu,
   MessageSquareHeart,
@@ -21,11 +22,13 @@ import {
   X,
 } from "lucide-react";
 import type { ReactNode } from "react";
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import { esAdministrador } from "../../api/guard.js";
 import { useSession } from "../../api/session.js";
 import { cn } from "../../utils/cn.js";
 import { CampanaNotificaciones } from "../domain/campana-notificaciones.js";
+import { ANCLA, type Ancla } from "../domain/tutorial/pasos-administracion.js";
+import { ProveedorTutorial, useTutorial } from "../domain/tutorial/tutorial.js";
 import { BuscadorGlobal } from "./buscador-global.js";
 
 interface Item {
@@ -37,6 +40,8 @@ interface Item {
 /** Sección del menú del personal (título + opciones). */
 interface Seccion {
   titulo: string;
+  /** Elemento que resalta el tutorial de la administración. */
+  ancla?: Ancla;
   items: Item[];
 }
 
@@ -78,6 +83,7 @@ function navPorRol(rol: string | undefined): Seccion[] {
   return [
     {
       titulo: "Trámite",
+      ancla: ANCLA.tramite,
       items: [
         { to: "/solicitudes", etiqueta: "Bandeja de solicitudes", icono: <Inbox size={18} /> },
         { to: "/admin", etiqueta: "Expedientes", icono: <LayoutList size={18} /> },
@@ -90,6 +96,7 @@ function navPorRol(rol: string | undefined): Seccion[] {
     },
     {
       titulo: "Taller de tesis",
+      ancla: ANCLA.taller,
       items: [
         { to: "/talleres", etiqueta: "Talleres", icono: <BookOpen size={18} /> },
         { to: "/pagos-taller", etiqueta: "Pagos", icono: <Wallet size={18} /> },
@@ -107,6 +114,7 @@ function navPorRol(rol: string | undefined): Seccion[] {
     },
     {
       titulo: "Padrones",
+      ancla: ANCLA.padrones,
       items: [
         { to: "/tesistas", etiqueta: "Tesistas", icono: <GraduationCap size={18} /> },
         { to: "/autoridades", etiqueta: "Autoridades", icono: <Users size={18} /> },
@@ -116,6 +124,7 @@ function navPorRol(rol: string | undefined): Seccion[] {
       ? [
           {
             titulo: "Documentos",
+            ancla: ANCLA.documentos,
             items: [
               {
                 to: "/registro-oficios",
@@ -133,9 +142,16 @@ function navPorRol(rol: string | undefined): Seccion[] {
           // HU-0052: el proceso configurable es solo de administración del sistema.
           {
             titulo: "Sistema",
+            ancla: ANCLA.sistema,
             items: [
               { to: "/configuracion", etiqueta: "Configuración", icono: <Settings2 size={18} /> },
             ],
+          },
+          // Tutorial guiado y guía de uso de la administración.
+          {
+            titulo: "Ayuda",
+            ancla: ANCLA.ayuda,
+            items: [{ to: "/ayuda", etiqueta: "Ayuda y tutorial", icono: <LifeBuoy size={18} /> }],
           },
         ]
       : []),
@@ -181,15 +197,10 @@ export function AppShell({ children, activo }: { children: ReactNode; activo: st
   return <Marco activo={activo}>{children}</Marco>;
 }
 
-function Marco({ children, activo }: { children: ReactNode; activo: string }) {
-  const { sesion, salir } = useSession();
-  const [plegadas, alternarSeccion] = usePlegadas();
-  const navigate = useNavigate();
-  const [colapsado, setColapsado] = useState(
-    () => localStorage.getItem("pis-sidebar") === "colapsado",
-  );
-  const [abierto, setAbierto] = useState(false);
+type SesionActiva = NonNullable<ReturnType<typeof useSession>["sesion"]>;
 
+function Marco({ children, activo }: { children: ReactNode; activo: string }) {
+  const { sesion } = useSession();
   if (!sesion) {
     return (
       <main className="mx-auto max-w-md p-8 text-center">
@@ -200,6 +211,37 @@ function Marco({ children, activo }: { children: ReactNode; activo: string }) {
       </main>
     );
   }
+  return (
+    <ProveedorTutorial dni={sesion.dni} rol={sesion.rol}>
+      <MarcoConSesion activo={activo} sesion={sesion}>
+        {children}
+      </MarcoConSesion>
+    </ProveedorTutorial>
+  );
+}
+
+function MarcoConSesion({
+  children,
+  activo,
+  sesion,
+}: {
+  children: ReactNode;
+  activo: string;
+  sesion: SesionActiva;
+}) {
+  const { salir } = useSession();
+  const tutorial = useTutorial();
+  const [plegadas, alternarSeccion] = usePlegadas();
+  const navigate = useNavigate();
+  const [colapsado, setColapsado] = useState(
+    () => localStorage.getItem("pis-sidebar") === "colapsado",
+  );
+  const [abierto, setAbierto] = useState(false);
+
+  // En móvil el menú es un cajón oculto: el tutorial lo abre para mostrarlo.
+  useEffect(() => {
+    setAbierto(tutorial.activo && window.matchMedia("(max-width: 767px)").matches);
+  }, [tutorial.activo]);
 
   function alternar(): void {
     setColapsado((v) => {
@@ -265,16 +307,21 @@ function Marco({ children, activo }: { children: ReactNode; activo: string }) {
             <X size={18} />
           </button>
         </div>
-        <div className={cn("px-2 pt-2", colapsado && "md:hidden")}>
+        <div className={cn("px-2 pt-2", colapsado && "md:hidden")} data-tutorial={ANCLA.buscador}>
           <BuscadorGlobal />
         </div>
         <nav className="flex flex-1 flex-col gap-1 overflow-y-auto p-2" aria-label="Menú principal">
           {secciones.map((sec) => {
             const contieneActivo = sec.items.some((i) => i.to === activo);
-            // La sección de la página actual siempre queda abierta.
-            const abiertaSec = !sec.titulo || contieneActivo || !plegadas.has(sec.titulo);
+            // La sección de la página actual siempre queda abierta (y todas durante el tutorial).
+            const abiertaSec =
+              tutorial.activo || !sec.titulo || contieneActivo || !plegadas.has(sec.titulo);
             return (
-              <div key={sec.titulo || "principal"} className="flex flex-col gap-1">
+              <div
+                className="flex flex-col gap-1"
+                data-tutorial={sec.ancla}
+                key={sec.titulo || "principal"}
+              >
                 {sec.titulo && (
                   <>
                     <button
@@ -337,6 +384,7 @@ function Marco({ children, activo }: { children: ReactNode; activo: string }) {
         </nav>
         <div
           className={cn("border-t border-white/10 p-3", colapsado && "md:hidden")}
+          data-tutorial={ANCLA.cuenta}
           title={`${sesion.nombres} · DNI ${sesion.dni}`}
         >
           <div className="flex items-center gap-2.5">
@@ -375,7 +423,7 @@ function Marco({ children, activo }: { children: ReactNode; activo: string }) {
             <Menu size={20} />
           </button>
           <p className="truncate text-sm font-bold text-navy-950">SITUNSA · FIPS</p>
-          <span className="ml-auto">
+          <span className="ml-auto" data-tutorial={ANCLA.notificaciones}>
             <CampanaNotificaciones />
           </span>
           <span
@@ -396,7 +444,9 @@ function Marco({ children, activo }: { children: ReactNode; activo: string }) {
         </div>
         {/* Desktop: la campana de notificaciones arriba a la derecha. */}
         <div className="sticky top-0 z-30 hidden items-center justify-end border-b border-slate-200 bg-white/90 px-6 py-1.5 backdrop-blur md:flex print:hidden">
-          <CampanaNotificaciones />
+          <span data-tutorial={ANCLA.notificaciones}>
+            <CampanaNotificaciones />
+          </span>
         </div>
         <div className="mx-auto max-w-6xl space-y-4 p-4 md:p-6">
           <DentroDeShell.Provider value={true}>{children}</DentroDeShell.Provider>

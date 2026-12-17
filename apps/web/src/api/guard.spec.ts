@@ -2,6 +2,12 @@ import { describe, expect, it } from "vitest";
 import { esStaff, redirigirSiNoPuede } from "./guard.js";
 
 describe("redirigirSiNoPuede", () => {
+  it("Ayuda y tutorial: solo la administración", () => {
+    expect(redirigirSiNoPuede("ADMIN_FIPS", "/ayuda")).toBeNull();
+    expect(redirigirSiNoPuede("SECRETARIA", "/ayuda")).toBeNull();
+    expect(redirigirSiNoPuede("TESISTA", "/ayuda")).toBe("/mi-tramite");
+    expect(redirigirSiNoPuede(null, "/ayuda")).toBe("/login");
+  });
   it("sin sesión → /login en rutas protegidas", () => {
     expect(redirigirSiNoPuede(null, "/admin")).toBe("/login");
     expect(redirigirSiNoPuede(null, "/expedientes/abc")).toBe("/login");

@@ -26,6 +26,7 @@ const PUBLICAS = new Set(["/", "/login", "/activar", "/restablecer", "/mesa-de-p
 /** Ruta → roles legacy permitidos (`*` = cualquier autenticado). */
 const REGLAS: Array<{ prefijo: string; roles: Set<string> | "*" }> = [
   { prefijo: "/configuracion", roles: ADMIN },
+  { prefijo: "/ayuda", roles: ADMIN },
   { prefijo: "/admin", roles: STAFF },
   { prefijo: "/formatos", roles: ADMIN },
   { prefijo: "/grupos-documentos", roles: ADMIN },
