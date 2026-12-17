@@ -124,6 +124,16 @@ make restore SELLO=20261005T070000Z   # restaura y verifica la cadena de custodi
 El e2e de API crea datos: ejecútalo sobre el seed demo de dev o de
 `prod-local`, nunca contra producción.
 
+## Despliegue en un servidor
+
+Ubuntu Server + Docker, con un solo comando y datos reales (`SEED_MODE=base`):
+[`docs/04-operations/despliegue-ubuntu.md`](docs/04-operations/despliegue-ubuntu.md).
+
+```bash
+SEED_MODE=base URL_PUBLICA=http://<ip-o-dominio> bash deploy/servidor/desplegar.sh
+bash ~/situnsa/deploy/servidor/crear-cuenta.sh     # cuenta de administración
+```
+
 ## Estructura
 
 ```text

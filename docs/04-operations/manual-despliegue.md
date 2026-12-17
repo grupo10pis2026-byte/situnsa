@@ -1,5 +1,9 @@
 # Manual de despliegue — SITUNSA en infraestructura UNSA
 
+> **Procedimiento paso a paso:** [`despliegue-ubuntu.md`](despliegue-ubuntu.md)
+> (instalador `deploy/servidor/desplegar.sh`). Este documento es el análisis de
+> fondo: topología, brechas y decisiones.
+
 **Destinatario:** quien ejecuta el despliegue en los servidores de la FIPS.
 **Estado:** redactado y verificado contra el entorno de paridad local
 (`make prod-local`). **No ejecutado todavía en los servidores de la UNSA**:

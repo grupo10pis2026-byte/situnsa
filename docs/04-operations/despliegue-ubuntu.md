@@ -1,0 +1,314 @@
+# Despliegue de SITUNSA en Ubuntu Server
+
+Guía para instalar, poner en marcha y mantener SITUNSA en un servidor Ubuntu.
+Todo corre en Docker: el servidor no necesita Node, pnpm ni `make`.
+
+| Pieza | Dónde |
+|---|---|
+| Instalador | `deploy/servidor/desplegar.sh` |
+| Alta de cuentas del personal | `deploy/servidor/crear-cuenta.sh` |
+| Código desplegado | `~/situnsa` (rama `demo`) |
+| Configuración y secretos | `~/situnsa/.env` (permisos 600) |
+| Datos (base de datos y documentos) | `~/situnsa-datos/` |
+| Respaldos diarios | `~/situnsa-datos/backups/` |
+| Registro de despliegues | `~/situnsa-despliegues.log` |
+
+Contenedores (proyecto Compose `grupo10-local`): `web` (Nginx + SPA + API),
+`postgres` (PostgreSQL 16, sin puerto al exterior), `gotenberg` (Word → PDF) y
+`backup` (respaldo diario).
+
+---
+
+## 1. Requisitos
+
+| Recurso | Mínimo |
+|---|---|
+| Sistema | Ubuntu Server 22.04 o 24.04 |
+| CPU / RAM | 2 vCPU / 4 GB (la compilación es lo más exigente) |
+| Disco | 10 GB libres para Docker (imágenes y compilación) + lo que ocupen los documentos |
+| Red | Salida a GitHub, Docker Hub y el registro npm durante la instalación |
+| Puerto | 80 libre, u otro (§6) |
+| Usuario | Una cuenta normal con `sudo` (el instalador no usa `sudo`) |
+
+## 2. Instalar Docker
+
+```bash
+sudo apt-get update
+sudo apt-get install -y docker.io docker-compose-v2 git curl
+sudo usermod -aG docker "$USER"
+exit            # cerrar la sesión SSH y volver a entrar para que cuente el grupo
+docker run --rm hello-world && docker compose version
+```
+
+> Si Docker está instalado por **snap**, el grupo `docker` no existe: crearlo con
+> `sudo addgroup --system docker`, añadir el usuario, reiniciar con
+> `sudo snap restart docker` y volver a entrar. El snap solo monta carpetas dentro
+> de `$HOME`, por eso los datos van en `~/situnsa-datos`.
+
+## 3. Primer despliegue
+
+### 3.1 Decidir el tipo de datos (`SEED_MODE`)
+
+| | `base` — **despliegue real** | `demo` — solo presentaciones |
+|---|---|---|
+| Qué crea | Catálogos institucionales: programas, roles y permisos, etapas del trámite, feriados, plan del Taller | Lo mismo más usuarios y expedientes **ficticios** |
+| Usuarios | **Ninguno**: se crean con `crear-cuenta.sh` (§4) | 9 cuentas de prueba con una clave común (`DEMO_PASSWORD`, 12+ caracteres) |
+
+Para una entrega usar siempre **`base`**. Pasar después de `demo` a `base` no
+borra los datos ficticios: habría que empezar con una base limpia (§8.4).
+
+### 3.2 Ejecutar
+
+```bash
+curl -fsSLo ~/desplegar.sh https://raw.githubusercontent.com/grupo10pis2026-byte/situnsa/demo/deploy/servidor/desplegar.sh
+SEED_MODE=base URL_PUBLICA=http://<ip-o-dominio> bash ~/desplegar.sh
+```
+
+Si el repositorio es privado, clonarlo primero (`git clone … ~/situnsa`) y
+ejecutar `bash ~/situnsa/deploy/servidor/desplegar.sh` con las mismas variables.
+
+`URL_PUBLICA` es la dirección con la que entran los usuarios y la que llevan los
+enlaces de los correos. Sin ella se usa `http://<IP del servidor>`.
+
+El script, en 8 pasos: comprueba Docker y el espacio; clona el código; comprueba
+que el puerto esté libre; crea el `.env` con secretos aleatorios (nunca los
+cambia después); prepara `~/situnsa-datos`; compila y arranca; espera a la API y
+verifica la cadena de custodia; y programa el respaldo diario (02:00 de Perú).
+Termina así:
+
+```
+HEALTH OK (HTTP 200) tras N intento(s)
+✔ Cadena de custodia íntegra: 0 expediente(s), 0 evento(s)
+  registros de prueba (seed demo): 0 · usuarios activos con clave: 0
+SIGUIENTE PASO: no hay ningún usuario con clave. Crear el administrador: …
+=== DESPLIEGUE TERMINADO: <commit> -> http://<ip-o-dominio>/ ===
+```
+
+**Guardar una copia del `.env`** en un gestor de contraseñas: sin `JWT_SECRET`
+ni `POSTGRES_PASSWORD` no se pueden recuperar los datos en otro servidor.
+
+## 4. Cuentas del personal
+
+```bash
+bash ~/situnsa/deploy/servidor/crear-cuenta.sh                  # administrador
+ROL=SECRETARIA bash ~/situnsa/deploy/servidor/crear-cuenta.sh   # Secretaría
+```
+
+Pide DNI, correo, nombres, apellidos y clave (mínimo 12 caracteres; no se muestra
+ni queda en el historial). Las dos cuentas tienen los mismos permisos de
+administración.
+
+En su **primer acceso** la administración ve un **tutorial guiado** que recorre
+cada sección del menú. Se puede omitir y repetir desde **Ayuda** en el menú, que
+contiene además la guía por escrito y preguntas frecuentes.
+
+Tesistas y asesores **no** se crean aquí: el sistema les crea la cuenta (al
+aceptar u observar una solicitud o al registrar un asesor) y les envía un enlace
+de activación **por correo** (§5).
+
+## 5. Correo (SMTP)
+
+**Sin correo, tesistas y asesores no pueden obtener su clave**, ni nadie puede
+recuperar la suya: los mensajes solo se escriben en el log. Es imprescindible
+para el uso real.
+
+Editar `~/situnsa/.env`:
+
+| Opción | Variables |
+|---|---|
+| Servidor de correo institucional | `SMTP_HOST=<servidor>` `SMTP_PORT=587` `SMTP_USER=…` `SMTP_PASS=…` `MAIL_FROM=<remitente autorizado>` |
+| Cuenta Google Workspace con contraseña de aplicación | `SMTP_HOST=smtp.gmail.com` `SMTP_PORT=465` `SMTP_SECURE=true` `SMTP_USER=cuenta@unsa.edu.pe` `SMTP_PASS=<16 caracteres>` `MAIL_FROM=` |
+
+Aplicar y probar:
+
+```bash
+cd ~/situnsa && DC="docker compose --env-file .env -f deploy/docker-compose.prod.yml"
+$DC up -d                       # unos segundos sin servicio
+```
+
+Probar con «¿Primera vez u olvidaste tu clave?» en la pantalla de inicio de
+sesión: el correo debe llegar. Si no, `$DC logs --tail=50 web | grep -i correo`.
+
+## 6. Forma de acceso
+
+El instalador deja estas variables en el `.env`; pasarlas al script las cambia.
+
+### 6.1 Directo por HTTP (lo más simple)
+
+`PUERTO=80`, `URL_PUBLICA=http://<ip-o-dominio>`. Las claves viajan sin cifrar por
+la red: aceptable solo en una red interna.
+
+### 6.2 HTTPS en el mismo servidor (recomendado con dominio)
+
+Un Nginx del sistema termina TLS y reenvía a SITUNSA, que escucha solo en local:
+
+```bash
+sudo apt-get install -y nginx certbot python3-certbot-nginx
+PUERTO=127.0.0.1:8081 URL_PUBLICA=https://titulacion.ejemplo.edu.pe \
+  TRUST_PROXY="loopback,172.16.0.0/12" bash ~/situnsa/deploy/servidor/desplegar.sh
+```
+
+`/etc/nginx/sites-available/situnsa`:
+
+```nginx
+server {
+    listen 80;
+    server_name titulacion.ejemplo.edu.pe;
+    client_max_body_size 64m;
+    location / {
+        proxy_pass http://127.0.0.1:8081;
+        proxy_http_version 1.1;
+        proxy_set_header Host              $host;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 300s;
+        proxy_buffering off;
+    }
+}
+```
+
+```bash
+sudo ln -s /etc/nginx/sites-available/situnsa /etc/nginx/sites-enabled/
+sudo rm -f /etc/nginx/sites-enabled/default
+sudo nginx -t && sudo systemctl reload nginx
+sudo certbot --nginx -d titulacion.ejemplo.edu.pe   # añade el 443 y la redirección
+```
+
+Con `URL_PUBLICA` en `https://` el script pone `COOKIE_SECURE=true`.
+`172.16.0.0/12` es la red interna de Docker por la que llega el Nginx del sistema.
+
+### 6.3 Detrás de un proxy en otra máquina
+
+`PUERTO=8081 TRUST_PROXY="loopback,<IP del proxy>" URL_PUBLICA=<URL del proxy>`.
+El proxy debe enviar `X-Forwarded-For` y aceptar cuerpos de 64 MB
+(`client_max_body_size 64m`). Es el caso del despliegue FIPS (`.93` → `.92`).
+
+> **`TRUST_PROXY`** indica qué máquinas pueden informar la IP real del usuario.
+> Si está mal, todos comparten el mismo límite de peticiones (errores `429` cuando
+> muchos entran a la vez) y la auditoría registra la IP del proxy. Comprobar tras
+> entrar desde un navegador: `$DC logs --since 5m web | grep -o '"remoteAddress":"[^"]*"' | sort | uniq -c`
+> debe mostrar las IP de los usuarios (`127.0.0.1` es el control de salud). Nunca
+> `TRUST_PROXY=true`.
+
+### 6.4 Cortafuegos
+
+Docker publica sus puertos por encima de `ufw`: una regla `ufw deny 8081` **no**
+los cierra. Para que solo entre el proxy usar `PUERTO=127.0.0.1:…` (§6.2) o la
+cadena `DOCKER-USER` de iptables.
+
+## 7. Verificación
+
+Desde un navegador, con la cuenta de administración:
+
+| # | Prueba | Esperado |
+|---|---|---|
+| 1 | Iniciar sesión | Entra y aparece el tutorial guiado |
+| 2 | Pulsar F5 | La sesión se mantiene |
+| 3 | Subir un PDF de 20–50 MB a un expediente | Sube sin error `413` |
+| 4 | Ver ese PDF | Se abre |
+| 5 | Generar un formato y ver su vista previa | Se ve el PDF (Gotenberg) |
+| 6 | «Olvidé mi clave» | Llega el correo (§5) |
+
+En el servidor:
+
+```bash
+cd ~/situnsa && DC="docker compose --env-file .env -f deploy/docker-compose.prod.yml"
+$DC ps                                                                   # todo healthy / Up
+$DC exec -T web node apps/api/dist/scripts/verificar-auditoria.js; echo "código=$?"   # 0
+```
+
+## 8. Operación
+
+Siempre desde `~/situnsa` y con `--env-file` (sin él, Compose usa valores de
+ejemplo y no encuentra los datos):
+
+```bash
+cd ~/situnsa && DC="docker compose --env-file .env -f deploy/docker-compose.prod.yml"
+```
+
+| Tarea | Comando |
+|---|---|
+| Estado | `$DC ps` |
+| Registros en vivo | `$DC logs -f web` |
+| Reiniciar la aplicación | `$DC restart web` |
+| Detener todo (conserva datos) | `$DC --profile backup down` |
+| Arrancar todo | `$DC up -d && $DC --profile backup up -d backup` |
+| Aplicar un cambio del `.env` | `$DC up -d` |
+| Espacio | `du -sh ~/situnsa-datos/*; docker system df` |
+
+**Nunca** `rm -rf ~/situnsa-datos` ni cambiar `POSTGRES_PASSWORD` en el `.env`
+(PostgreSQL solo la lee al crear la base). Tras el arranque del servidor los
+contenedores vuelven solos (`restart: unless-stopped`).
+
+### 8.1 Actualizar a una versión nueva
+
+```bash
+$DC --profile backup run --rm backup /bin/sh /opt/backup/respaldo.sh   # respaldo previo, obligatorio
+bash ~/situnsa/deploy/servidor/desplegar.sh                              # o COMMIT=<sha> para fijar una versión
+```
+
+Las migraciones de la base no tienen vuelta atrás: para volver a una versión
+anterior, desplegar ese commit **y** restaurar el respaldo previo (§8.3).
+
+### 8.2 Respaldos
+
+Cada día a las 07:00 UTC (02:00 de Perú) se generan `situnsa-db-<SELLO>.dump`,
+`situnsa-docs-<SELLO>.tar.gz` y `situnsa-<SELLO>.sha256`; se borran a los 30 días.
+
+| Tarea | Comando |
+|---|---|
+| Respaldo inmediato | `$DC --profile backup run --rm backup /bin/sh /opt/backup/respaldo.sh` |
+| Listar | `ls -lh ~/situnsa-datos/backups/` |
+| Última ejecución automática | `$DC --profile backup logs --tail=5 backup` |
+
+**Copiarlos fuera del servidor** al menos una vez por semana: un respaldo en el
+mismo disco no protege si se pierde el disco.
+
+```bash
+scp "<usuario>@<servidor>:~/situnsa-datos/backups/situnsa-*" /ruta/de/respaldos/
+```
+
+### 8.3 Restaurar un respaldo
+
+```bash
+SELLO=20261217T070000Z          # el de los archivos en ~/situnsa-datos/backups/
+$DC stop web
+$DC --profile backup run --rm backup /bin/sh /opt/backup/restaurar.sh "$SELLO"
+$DC start web
+sleep 60
+$DC exec -T web node apps/api/dist/scripts/verificar-auditoria.js; echo "código=$?"   # 0
+```
+
+Comprueba los SHA-256, restaura la base en una sola transacción y guarda antes los
+documentos actuales (`situnsa-docs-previo-*.tar.gz`).
+
+### 8.4 Empezar con una base limpia
+
+Borra **todos** los datos de la aplicación. Hacer antes un respaldo y copiarlo fuera.
+
+```bash
+$DC --profile backup down
+mv ~/situnsa-datos/postgres-local ~/situnsa-datos/postgres-local.$(date +%Y%m%d)   # apartar, no borrar
+mv ~/situnsa-datos/documentos     ~/situnsa-datos/documentos.$(date +%Y%m%d)
+SEED_MODE=base bash ~/situnsa/deploy/servidor/desplegar.sh
+bash ~/situnsa/deploy/servidor/crear-cuenta.sh
+```
+
+## 9. Problemas frecuentes
+
+| Síntoma | Causa | Qué hacer |
+|---|---|---|
+| `docker no responde para …` | El usuario no está en el grupo `docker` | §2 y volver a entrar por SSH |
+| `falta decidir SEED_MODE` | Primer despliegue sin elegir | §3.1 |
+| `SEED_MODE=demo con DEMO_PASSWORD vacía o corta` | La clave de las cuentas de prueba sería `x` | Pasar `DEMO_PASSWORD` de 12+ caracteres, o usar `base` |
+| `el puerto N lo ocupa …` | Otro servicio usa el puerto | `PUERTO=8081` (y ajustar el proxy, §6) |
+| `solo N GB libres para Docker` | Disco lleno | `docker system prune` (con cuidado si hay otros proyectos) |
+| Falla `pnpm install` en la compilación | Sin salida a internet o límite de Docker Hub | `curl -I https://registry.npmjs.org`; reintentar |
+| La API no responde tras el arranque | Migraciones o error de base de datos | `$DC logs --tail=80 web`; buscar `Migraciones aplicadas OK` |
+| `password authentication failed` | Se cambió `POSTGRES_PASSWORD` | Restituir el valor anterior del `.env` |
+| `TRUST_PROXY inválido` | Se puso `true` o un número | Lista de IP: `loopback,10.0.0.5` |
+| F5 cierra la sesión | `COOKIE_SECURE=true` sirviendo por HTTP | `COOKIE_SECURE=false` o activar HTTPS (§6.2) |
+| `429 Too Many Requests` con mucha gente | `TRUST_PROXY` no reconoce al proxy | §6.3 |
+| No llegan los correos | SMTP sin configurar o rechazado | §5 |
+| `verificar-auditoria` falla | Cadena de custodia rota | No abrir a usuarios; restaurar el último respaldo íntegro (§8.3) |
+| `413` al subir | Archivo de más de 50 MB | Límite del sistema |
