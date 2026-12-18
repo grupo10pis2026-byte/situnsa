@@ -92,8 +92,9 @@ def indice(toc: list[dict]) -> str:
     return f'<section class="indice"><h2>Contenido</h2>{items(raiz, 2)}</section>'
 
 
-def a_html(md_path: Path) -> str:
+def a_html(md_path: Path, meta_extra: dict[str, str] | None = None) -> str:
     meta, cuerpo = leer_front_matter(md_path.read_text(encoding="utf-8"))
+    meta = {**(meta_extra or {}), **meta}
     conv = markdown.Markdown(extensions=["tables", "fenced_code", "toc", "sane_lists"])
     contenido = conv.convert(cuerpo)
     # Casillas de verificación de las listas
@@ -126,6 +127,22 @@ def a_html(md_path: Path) -> str:
 <html lang="es"><head><meta charset="utf-8"><title>{titulo}</title>
 <style>{CSS}</style></head>
 <body>{portada}{indice(conv.toc_tokens)}{contenido}</body></html>"""
+
+
+# Documentos que viven fuera de esta carpeta (su Markdown sigue siendo la fuente
+# única): nombre del PDF y datos de portada, porque no llevan front matter.
+EXTERNOS = [
+    (
+        DIR.parent / "04-operations" / "despliegue-ubuntu.md",
+        "06-manual-despliegue-ubuntu",
+        {
+            "titulo": "Manual de despliegue en Ubuntu Server",
+            "sistema": "SITUNSA · Sistema de Titulación de Segunda Especialidad (FIPS – UNSA)",
+            "version": "1.2",
+            "fecha": "2026-12-18",
+        },
+    ),
+]
 
 
 SCRIPT_NODE = r"""
@@ -164,6 +181,10 @@ def main() -> int:
         h = tmp / f"{md.stem}.html"
         h.write_text(a_html(md), encoding="utf-8")
         args += [str(h), str(SALIDA / f"{md.stem}.pdf"), meta.get("titulo", md.stem)]
+    for md, nombre, meta in EXTERNOS:
+        h = tmp / f"{nombre}.html"
+        h.write_text(a_html(md, meta), encoding="utf-8")
+        args += [str(h), str(SALIDA / f"{nombre}.pdf"), meta["titulo"]]
     script = tmp / "imprimir.cjs"
     script.write_text(SCRIPT_NODE, encoding="utf-8")
     # Se ejecuta desde e2e/ para resolver el paquete playwright del workspace.

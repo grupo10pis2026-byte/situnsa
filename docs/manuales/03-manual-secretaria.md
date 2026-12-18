@@ -1,8 +1,8 @@
 ---
 titulo: Manual de uso — Secretaría y personal administrativo
 sistema: SITUNSA · Sistema de Titulación de Segunda Especialidad (FIPS – UNSA)
-version: 1.1
-fecha: 2026-12-16
+version: 1.2
+fecha: 2026-12-18
 ---
 
 # Manual de uso — Secretaría y personal administrativo
@@ -341,7 +341,26 @@ frecuentes del día a día:
 | «Mi cuenta está bloqueada» | **Usuarios** → **Desbloquear** en su fila (o esperar 15 minutos). |
 | Un tesista no puede entrar al portal | En su expediente, **Datos → Acceso al portal del tesista**: compruebe que ya creó su clave y, si no, **Enviar enlace de acceso**. |
 
-## 8. Buenas prácticas
+## 8. Cuando se actualiza el sistema
+
+De vez en cuando el área de TI instala una **versión nueva** de SITUNSA, con
+correcciones o mejoras. No tiene que hacer nada especial, pero conviene saber
+qué pasa:
+
+- **Se avisa antes.** La actualización se hace fuera del horario de atención y
+  la administración le comunica el día y la hora.
+- **El sistema deja de responder uno o dos minutos**, mientras se reinicia. Si
+  en ese momento ve un error al guardar o la página no carga, espere un momento
+  y vuelva a intentarlo.
+- **No se pierde nada.** Los expedientes, documentos, solicitudes, talleres y
+  cuentas se conservan. Su clave sigue siendo la misma.
+- **Después, recargue la página** (tecla `F5`) para empezar a usar la versión
+  nueva. Si una pantalla se ve distinta, consulte **Ayuda → Ayuda y tutorial**.
+- **Si algo no funciona como antes**, anote la hora, el expediente y el mensaje
+  que aparece, y avise a la administración o a TI. Mientras lo revisan, evite
+  registrar cambios en ese expediente.
+
+## 9. Buenas prácticas
 
 - **Registre la evidencia.** Si un asesor o jurado se pronuncia por correo,
   adjunte ese correo o acta al registrarlo.

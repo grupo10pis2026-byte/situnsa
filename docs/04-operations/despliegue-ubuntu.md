@@ -280,15 +280,79 @@ cd ~/situnsa && DC="docker compose --env-file .env -f deploy/docker-compose.prod
 (PostgreSQL solo la lee al crear la base). Tras el arranque del servidor los
 contenedores vuelven solos (`restart: unless-stopped`).
 
-### 8.1 Actualizar a una versión nueva
+### 8.1 Actualizar el sistema a una versión nueva
+
+Actualizar es volver a ejecutar el mismo instalador. Descarga la última versión
+de la rama `demo`, la compila y reinicia la aplicación. **Se conservan** la base
+de datos, los documentos, las cuentas y el `.env`. Los cambios de la base
+(migraciones) se aplican solos al arrancar.
+
+**Antes de empezar**
+
+- Elegir un momento sin uso (por ejemplo, fuera del horario de atención) y
+  avisar a los usuarios. La compilación tarda varios minutos y la versión
+  anterior sigue atendiendo mientras tanto. El sistema solo deja de responder
+  uno o dos minutos, al reiniciar.
+- No editar archivos del código en `~/situnsa`: la actualización descarta esos
+  cambios. El `.env` y los datos no se tocan.
+
+**Paso 1. Ver si hay una versión nueva** (opcional)
 
 ```bash
-$DC --profile backup run --rm backup /bin/sh /opt/backup/respaldo.sh   # respaldo previo, obligatorio
-bash ~/situnsa/deploy/servidor/desplegar.sh                              # o COMMIT=<sha> para fijar una versión
+cd ~/situnsa && git fetch -q origin && git log --oneline HEAD..origin/demo
 ```
 
-Las migraciones de la base no tienen vuelta atrás: para volver a una versión
-anterior, desplegar ese commit **y** restaurar el respaldo previo (§8.3).
+Si no aparece nada, ya está en la última versión.
+
+**Paso 2. Hacer un respaldo** (obligatorio)
+
+```bash
+cd ~/situnsa && DC="docker compose --env-file .env -f deploy/docker-compose.prod.yml"
+$DC --profile backup run --rm backup /bin/sh /opt/backup/respaldo.sh
+ls -t ~/situnsa-datos/backups/ | head -3      # anotar el SELLO del respaldo recién hecho
+```
+
+**Paso 3. Actualizar**
+
+```bash
+bash ~/situnsa/deploy/servidor/desplegar.sh
+```
+
+Se ejecuta **sin variables**: la configuración del primer despliegue (`SEED_MODE`,
+`URL_PUBLICA`, `PUERTO`, etc.) se lee del `.env`. Pase una variable solo para
+cambiarla a propósito; quedará guardada en el `.env`.
+
+**Paso 4. Comprobar**
+
+El instalador debe terminar mostrando:
+
+```
+HEALTH OK (HTTP 200) tras N intento(s)
+✔ Cadena de custodia íntegra: …
+=== DESPLIEGUE TERMINADO: <commit> -> http://<ip-o-dominio>/ ===
+```
+
+Después, entrar al sistema, abrir un expediente y descargar un documento. Si se
+ve un `ABORTADO` o un `AVISO`, no avisar todavía a los usuarios: buscar el
+mensaje en §9.
+
+**Si algo sale mal: volver a la versión anterior**
+
+Las migraciones de la base no tienen vuelta atrás, así que hay que volver al
+código anterior **y** a los datos del respaldo del paso 2, en este orden:
+
+```bash
+tail -1 ~/situnsa-despliegues.log      # el valor "anterior=<commit>" es la versión previa
+COMMIT=<commit-anterior> bash ~/situnsa/deploy/servidor/desplegar.sh
+```
+
+Luego restaurar el respaldo del paso 2 con §8.3. La siguiente actualización
+normal (paso 3 sin `COMMIT`) vuelve a traer la última versión.
+
+> **Fijar una versión concreta:** `COMMIT=<sha> bash ~/situnsa/deploy/servidor/desplegar.sh`
+> despliega ese commit en vez del último de la rama. Cada despliegue queda
+> anotado (fecha, versión, anterior, resultado de la auditoría) en
+> `~/situnsa-despliegues.log`.
 
 ### 8.2 Respaldos
 

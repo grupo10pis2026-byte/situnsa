@@ -1,8 +1,8 @@
 ---
 titulo: Manual de uso — Administración del sistema
 sistema: SITUNSA · Sistema de Titulación de Segunda Especialidad (FIPS – UNSA)
-version: 1.1
-fecha: 2026-12-16
+version: 1.2
+fecha: 2026-12-18
 ---
 
 # Manual de uso — Administración del sistema
@@ -325,7 +325,39 @@ frecuentes**.
 
 ![Figura 15. Página de Ayuda](img/administracion/13-ayuda.png)
 
-## 8. Recomendaciones
+## 8. Cuando se actualiza el sistema
+
+Las versiones nuevas de SITUNSA las instala el área de TI (el procedimiento
+técnico está en el *Manual técnico*, sección 13.4). A la administración le toca
+**coordinar** la actualización y **comprobar** que todo sigue bien.
+
+**Qué se conserva.** Una actualización no borra nada: se mantienen los
+expedientes, los documentos, las plantillas y su historial, los oficios y
+decretos, los grupos de documentos, la configuración del proceso y del Taller, y
+las cuentas con sus claves.
+
+**Antes**
+
+1. **Acuerde con TI el día y la hora**, fuera del horario de atención.
+2. **Avise al personal.** El sistema deja de responder uno o dos minutos
+   mientras se reinicia; quien esté trabajando en ese momento puede ver un error
+   al guardar.
+3. **Confirme con TI que hará un respaldo** justo antes de actualizar.
+
+**Después**
+
+1. Recargue la página (tecla `F5`) e ingrese al sistema.
+2. Abra un expediente y descargue uno de sus documentos.
+3. Revise que **Formatos**, **Oficios y decretos**, **Configuración** y
+   **Usuarios** muestran lo de siempre.
+4. Avise al personal de que ya puede trabajar con normalidad.
+
+**Si algo sale mal**, avise a TI cuanto antes y pida al personal que no registre
+cambios mientras tanto. Si TI decide volver a la versión anterior, restaura el
+respaldo hecho antes de la actualización: **lo registrado después se pierde** y
+habría que volver a ingresarlo.
+
+## 9. Recomendaciones
 
 - **Antes de cambiar una plantilla**, descargue la vigente. Si algo sale mal, use
   **Usar esta versión** o **Volver a la plantilla base**.
@@ -337,3 +369,4 @@ frecuentes**.
 - **Mantenga al menos dos cuentas de administración activas**, para que una
   ausencia no deje a la Unidad sin poder gestionar cuentas.
 - **Desactive de inmediato** las cuentas del personal que deja la Facultad.
+- **Antes de cada actualización**, confirme con TI que hay un respaldo reciente.
