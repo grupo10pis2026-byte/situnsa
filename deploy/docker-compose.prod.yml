@@ -70,6 +70,12 @@ services:
       # Acceso con Google (vacío = sin botón). Origen JS autorizado: http://localhost
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_DOMINIO: ${GOOGLE_DOMINIO:-unsa.edu.pe}
+      # Google Drive como almacén de documentos. Sin GOOGLE_DRIVE_ENABLED=true
+      # los archivos se guardan en el disco del servidor (DOCS_VOLUME_PATH).
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOOGLE_DRIVE_ENABLED: ${GOOGLE_DRIVE_ENABLED:-false}
+      GOOGLE_DRIVE_SHARED_DRIVE_ID: ${GOOGLE_DRIVE_SHARED_DRIVE_ID:-}
+      GOOGLE_DRIVE_REFRESH_TOKEN: ${GOOGLE_DRIVE_REFRESH_TOKEN:-}
       # Enlaces de los correos
       APP_URL: ${PROD_APP_URL:-http://localhost:${PROD_PORT:-80}}
       # Correo: sin SMTP_HOST solo se registra en el log. Para verlos en el
