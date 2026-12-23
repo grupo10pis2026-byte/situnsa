@@ -36,7 +36,8 @@ export function TesistasPage() {
     dni: "",
     cui: "",
     nombres: "",
-    apellidos: "",
+    apellidoPaterno: "",
+    apellidoMaterno: "",
     email: "",
     telefono: "",
     nacionalidad: "PERUANA",
@@ -53,7 +54,8 @@ export function TesistasPage() {
       dni: "",
       cui: "",
       nombres: "",
-      apellidos: "",
+      apellidoPaterno: "",
+      apellidoMaterno: "",
       email: "",
       telefono: "",
       nacionalidad: "PERUANA",
@@ -70,7 +72,8 @@ export function TesistasPage() {
       dni: t.dni,
       cui: t.cui ?? "",
       nombres: t.nombres,
-      apellidos: t.apellidos,
+      apellidoPaterno: t.apellidoPaterno,
+      apellidoMaterno: t.apellidoMaterno,
       email: t.email,
       telefono: t.telefono ?? "",
       nacionalidad: t.nacionalidad ?? "PERUANA",
@@ -86,8 +89,8 @@ export function TesistasPage() {
       avisar("El DNI debe tener 8 dígitos numéricos", "aviso");
       return;
     }
-    if (!f.nombres.trim() || !f.apellidos.trim()) {
-      avisar("Nombres y apellidos son obligatorios", "aviso");
+    if (!f.nombres.trim() || !f.apellidoPaterno.trim()) {
+      avisar("Nombres y apellido paterno son obligatorios", "aviso");
       return;
     }
     if (!f.email.includes("@")) {
@@ -102,7 +105,8 @@ export function TesistasPage() {
           dni: f.dni,
           cui: f.cui.trim() || null,
           nombres: f.nombres.trim(),
-          apellidos: f.apellidos.trim(),
+          apellidoPaterno: f.apellidoPaterno.trim(),
+          apellidoMaterno: f.apellidoMaterno.trim(),
           email: f.email.trim().toLowerCase(),
           telefono: f.telefono.trim() || null,
           nacionalidad: f.nacionalidad.trim() || null,
@@ -116,7 +120,8 @@ export function TesistasPage() {
           dni: f.dni,
           cui: f.cui.trim() || undefined,
           nombres: f.nombres.trim(),
-          apellidos: f.apellidos.trim(),
+          apellidoPaterno: f.apellidoPaterno.trim(),
+          apellidoMaterno: f.apellidoMaterno.trim(),
           email: f.email.trim().toLowerCase(),
           telefono: f.telefono.trim() || undefined,
           nacionalidad: f.nacionalidad.trim() || undefined,
@@ -362,12 +367,20 @@ export function TesistasPage() {
                 onChange={(e) => setF({ ...f, nombres: e.target.value })}
               />
             </Field>
-            <Field etiqueta="Apellidos *" className="sm:col-span-2">
+            <Field etiqueta="Apellido paterno *" ayuda="Si es compuesto, escríbelo completo aquí.">
               <input
                 className={cn(controlClase, "h-10")}
-                placeholder="Apellidos completos"
-                value={f.apellidos}
-                onChange={(e) => setF({ ...f, apellidos: e.target.value })}
+                placeholder="Apellido paterno"
+                value={f.apellidoPaterno}
+                onChange={(e) => setF({ ...f, apellidoPaterno: e.target.value })}
+              />
+            </Field>
+            <Field etiqueta="Apellido materno">
+              <input
+                className={cn(controlClase, "h-10")}
+                placeholder="Apellido materno"
+                value={f.apellidoMaterno}
+                onChange={(e) => setF({ ...f, apellidoMaterno: e.target.value })}
               />
             </Field>
             <Field etiqueta="Correo Electrónico *" className="sm:col-span-2">

@@ -234,7 +234,8 @@ export function useDesignarJurado(expedienteId: string) {
     mutationFn: (input: {
       dni: string;
       nombres: string;
-      apellidos: string;
+      apellidoPaterno: string;
+      apellidoMaterno: string;
       grado?: string;
       rol: string;
       instancia?: "TERNA" | "JURADO";

@@ -120,7 +120,8 @@ test("solo el personal ve el catálogo; solo la Secretaría lo gestiona", async 
   const crear = await llamar("POST", "/api/asesores", asesorDemo, {
     dni: DNI,
     nombres: "No",
-    apellidos: "Autorizado",
+    apellidoPaterno: "Autorizado",
+    apellidoMaterno: "",
     email: CORREO,
   });
   expect(crear.status).toBe(403);
@@ -131,7 +132,8 @@ test("nuevo asesor: valida campos, crea con especialidades y queda disponible", 
   const malo = await llamar("POST", "/api/asesores", admin, {
     dni: "123",
     nombres: "Rosa",
-    apellidos: "Prueba",
+    apellidoPaterno: "Prueba",
+    apellidoMaterno: "",
     email: "rosa@gmail.com",
   });
   expect(malo.status).toBe(400);
@@ -140,7 +142,8 @@ test("nuevo asesor: valida campos, crea con especialidades y queda disponible", 
   const r = await llamar<Asesor>("POST", "/api/asesores", admin, {
     dni: DNI,
     nombres: "  Rosa  ",
-    apellidos: "Prueba E2E",
+    apellidoPaterno: "Prueba",
+    apellidoMaterno: "E2E",
     email: CORREO.toUpperCase(),
     telefono: "959 000 111",
     grado: "Mg.",
@@ -168,7 +171,8 @@ test("duplicados: DNI y correo (sin distinguir mayúsculas)", async () => {
   const dni = await llamar("POST", "/api/asesores", admin, {
     dni: DNI,
     nombres: "Otra",
-    apellidos: "Persona",
+    apellidoPaterno: "Persona",
+    apellidoMaterno: "",
     email: `otra.${sufijo}@unsa.edu.pe`,
   });
   expect(dni.status).toBe(409);
@@ -176,7 +180,8 @@ test("duplicados: DNI y correo (sin distinguir mayúsculas)", async () => {
   const correo = await llamar("POST", "/api/asesores", admin, {
     dni: `5${sufijo}8`.slice(0, 8),
     nombres: "Otra",
-    apellidos: "Persona",
+    apellidoPaterno: "Persona",
+    apellidoMaterno: "",
     email: CORREO.toUpperCase(),
   });
   expect(correo.status).toBe(409);

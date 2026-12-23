@@ -28,7 +28,8 @@ test.beforeAll(async ({ request }) => {
       titulo,
       participante1: {
         nombres: "María",
-        apellidos: "Núñez García",
+        apellidoPaterno: "Núñez",
+        apellidoMaterno: "García",
         dni,
         email: `analisis.${sufijo}@example.test`,
       },

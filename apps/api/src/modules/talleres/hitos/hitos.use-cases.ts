@@ -22,7 +22,6 @@ import {
   assertTransicionTesista,
   DomainError,
   esAsistenciaBaja,
-  esProgramaOficial,
   estadoHitoTrasRevision,
   evaluarAprobacionPlan,
   FICHA_SEMANAS,
@@ -44,6 +43,7 @@ import {
 import { and, asc, eq, inArray, max } from "drizzle-orm";
 import { DrizzleUnitOfWork } from "../../../infra/db/unit-of-work.js";
 import type { AlmacenamientoPort } from "../../../infra/storage/almacenamiento.port.js";
+import { type CatalogoProgramas, catalogoProgramas } from "../../catalogos/programas.repository.js";
 import { GenerarDocumentosUseCase } from "../../documentos/use-cases/generar-documentos/generar-documentos.use-case.js";
 import { InscribirPlanUseCase } from "../../expedientes/use-cases/inscribir-plan/inscribir-plan.use-case.js";
 import { ValidarInscripcionUseCase } from "../../expedientes/use-cases/validar-inscripcion/validar-inscripcion.use-case.js";
@@ -569,6 +569,8 @@ interface ContextoD3 {
     estado: "EN_TALLER" | "PLAN_APROBADO" | "ASESORIA_CERRADA" | "RETIRADO";
     dni: string;
     nombres: string;
+    apellidoPaterno: string;
+    apellidoMaterno: string;
     apellidos: string;
     email: string;
     cui: string | null;
@@ -605,6 +607,8 @@ async function contextoD3(
       estado: proyectoTesistas.estado,
       dni: usuarios.dni,
       nombres: usuarios.nombres,
+      apellidoPaterno: usuarios.apellidoPaterno,
+      apellidoMaterno: usuarios.apellidoMaterno,
       apellidos: usuarios.apellidos,
       email: usuarios.email,
       cui: usuarios.cui,
@@ -738,6 +742,7 @@ export class AprobarPlanUseCase {
     private readonly inscribir = new InscribirPlanUseCase(),
     private readonly validar = new ValidarInscripcionUseCase(),
     private readonly generar = new GenerarDocumentosUseCase(),
+    private readonly programas: CatalogoProgramas = catalogoProgramas,
   ) {}
 
   async execute(
@@ -745,8 +750,10 @@ export class AprobarPlanUseCase {
     input: AprobarPlanInput,
     actor: Actor,
   ): Promise<Result<{ proyectoId: string; avisos: string[] }, DomainError>> {
-    if (!esProgramaOficial(input.programa))
-      return fail(new DomainError("VALIDACION_FALLIDA", "Elige uno de los programas oficiales"));
+    if (!(await this.programas.esVigente(input.programa)))
+      return fail(
+        new DomainError("VALIDACION_FALLIDA", "Elige una de las segundas especialidades vigentes"),
+      );
     const parametros = await leerParametrosTaller();
     const c = await contextoD3(db, proyectoId, parametros);
     if (!c) return noEncontrado("Proyecto no encontrado");
@@ -757,7 +764,8 @@ export class AprobarPlanUseCase {
     if (!t1) return fail(new DomainError("REQUISITO_PENDIENTE", "Sin tesistas activos"));
     const participante = (t: NonNullable<typeof t1>) => ({
       nombres: t.nombres,
-      apellidos: t.apellidos,
+      apellidoPaterno: t.apellidoPaterno,
+      apellidoMaterno: t.apellidoMaterno,
       dni: t.dni,
       email: t.email,
       ...(t.cui ? { cui: t.cui } : {}),

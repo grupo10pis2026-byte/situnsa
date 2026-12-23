@@ -79,7 +79,8 @@ async function nuevoTesista(n: number): Promise<string> {
     titulo: `proyecto de prueba de asignación al taller ${sufijo} ${n}`,
     participante1: {
       nombres: `Alumno${n}`,
-      apellidos: `Taller E2E ${sufijo}`,
+      apellidoPaterno: "Taller E2E",
+      apellidoMaterno: sufijo,
       dni,
       email: `alumno.taller${n}.${sufijo}@unsa.edu.pe`,
     },
@@ -98,7 +99,8 @@ test.beforeAll(async ({ playwright, baseURL }) => {
   const asesor = await llamar<{ id: string }>("POST", "/api/asesores", admin, {
     dni: `7${sufijo}9`.slice(0, 8),
     nombres: "Asesor",
-    apellidos: `Proyectos ${sufijo}`,
+    apellidoPaterno: "Proyectos",
+    apellidoMaterno: sufijo,
     email: `asesor.proyectos.${sufijo}@unsa.edu.pe`,
   });
   expect(asesor.status).toBe(201);

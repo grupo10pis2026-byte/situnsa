@@ -427,16 +427,18 @@ function SelectorRol({
   );
 }
 
-type CamposAlta = Partial<Record<"dni" | "nombres" | "apellidos" | "email" | "rol", string>>;
+type CamposAlta = Partial<
+  Record<"dni" | "nombres" | "apellidoPaterno" | "apellidoMaterno" | "email" | "rol", string>
+>;
 
-const VACIO = { dni: "", nombres: "", apellidos: "", email: "" };
+const VACIO = { dni: "", nombres: "", apellidoPaterno: "", apellidoMaterno: "", email: "" };
 
 /** Mismas reglas que el servidor (validarAltaPersonal), para avisar antes de enviar. */
 function validarAlta(f: typeof VACIO): CamposAlta {
   const e: CamposAlta = {};
   if (!/^\d{8}$/.test(f.dni.trim())) e.dni = "El DNI tiene 8 dígitos";
   if (f.nombres.trim().length < 2) e.nombres = "Escribe los nombres";
-  if (f.apellidos.trim().length < 2) e.apellidos = "Escribe los apellidos";
+  if (f.apellidoPaterno.trim().length < 2) e.apellidoPaterno = "Escribe el apellido paterno";
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim())) e.email = "Escribe un correo válido";
   return e;
 }
@@ -461,7 +463,8 @@ function NuevoUsuarioDialogo({ onCerrar }: { onCerrar: () => void }) {
       const u = await crear.mutateAsync({
         dni: f.dni.trim(),
         nombres: f.nombres,
-        apellidos: f.apellidos,
+        apellidoPaterno: f.apellidoPaterno,
+        apellidoMaterno: f.apellidoMaterno,
         email: f.email,
         rol,
       });
@@ -513,12 +516,24 @@ function NuevoUsuarioDialogo({ onCerrar }: { onCerrar: () => void }) {
               onChange={(e) => cambiar("nombres", e.target.value)}
             />
           </Field>
-          <Field etiqueta="Apellidos *" error={errores.apellidos}>
+          <Field
+            etiqueta="Apellido paterno *"
+            ayuda="Si es compuesto, escríbelo completo aquí."
+            error={errores.apellidoPaterno}
+          >
             <input
-              aria-label="Apellidos"
-              className={cn(controlClase, "h-10", errores.apellidos && "border-red-400")}
-              value={f.apellidos}
-              onChange={(e) => cambiar("apellidos", e.target.value)}
+              aria-label="Apellido paterno"
+              className={cn(controlClase, "h-10", errores.apellidoPaterno && "border-red-400")}
+              value={f.apellidoPaterno}
+              onChange={(e) => cambiar("apellidoPaterno", e.target.value)}
+            />
+          </Field>
+          <Field etiqueta="Apellido materno" error={errores.apellidoMaterno}>
+            <input
+              aria-label="Apellido materno"
+              className={cn(controlClase, "h-10", errores.apellidoMaterno && "border-red-400")}
+              value={f.apellidoMaterno}
+              onChange={(e) => cambiar("apellidoMaterno", e.target.value)}
             />
           </Field>
         </div>

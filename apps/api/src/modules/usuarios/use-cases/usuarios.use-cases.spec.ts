@@ -12,7 +12,14 @@ const actor = { id: "a1", dni: "00000001" };
 describe("CrearUsuarioUseCase", () => {
   it("rechaza datos inválidos antes de tocar la base, con el campo de cada error", async () => {
     const r = await new CrearUsuarioUseCase().execute(
-      { dni: "123", nombres: "A", apellidos: "", email: "no-es-correo", rol: "TESISTA" },
+      {
+        dni: "123",
+        nombres: "A",
+        apellidoPaterno: "",
+        apellidoMaterno: "",
+        email: "no-es-correo",
+        rol: "TESISTA",
+      },
       actor,
     );
     expect(r.ok).toBe(false);
@@ -22,7 +29,7 @@ describe("CrearUsuarioUseCase", () => {
         (e) => e.campo,
       );
       expect(campos).toEqual(
-        expect.arrayContaining(["dni", "nombres", "apellidos", "email", "rol"]),
+        expect.arrayContaining(["dni", "nombres", "apellidoPaterno", "email", "rol"]),
       );
     }
   });

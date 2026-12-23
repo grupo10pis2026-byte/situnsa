@@ -1,7 +1,7 @@
 import type { SolicitudDetalleDTO } from "@pis/contracts";
-import { PROGRAMAS_OFICIALES } from "@pis/domain/dist/expediente/seguimiento-catalogo.js";
 import { CheckCircle2, KeyRound, Mail, Sparkles, UserCheck } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useProgramas } from "../../../api/catalogos.js";
 import { useAceptarSolicitud, useSugerirCodigoSet } from "../../../api/solicitudes.js";
 import { Button } from "../../ui/button.js";
 import { Dialogo } from "../../ui/dialog.js";
@@ -24,6 +24,8 @@ export function ModalAceptarExpediente({
   const [codigoConfirmado, setCodigoConfirmado] = useState("");
   const [titulo, setTitulo] = useState(solicitud.titulo);
   const [programa, setPrograma] = useState(solicitud.programa);
+  const programas = useProgramas();
+  const opcionesPrograma = programas.data ?? [];
   const [crearCuentas, setCrearCuentas] = useState(true);
 
   const [errorLocal, setErrorLocal] = useState<string | null>(null);
@@ -129,7 +131,13 @@ export function ModalAceptarExpediente({
               value={programa}
               onChange={(v) => setPrograma(v)}
             >
-              {PROGRAMAS_OFICIALES.map((p) => (
+              {!opcionesPrograma.some((p) => p.nombre === programa) && (
+                <option value={programa}>
+                  {programa}
+                  {programas.isSuccess ? " (no vigente)" : ""}
+                </option>
+              )}
+              {opcionesPrograma.map((p) => (
                 <option key={p.codigo} value={p.nombre}>
                   {p.nombre}
                 </option>

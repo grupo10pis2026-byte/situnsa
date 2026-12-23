@@ -26,6 +26,7 @@ import { and, eq, isNull, ne, sql } from "drizzle-orm";
 import { DrizzleUnitOfWork } from "../../../infra/db/unit-of-work.js";
 import type { AlmacenamientoPort } from "../../../infra/storage/almacenamiento.port.js";
 import { EmitirAccesoUseCase } from "../../auth/use-cases/acceso/emitir-acceso.use-case.js";
+import { actualizarCargosDe } from "../../autoridades/autoridades.repository.js";
 import { buscarEspecialidadPorNombre } from "../../taller-config/taller-config.repository.js";
 import { asesorPorId, perfilAsesor } from "../asesores.repository.js";
 
@@ -111,7 +112,8 @@ function nombresEspecialidades(nombres: readonly string[]): Result<string[], Dom
 export interface NuevoAsesor {
   dni: string;
   nombres: string;
-  apellidos: string;
+  apellidoPaterno: string;
+  apellidoMaterno: string;
   email: string;
   telefono?: string | null;
   grado?: string | null;
@@ -187,7 +189,8 @@ export class CrearAsesorUseCase {
 
 export interface CambiosAsesor {
   nombres?: string;
-  apellidos?: string;
+  apellidoPaterno?: string;
+  apellidoMaterno?: string;
   email?: string;
   telefono?: string | null;
   grado?: string | null;
@@ -209,7 +212,8 @@ export class EditarAsesorUseCase {
         const v = validarDatosAsesor({
           dni: actual.dni,
           nombres: cambios.nombres ?? actual.nombres,
-          apellidos: cambios.apellidos ?? actual.apellidos,
+          apellidoPaterno: cambios.apellidoPaterno ?? actual.apellidoPaterno,
+          apellidoMaterno: cambios.apellidoMaterno ?? actual.apellidoMaterno,
           email: cambios.email ?? actual.email,
           telefono: cambios.telefono !== undefined ? cambios.telefono : actual.telefono,
           grado: cambios.grado !== undefined ? cambios.grado : actual.grado,
@@ -231,13 +235,16 @@ export class EditarAsesorUseCase {
           .update(usuarios)
           .set({
             nombres: v.value.nombres,
-            apellidos: v.value.apellidos,
+            apellidoPaterno: v.value.apellidoPaterno,
+            apellidoMaterno: v.value.apellidoMaterno,
             email: v.value.email,
             telefono: v.value.telefono,
             grado: v.value.grado,
             ...(cambios.activo !== undefined ? { activo: cambios.activo } : {}),
           })
           .where(eq(usuarios.id, id));
+        // Si además es presidente, secretario o co-asesor, su ficha queda igual.
+        await actualizarCargosDe(tx, actual.dni, v.value);
         const dto = await asesorPorId(id, tx);
         return dto ? ok(dto) : noEncontrado();
       },

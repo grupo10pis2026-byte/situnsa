@@ -238,6 +238,8 @@ export async function getSolicitudById(
       id: p.id,
       orden: p.orden,
       nombres: p.nombres,
+      apellidoPaterno: p.apellidoPaterno,
+      apellidoMaterno: p.apellidoMaterno,
       apellidos: p.apellidos,
       dni: p.dni,
       cui: p.cui ?? null,

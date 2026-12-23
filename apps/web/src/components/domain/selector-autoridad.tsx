@@ -8,6 +8,7 @@
 import { Check, Search, UserRound, X } from "lucide-react";
 import { useDeferredValue, useMemo, useState } from "react";
 import { type Autoridad, useAutoridades } from "../../api/autoridades.js";
+import { coincide } from "../../utils/buscar-texto.js";
 import { cn } from "../../utils/cn.js";
 import { Button } from "../ui/button.js";
 import { Dialogo } from "../ui/dialog.js";
@@ -22,11 +23,6 @@ const MAX_FILAS = 200;
 /** Texto guardado en el expediente (mismo formato que el combobox anterior). */
 export function textoAutoridad(a: Pick<Autoridad, "grado" | "nombres" | "apellidos">): string {
   return `${a.grado ? `${a.grado.trim()} ` : ""}${a.nombres.trim()} ${a.apellidos.trim()}`.toUpperCase();
-}
-
-/** Minúsculas sin tildes: «Pérez» coincide con «perez». */
-function normalizar(s: string): string {
-  return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 }
 
 export function SelectorAutoridad({
@@ -49,20 +45,17 @@ export function SelectorAutoridad({
   const busqueda = useDeferredValue(q);
   const query = useAutoridades(tipo === "TODOS" ? { activo: "true" } : { tipo, activo: "true" });
 
-  const opciones = useMemo(
-    () =>
-      (query.data ?? [])
-        .map((a) => ({ a, texto: textoAutoridad(a) }))
-        .sort((x, y) => x.texto.localeCompare(y.texto, "es")),
-    [query.data],
+  const opciones = useMemo(() => {
+    // Quien tiene varios cargos aparece una sola vez al buscar en todo el padrón.
+    const porTexto = new Map((query.data ?? []).map((a) => [textoAutoridad(a), a]));
+    return [...porTexto]
+      .map(([texto, a]) => ({ a, texto }))
+      .sort((x, y) => x.texto.localeCompare(y.texto, "es"));
+  }, [query.data]);
+  const filtradas = useMemo(
+    () => opciones.filter(({ a, texto }) => coincide(busqueda, texto, a.dni, a.email)),
+    [opciones, busqueda],
   );
-  const filtradas = useMemo(() => {
-    const t = normalizar(busqueda);
-    if (!t) return opciones;
-    return opciones.filter(({ a, texto }) =>
-      normalizar(`${texto} ${a.dni} ${a.email}`).includes(t),
-    );
-  }, [opciones, busqueda]);
 
   const actual = value.trim().toUpperCase();
   const registradoAntes =

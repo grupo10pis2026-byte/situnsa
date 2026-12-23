@@ -8,11 +8,11 @@ import {
   modalidadACanon,
   normalizarAdministrativo,
   ok,
-  PROGRAMAS_OFICIALES,
   type Result,
 } from "@pis/domain";
 import { and, eq, ne, sql } from "drizzle-orm";
 import { DrizzleUnitOfWork } from "../../../../infra/db/unit-of-work.js";
+import { catalogoProgramas } from "../../../catalogos/programas.repository.js";
 import { GenerarDocumentosUseCase } from "../../../documentos/use-cases/generar-documentos/generar-documentos.use-case.js";
 import { tiposVinculados } from "../../../numeracion/numeracion.repository.js";
 import {
@@ -47,6 +47,7 @@ const CAMPOS_EXPEDIENTE = [
   "integrante",
   "presidenteE2",
   "secretarioE2",
+  "vocalE2",
   "suplenteE2",
   "decanal",
   "fechaSustentacion",
@@ -71,11 +72,38 @@ export const CAMPOS_FECHAS_DOCUMENTOS = [
   "fechaOficioOti",
   "fechaOficioUgi",
   "fechaNombramientoJurados",
+  "fechaDecreto",
+  "fechaObservacion",
 ] as const;
+
+/** Números que asigna cada oficina a sus documentos; se guardan junto a las fechas. */
+export const CAMPOS_NUMEROS_DOCUMENTOS = [
+  "numeroActa",
+  "constanciaNum",
+  "informeSaNum",
+  "informeSimilitudNum",
+  "oficioOti",
+  "oficioUgi",
+] as const;
+
+/** Fechas y números de documentos presentes en el patch (vacío = borrar). */
+export function patchDatosDocumentos(input: ActualizarDatosInput): Record<string, string | null> {
+  const patch: Record<string, string | null> = {};
+  for (const k of CAMPOS_FECHAS_DOCUMENTOS) {
+    const v = input[k];
+    if (v !== undefined) patch[k] = fechaIso(v) || v.trim() || null;
+  }
+  for (const k of CAMPOS_NUMEROS_DOCUMENTOS) {
+    const v = input[k];
+    if (v !== undefined) patch[k] = v.trim() || null;
+  }
+  return patch;
+}
 
 const CAMPOS_PERSONA = [
   ["Nombres", "nombres"],
-  ["Apellidos", "apellidos"],
+  ["ApellidoPaterno", "apellidoPaterno"],
+  ["ApellidoMaterno", "apellidoMaterno"],
   ["Dni", "dni"],
   ["Email", "email"],
   ["Telefono", "telefono"],
@@ -122,9 +150,8 @@ export function camposPersonales(input: ActualizarDatosInput): string[] {
   return presentes;
 }
 
-const NOMBRES_PROGRAMAS = new Set(PROGRAMAS_OFICIALES.map((p) => p.nombre));
-
-function patchPersona(
+/** Columnas de `usuarios` a cambiar para un participante. */
+export function patchPersona(
   input: ActualizarDatosInput,
   prefijo: "participante1" | "participante2",
 ): Record<string, unknown> {
@@ -134,10 +161,11 @@ function patchPersona(
     if (v === undefined) continue;
     if (typeof v !== "string") continue;
     const limpio = v.trim();
-    // Nombres, apellidos, DNI y correo son obligatorios: vacío no los borra.
+    // Nombres, apellido paterno, DNI y correo son obligatorios: vacío no los borra.
     if (limpio === "") {
-      if (["nombres", "apellidos", "dni", "email"].includes(columna)) continue;
-      patch[columna] = null;
+      if (["nombres", "apellidoPaterno", "dni", "email"].includes(columna)) continue;
+      // Sin apellido materno se guarda vacío (la columna no admite nulos).
+      patch[columna] = columna === "apellidoMaterno" ? "" : null;
     } else patch[columna] = columna === "email" ? limpio.toLowerCase() : limpio;
   }
   return patch;
@@ -166,10 +194,6 @@ export class ActualizarDatosUseCase {
       );
     }
     const patch: ActualizarDatosInput = input;
-    // RN-L04: programa de catálogo ("Seleccione" inválido).
-    if (patch.programa !== undefined && !NOMBRES_PROGRAMAS.has(patch.programa)) {
-      return fail(new DomainError("VALIDACION_FALLIDA", "Programa inválido: elige del catálogo"));
-    }
     // RN-L10: etiqueta del ComboBox → enum canónico.
     let canon: "TESIS" | "TRABAJO_ACADEMICO" | "ARTICULO" | undefined;
     if (patch.modalidad !== undefined) {
@@ -189,6 +213,15 @@ export class ActualizarDatosUseCase {
             "Otro usuario guardó cambios más recientes. Recarga antes de sobrescribir.",
           ),
         );
+      }
+      // RN-L04: programa de catálogo ("Seleccione" inválido). Reenviar el que ya
+      // tenía siempre vale: pudo renombrarse en el catálogo después del registro.
+      if (
+        patch.programa !== undefined &&
+        patch.programa !== actual.programa &&
+        !(await catalogoProgramas.existe(patch.programa, tx))
+      ) {
+        return fail(new DomainError("VALIDACION_FALLIDA", "Programa inválido: elige del catálogo"));
       }
       const bloqueo = numeracionBloqueada(patch, actual.datosAdmin, await tiposVinculados(id, tx));
       if (bloqueo) return fail(new DomainError("VALIDACION_FALLIDA", bloqueo));
@@ -211,17 +244,9 @@ export class ActualizarDatosUseCase {
           }
         }
       }
-      // Guardar fechas documentales adicionales en metadata
-      const fechasDocPatch: Record<string, string | null> = {};
-      let tieneFechasDoc = false;
-      for (const k of CAMPOS_FECHAS_DOCUMENTOS) {
-        const v = patch[k];
-        if (v !== undefined) {
-          tieneFechasDoc = true;
-          fechasDocPatch[k] = v === "" ? null : fechaIso(v) || v.trim();
-        }
-      }
-      if (tieneFechasDoc) {
+      // Fechas y números de documentos: en metadata
+      const fechasDocPatch = patchDatosDocumentos(patch);
+      if (Object.keys(fechasDocPatch).length > 0) {
         const filaExp = (
           await tx
             .select({ metadata: expedientes.metadata })
@@ -325,6 +350,10 @@ export class ActualizarDatosUseCase {
         const numEtapa = r.value.avance?.etapaActual ?? r.value.subetapaActiva?.etapa ?? 1;
         const etapa = (numEtapa >= 2 ? "E2" : "E1") as "E1" | "E2" | "E6";
         await new GenerarDocumentosUseCase().execute(id, etapa, { id: actor.id, dni: actor.dni });
+        // Generar mueve `updatedAt`: se devuelve el vigente para que el siguiente
+        // autoguardado del mismo usuario no se tome por un conflicto.
+        const vigente = await getDetalleById(db, id);
+        if (vigente) return ok(vigente);
       } catch (err) {
         console.warn("[ActualizarDatosUseCase] Advertencia sincronizando formatos generados:", err);
       }

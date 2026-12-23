@@ -58,6 +58,8 @@ const estilos: Record<string, string> = {
   NUEVA: "bg-blue-100 text-blue-800 border-blue-300",
   ACEPTADA: "bg-verde-inst-100 text-verde-inst-700 border-green-300",
   RECHAZADA: "bg-red-100 text-red-800 border-red-300",
+  VIGENTE: "bg-verde-inst-100 text-verde-inst-700 border-green-300",
+  ANULADO: "bg-slate-100 text-slate-600 border-slate-300",
 };
 
 /** StatusBadge §14.1: representación uniforme de estados. Nunca solo color: incluye texto. */

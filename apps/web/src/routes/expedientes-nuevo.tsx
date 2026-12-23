@@ -21,7 +21,8 @@ const PASOS = [
 
 interface Participante {
   nombres: string;
-  apellidos: string;
+  apellidoPaterno: string;
+  apellidoMaterno: string;
   dni: string;
   cui: string;
   email: string;
@@ -30,7 +31,8 @@ interface Participante {
 
 const VACIO: Participante = {
   nombres: "",
-  apellidos: "",
+  apellidoPaterno: "",
+  apellidoMaterno: "",
   dni: "",
   cui: "",
   email: "",
@@ -58,7 +60,8 @@ export function NuevoExpedientePage() {
   if (/[A-ZÁÉÍÓÚ]{4,}/.test(titulo)) avisosTitulo.push("Escribir en minúscula (tipo oración)");
 
   function validar(p: Participante): string | null {
-    if (!p.nombres.trim() || !p.apellidos.trim()) return "Nombres y apellidos obligatorios";
+    if (!p.nombres.trim() || !p.apellidoPaterno.trim())
+      return "Nombres y apellido paterno obligatorios";
     if (!/^\d{8}$/.test(p.dni)) return `DNI inválido: ${p.dni || "(vacío)"} (8 dígitos)`;
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(p.email))
       return `Correo inválido: ${p.email || "(vacío)"}`;
@@ -104,7 +107,8 @@ export function NuevoExpedientePage() {
         titulo: titulo.trim(),
         participante1: {
           nombres: p1.nombres.trim(),
-          apellidos: p1.apellidos.trim(),
+          apellidoPaterno: p1.apellidoPaterno.trim(),
+          apellidoMaterno: p1.apellidoMaterno.trim(),
           dni: p1.dni,
           cui: p1.cui || undefined,
           email: p1.email.trim(),
@@ -114,7 +118,8 @@ export function NuevoExpedientePage() {
           ? {
               participante2: {
                 nombres: p2.nombres.trim(),
-                apellidos: p2.apellidos.trim(),
+                apellidoPaterno: p2.apellidoPaterno.trim(),
+                apellidoMaterno: p2.apellidoMaterno.trim(),
                 dni: p2.dni,
                 cui: p2.cui || undefined,
                 email: p2.email.trim(),
@@ -295,7 +300,8 @@ function BloqueParticipante({
     >
       <div className="col-span-full grid grid-cols-1 gap-3 sm:grid-cols-2">
         {campo("nombres", "NOMBRES", "Ej. Juan Carlos")}
-        {campo("apellidos", "APELLIDOS", "Ej. Pérez Quispe")}
+        {campo("apellidoPaterno", "APELLIDO PATERNO (completo si es compuesto)", "Ej. Pérez")}
+        {campo("apellidoMaterno", "APELLIDO MATERNO", "Ej. Quispe")}
         {campo("dni", "DNI *", "8 dígitos")}
         {campo("cui", "CUI / Código universitario", "20240001")}
         {campo("email", "CORREO ELECTRÓNICO *", "correo@ejemplo.com")}

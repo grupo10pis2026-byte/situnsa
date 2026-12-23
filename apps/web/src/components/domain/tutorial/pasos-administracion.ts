@@ -133,6 +133,11 @@ export const PASOS_ADMINISTRACION: readonly PasoTutorial[] = [
           "Registre al personal (Administración, Secretaría, Decanato), reenvíe enlaces de acceso, desbloquee o desactive cuentas.",
       },
       {
+        nombre: "Segundas especialidades",
+        detalle:
+          "Registre, renombre o desactive los programas que se ofrecen en la Mesa de Partes y en los expedientes. Los que están en uso no se eliminan: se desactivan.",
+      },
+      {
         nombre: "Configuración",
         detalle:
           "Etapas, subetapas, documentos requeridos y parámetros del Taller. Los cambios rigen para los expedientes que se validen desde ese momento.",

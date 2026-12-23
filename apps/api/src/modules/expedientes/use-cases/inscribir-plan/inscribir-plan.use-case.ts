@@ -1,9 +1,13 @@
 import type { InscribirPlanInput } from "@pis/contracts";
 import { type DbExecutor, db, expedientes, usuarios } from "@pis/db";
-import { compararNombre, DomainError, esProgramaOficial, fail, ok, type Result } from "@pis/domain";
+import { compararNombre, DomainError, fail, ok, type Result, unirApellidos } from "@pis/domain";
 import { eq, sql } from "drizzle-orm";
 import { DrizzleUnitOfWork } from "../../../../infra/db/unit-of-work.js";
 import { enqueueCorreo } from "../../../../infra/jobs/colas.js";
+import {
+  type CatalogoProgramas,
+  catalogoProgramas,
+} from "../../../catalogos/programas.repository.js";
 import { asignarRol } from "../../../seguridad/roles.repository.js";
 import { appendAuditoria } from "../../expedientes.auditoria.js";
 
@@ -21,7 +25,7 @@ type Participante = InscribirPlanInput["participante1"];
 
 /**
  * §10 Registro de Nuevo Expediente (RF-01):
- * - RN-L04/L14: programa de los 13 oficiales (INC-01: «Seleccione» no pasa).
+ * - RN-L04/L14: programa vigente del catálogo (INC-01: «Seleccione» no pasa).
  * - HU-0019: si el DNI ya existe, el nombre debe coincidir con el registrado
  *   (incluidas tildes); nunca se sobrescribe la identidad de otra persona.
  * - INC-02: correo de otra persona → DATOS_DUPLICADOS (409) con mensaje claro.
@@ -29,15 +33,17 @@ type Participante = InscribirPlanInput["participante1"];
  * La validación (§12) lo pasa a EN_PLAN y envía el acceso al portal.
  */
 export class InscribirPlanUseCase {
+  constructor(private readonly programas: CatalogoProgramas = catalogoProgramas) {}
+
   async execute(
     input: InscribirPlanInput,
     actor?: Actor,
   ): Promise<Result<ExpedienteRegistrado, DomainError>> {
-    if (!esProgramaOficial(input.programa)) {
+    if (!(await this.programas.esVigente(input.programa))) {
       return fail(
         new DomainError(
           "VALIDACION_FALLIDA",
-          "Programa inválido: selecciona uno de los 13 programas oficiales",
+          "Programa inválido: selecciona una de las segundas especialidades vigentes",
         ),
       );
     }
@@ -134,7 +140,9 @@ async function resolverParticipante(
 ): Promise<Result<string, DomainError>> {
   const email = p.email.trim().toLowerCase();
   const nombres = p.nombres.trim().replace(/\s+/g, " ");
-  const apellidos = p.apellidos.trim().replace(/\s+/g, " ");
+  const apellidoPaterno = p.apellidoPaterno.trim().replace(/\s+/g, " ");
+  const apellidoMaterno = p.apellidoMaterno.trim().replace(/\s+/g, " ");
+  const apellidos = unirApellidos({ apellidoPaterno, apellidoMaterno });
   const porDni = await tx.select().from(usuarios).where(eq(usuarios.dni, p.dni)).limit(1);
   const existente = porDni[0];
 
@@ -203,7 +211,8 @@ async function resolverParticipante(
       cui: p.cui?.trim() || null,
       email,
       nombres,
-      apellidos,
+      apellidoPaterno,
+      apellidoMaterno,
       telefono: p.telefono?.trim() || null,
       rol: "TESISTA",
     })

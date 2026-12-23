@@ -4,6 +4,8 @@ import { useState } from "react";
 import { type AsesorDTO, useAsesores, useCrearAsesor, useEditarAsesor } from "../api/asesores.js";
 import { ApiError } from "../api/errores.js";
 import { EspecialidadesInput } from "../components/domain/especialidades-input.js";
+import { FiltrosPadron, useFiltroPadron } from "../components/domain/filtros-padron.js";
+import { SelectorGrado } from "../components/domain/selector-grado.js";
 import { AppShell } from "../components/layout/app-shell.js";
 import { Button, botonClases } from "../components/ui/button.js";
 import { Card, CardEncabezado } from "../components/ui/card.js";
@@ -11,7 +13,6 @@ import { DataTable } from "../components/ui/data-table.js";
 import { Dialogo } from "../components/ui/dialog.js";
 import { controlClase, Field } from "../components/ui/field.js";
 import { PageHeader } from "../components/ui/page-header.js";
-import { Select } from "../components/ui/select.js";
 import { StatCard } from "../components/ui/stat-card.js";
 import { StatusBadge } from "../components/ui/status-badge.js";
 import { useToast } from "../components/ui/toast.js";
@@ -24,20 +25,29 @@ import { cn } from "../utils/cn.js";
  * La gestiona la Secretaría del Taller; el servidor revalida todo.
  */
 
-const GRADOS = ["Dr.", "Mg."];
-
 type Campos = Partial<
-  Record<"dni" | "nombres" | "apellidos" | "email" | "telefono" | "grado", string | undefined>
+  Record<
+    "dni" | "nombres" | "apellidoPaterno" | "apellidoMaterno" | "email" | "telefono" | "grado",
+    string | undefined
+  >
 >;
 
-const VACIO = { dni: "", nombres: "", apellidos: "", email: "", telefono: "", grado: "" };
+const VACIO = {
+  dni: "",
+  nombres: "",
+  apellidoPaterno: "",
+  apellidoMaterno: "",
+  email: "",
+  telefono: "",
+  grado: "",
+};
 
 /** Errores del cliente antes de llamar a la API (los mismos que valida el servidor). */
 function validar(f: typeof VACIO, conDni: boolean): Campos {
   const e: Campos = {};
   if (conDni && !/^\d{8}$/.test(f.dni.trim())) e.dni = "El DNI tiene 8 dígitos";
   if (f.nombres.trim().length < 2) e.nombres = "Escribe los nombres";
-  if (f.apellidos.trim().length < 2) e.apellidos = "Escribe los apellidos";
+  if (f.apellidoPaterno.trim().length < 2) e.apellidoPaterno = "Escribe el apellido paterno";
   if (!/^[^\s@]+@unsa\.edu\.pe$/i.test(f.email.trim()))
     e.email = "Usa el correo institucional (@unsa.edu.pe)";
   if (f.telefono.trim() !== "" && !/^\+?[0-9 ]{6,20}$/.test(f.telefono.trim()))
@@ -54,6 +64,14 @@ export function AsesoresPage() {
   const [nuevo, setNuevo] = useState(false);
   const [editando, setEditando] = useState<AsesorDTO | null>(null);
   const items = query.data ?? [];
+  const filtro = useFiltroPadron(items, (a) => [
+    a.dni,
+    a.grado,
+    a.nombres,
+    a.apellidos,
+    a.email,
+    ...a.especialidades.map((e) => e.nombre),
+  ]);
 
   return (
     <AppShell activo="/asesores">
@@ -94,9 +112,16 @@ export function AsesoresPage() {
         />
       </div>
       {nuevo && <NuevoAsesorCard onCerrar={() => setNuevo(false)} />}
+      <FiltrosPadron
+        filtro={filtro}
+        etiqueta="Buscar asesor"
+        placeholder="Buscar por nombre, DNI, correo o especialidad…"
+      />
       <DataTable
         cargando={query.isPending}
-        vacio="Aún no hay asesores registrados."
+        vacio={
+          items.length > 0 ? "Nadie coincide con la búsqueda." : "Aún no hay asesores registrados."
+        }
         columnas={[
           {
             encabezado: "Asesor",
@@ -161,7 +186,7 @@ export function AsesoresPage() {
             celda: (a) => <Acciones asesor={a} onEditar={() => setEditando(a)} />,
           },
         ]}
-        filas={items}
+        filas={filtro.filas}
       />
       {editando && <EditarAsesorDialogo asesor={editando} onCerrar={() => setEditando(null)} />}
     </AppShell>
@@ -254,7 +279,6 @@ function CamposPersonales({
     setF({ ...f, [campo]: valor });
     limpiarError(campo);
   };
-  const grados = f.grado && !GRADOS.includes(f.grado) ? [...GRADOS, f.grado] : GRADOS;
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
       <Field
@@ -280,12 +304,24 @@ function CamposPersonales({
           onChange={(e) => cambiar("nombres", e.target.value)}
         />
       </Field>
-      <Field etiqueta="Apellidos *" error={errores.apellidos}>
+      <Field
+        etiqueta="Apellido paterno *"
+        ayuda="Si es compuesto, escríbelo completo aquí."
+        error={errores.apellidoPaterno}
+      >
         <input
-          aria-label="Apellidos"
-          className={cn(controlClase, "h-10", errores.apellidos && "border-red-400")}
-          value={f.apellidos}
-          onChange={(e) => cambiar("apellidos", e.target.value)}
+          aria-label="Apellido paterno"
+          className={cn(controlClase, "h-10", errores.apellidoPaterno && "border-red-400")}
+          value={f.apellidoPaterno}
+          onChange={(e) => cambiar("apellidoPaterno", e.target.value)}
+        />
+      </Field>
+      <Field etiqueta="Apellido materno" error={errores.apellidoMaterno}>
+        <input
+          aria-label="Apellido materno"
+          className={cn(controlClase, "h-10", errores.apellidoMaterno && "border-red-400")}
+          value={f.apellidoMaterno}
+          onChange={(e) => cambiar("apellidoMaterno", e.target.value)}
         />
       </Field>
       <Field etiqueta="Correo institucional *" error={errores.email}>
@@ -307,14 +343,7 @@ function CamposPersonales({
           onChange={(e) => cambiar("telefono", e.target.value)}
         />
       </Field>
-      <Select label="GRADO" value={f.grado} onChange={(grado) => cambiar("grado", grado)}>
-        <option value="">Sin grado</option>
-        {grados.map((g) => (
-          <option key={g} value={g}>
-            {g}
-          </option>
-        ))}
-      </Select>
+      <SelectorGrado value={f.grado} onChange={(grado) => cambiar("grado", grado)} />
     </div>
   );
 }
@@ -334,7 +363,8 @@ function NuevoAsesorCard({ onCerrar }: { onCerrar: () => void }) {
       const a = await crear.mutateAsync({
         dni: f.dni.trim(),
         nombres: f.nombres,
-        apellidos: f.apellidos,
+        apellidoPaterno: f.apellidoPaterno,
+        apellidoMaterno: f.apellidoMaterno,
         email: f.email,
         telefono: f.telefono.trim() === "" ? null : f.telefono,
         grado: f.grado === "" ? null : f.grado,
@@ -399,7 +429,8 @@ function EditarAsesorDialogo({ asesor, onCerrar }: { asesor: AsesorDTO; onCerrar
   const [f, setF] = useState({
     dni: asesor.dni,
     nombres: asesor.nombres,
-    apellidos: asesor.apellidos,
+    apellidoPaterno: asesor.apellidoPaterno,
+    apellidoMaterno: asesor.apellidoMaterno,
     email: asesor.email,
     telefono: asesor.telefono ?? "",
     grado: asesor.grado ?? "",
@@ -415,7 +446,8 @@ function EditarAsesorDialogo({ asesor, onCerrar }: { asesor: AsesorDTO; onCerrar
         id: asesor.id,
         cambios: {
           nombres: f.nombres,
-          apellidos: f.apellidos,
+          apellidoPaterno: f.apellidoPaterno,
+          apellidoMaterno: f.apellidoMaterno,
           email: f.email,
           telefono: f.telefono.trim() === "" ? null : f.telefono,
           grado: f.grado === "" ? null : f.grado,

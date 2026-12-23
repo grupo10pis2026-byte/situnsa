@@ -76,7 +76,8 @@ async function revocarSesiones(tx: DbExecutor, usuarioId: string, ahora: Date): 
 export interface NuevoUsuario {
   dni: string;
   nombres: string;
-  apellidos: string;
+  apellidoPaterno: string;
+  apellidoMaterno: string;
   email: string;
   rol: string;
 }

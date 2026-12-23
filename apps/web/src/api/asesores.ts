@@ -59,6 +59,7 @@ export function useCrearAsesor() {
       AsesorDTOSchema.parse(await enviar("/api/asesores", "POST", input)),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: LISTA });
+      void qc.invalidateQueries({ queryKey: ["autoridades"] });
       void qc.invalidateQueries({ queryKey: ["especialidades"] });
     },
   });
@@ -77,6 +78,7 @@ export function useEditarAsesor() {
       AsesorDTOSchema.parse(await enviar(`/api/asesores/${id}`, "PATCH", cambios)),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: LISTA });
+      void qc.invalidateQueries({ queryKey: ["autoridades"] });
     },
   });
 }

@@ -93,7 +93,8 @@ async function nuevoAsesor(n: string): Promise<string> {
   const r = await llamar<{ id: string }>("POST", "/api/asesores", admin, {
     dni: `6${sufijo}${n}`.slice(0, 8),
     nombres: `Asesor ${n}`,
-    apellidos: `Taller E2E ${sufijo}`,
+    apellidoPaterno: "Taller E2E",
+    apellidoMaterno: sufijo,
     email: `asesor.taller${n}.${sufijo}@unsa.edu.pe`,
   });
   expect(r.status, JSON.stringify(r.json)).toBe(201);

@@ -3,6 +3,7 @@ import { db, solicitudDocumentos, solicitudes, solicitudParticipantes } from "@p
 import { DomainError, fail, ok, type Result } from "@pis/domain";
 import { eq } from "drizzle-orm";
 import { DrizzleUnitOfWork } from "../../../../infra/db/unit-of-work.js";
+import { catalogoProgramas } from "../../../catalogos/programas.repository.js";
 import type { Actor } from "../../../expedientes/use-cases/inscribir-plan/inscribir-plan.use-case.js";
 import {
   appendHistorialSolicitud,
@@ -32,6 +33,14 @@ export class ActualizarDatosMenoresUseCase {
         );
       }
 
+      if (
+        input.programa &&
+        input.programa !== sol.programa &&
+        !(await catalogoProgramas.existe(input.programa, tx))
+      ) {
+        return fail(new DomainError("VALIDACION_FALLIDA", "Programa inválido: elige del catálogo"));
+      }
+
       // Actualizar campos de la solicitud
       const updateSol: Partial<typeof sol> = {};
       if (input.titulo) updateSol.titulo = input.titulo;
@@ -50,7 +59,8 @@ export class ActualizarDatosMenoresUseCase {
         for (const p of input.participantes) {
           const upd: Record<string, unknown> = {};
           if (p.nombres !== undefined) upd.nombres = p.nombres;
-          if (p.apellidos !== undefined) upd.apellidos = p.apellidos;
+          if (p.apellidoPaterno !== undefined) upd.apellidoPaterno = p.apellidoPaterno;
+          if (p.apellidoMaterno !== undefined) upd.apellidoMaterno = p.apellidoMaterno;
           if (p.cui !== undefined) upd.cui = p.cui;
           if (p.telefono !== undefined) upd.telefono = p.telefono;
           if (p.ciudad !== undefined) upd.ciudad = p.ciudad;

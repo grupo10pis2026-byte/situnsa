@@ -32,6 +32,7 @@ import { MiTallerPage } from "./routes/mi-taller.js";
 import { MiTramitePage } from "./routes/mi-tramite.js";
 import { MisPagosPage } from "./routes/mis-pagos.js";
 import { PagosTallerPage } from "./routes/pagos-taller.js";
+import { ProgramasPage } from "./routes/programas.js";
 import { PropuestasDocumentosPage } from "./routes/propuestas-documentos.js";
 import { ProyectoEntregasPage } from "./routes/proyecto-entregas.js";
 import { RegistroOficiosPage } from "./routes/registro-oficios.js";
@@ -39,6 +40,7 @@ import { ReportesYAlertasPage } from "./routes/reportes-alertas.js";
 import { RestablecerPage } from "./routes/restablecer.js";
 import { SolicitudDetallePage } from "./routes/solicitudes.$id.js";
 import { SolicitudesPage } from "./routes/solicitudes.js";
+import { SorteosPage } from "./routes/sorteos.js";
 import { TallerDetallePage } from "./routes/taller-detalle.js";
 import { TalleresPage } from "./routes/talleres-asesores.js";
 import { TallerEditarPage, TalleresNuevoPage } from "./routes/talleres-nuevo.js";
@@ -173,6 +175,12 @@ const autoridadesRoute = createRoute({
   beforeLoad: guard("/autoridades"),
   component: AutoridadesPage,
 });
+const programasRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/programas",
+  beforeLoad: guard("/programas"),
+  component: ProgramasPage,
+});
 const asesoresRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/asesores",
@@ -187,6 +195,17 @@ const secretariosRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/secretarios",
   beforeLoad: aPestana("/autoridades", "secretarios"),
+});
+const sorteosRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/sorteos",
+  beforeLoad: guard("/sorteos"),
+  component: SorteosPage,
+});
+const juradosRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/jurados",
+  beforeLoad: aPestana("/autoridades", "jurados"),
 });
 const coasesoresRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -334,9 +353,12 @@ const routeTree = rootRoute.addChildren([
   inscripcionesRoute,
   talleresRoute,
   autoridadesRoute,
+  programasRoute,
   asesoresRoute,
   presidentesRoute,
   secretariosRoute,
+  juradosRoute,
+  sorteosRoute,
   coasesoresRoute,
   tesistasRoute,
   asesorPerfilRoute,

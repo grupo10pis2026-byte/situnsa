@@ -156,7 +156,11 @@ function datosPersona(n: 1 | 2, editable: boolean): DefCampo[] {
       ? { clave, label: label + suf, control }
       : { clave: null, label: label + suf, control, lectura };
   const nombre: DefCampo[] = editable
-    ? [campo(`${p}Nombres`, "NOMBRES", ""), campo(`${p}Apellidos`, "APELLIDOS", "")]
+    ? [
+        campo(`${p}Nombres`, "NOMBRES", ""),
+        campo(`${p}ApellidoPaterno`, "APELLIDO PATERNO", ""),
+        campo(`${p}ApellidoMaterno`, "APELLIDO MATERNO", ""),
+      ]
     : [{ clave: null, label: `NOMBRES${suf}`, control: "texto", lectura: `p${n}nombre` }];
   const programaYTesis: DefCampo[] =
     n === 1
@@ -206,12 +210,23 @@ const ETAPA_02: DefCampo[] = [
   { clave: "integrante", label: "INTEGRANTE", control: "texto" },
   { clave: "presidenteE2", label: "PRESIDENTE ETAPA 02", control: "select-presidente" },
   { clave: "secretarioE2", label: "SECRETARIO ETAPA 02", control: "select-secretario" },
+  { clave: "vocalE2", label: "VOCAL ETAPA 02", control: "select-suplente" },
   { clave: "suplenteE2", label: "SUPLENTE ETAPA 02", control: "select-suplente" },
   { clave: "decanal", label: "DECANAL", control: "texto" },
   { clave: "fechaSustentacion", label: "FECHA", control: "fecha" },
   { clave: "horaSustentacion", label: "HORA", control: "hora" },
   { clave: "lugarSustentacion", label: "LUGAR SUSTENTACIÓN", control: "texto" },
-  { clave: "modalidadFinal", label: "MODALIDAD VIRTUAL", control: "modalidad-final" },
+  { clave: "modalidadFinal", label: "MODALIDAD FINAL", control: "modalidad-final" },
+];
+
+/** N° que asigna cada oficina a sus documentos (solo el número: el resto va en el formato). */
+const NUMEROS_DOCUMENTOS: DefCampo[] = [
+  { clave: "numeroActa", label: "N° ACTA DE SUSTENTACIÓN", control: "texto" },
+  { clave: "oficioOti", label: "N° OFICIO A OTI (SIMILITUD)", control: "texto" },
+  { clave: "informeSimilitudNum", label: "N° INFORME DE SIMILITUD", control: "texto" },
+  { clave: "oficioUgi", label: "N° OFICIO A UGI (REPOSITORIO)", control: "texto" },
+  { clave: "constanciaNum", label: "N° CONSTANCIA INTERNA", control: "texto" },
+  { clave: "informeSaNum", label: "N° INFORME DE SECRETARÍA ACADÉMICA", control: "texto" },
 ];
 
 /** Programas desde el catálogo real (RN-L14, HU-0069), cache de sesión. */
@@ -237,7 +252,7 @@ function ProgramasSelect({
       {!programas.isPending &&
         !items.some((p) => p.nombre === value) &&
         value !== "Seleccione" &&
-        value !== "" && <option value={value}>{value} (no oficial)</option>}
+        value !== "" && <option value={value}>{value} (no vigente)</option>}
     </Select>
   );
 }
@@ -403,9 +418,13 @@ export function DatosForm({
       <FormSection
         icono={<ClipboardList size={16} />}
         titulo="ETAPA 02"
-        ayuda="Jurado, sustentación y modalidad de la etapa final."
+        ayuda="Jurado, sustentación, modalidad final y números de sus documentos."
       >
         {campos(ETAPA_02)}
+        <h3 className={cn(subtitulo, "col-span-full mt-2 border-t border-slate-200/70 pt-4")}>
+          NÚMEROS DE DOCUMENTOS
+        </h3>
+        {campos(NUMEROS_DOCUMENTOS)}
       </FormSection>
     </div>
   );
@@ -441,11 +460,13 @@ function extraer(d: ExpedienteDetalleDTO): Record<string, string> {
     titulo: d.titulo,
     modalidad: modalidadAEtiqueta(d.modalidad),
     modalidad02: get(admin.modalidad02) || modalidadAEtiqueta(d.modalidad),
-    modalidadFinal: get(admin.modalidadFinal),
+    // La misma que se imprime: los registros antiguos la tienen en `modalidadVirtual`.
+    modalidadFinal: get(admin.modalidadFinal) || get(admin.modalidadVirtual),
     asesorNombre:
       get(admin.asesorNombre) || (d.asesor ? `${d.asesor.nombres} ${d.asesor.apellidos}` : ""),
     participante1Nombres: get(p1?.nombres),
-    participante1Apellidos: get(p1?.apellidos),
+    participante1ApellidoPaterno: get(p1?.apellidoPaterno),
+    participante1ApellidoMaterno: get(p1?.apellidoMaterno),
     participante1Dni: get(p1?.dni),
     participante1Email: get(p1?.email),
     participante1Cui: get(p1?.cui),
@@ -454,7 +475,8 @@ function extraer(d: ExpedienteDetalleDTO): Record<string, string> {
     participante1Telefono: get(p1?.telefono),
     participante1Direccion: get(p1?.direccion),
     participante2Nombres: get(p2?.nombres),
-    participante2Apellidos: get(p2?.apellidos),
+    participante2ApellidoPaterno: get(p2?.apellidoPaterno),
+    participante2ApellidoMaterno: get(p2?.apellidoMaterno),
     participante2Dni: get(p2?.dni),
     participante2Email: get(p2?.email),
     participante2Cui: get(p2?.cui),

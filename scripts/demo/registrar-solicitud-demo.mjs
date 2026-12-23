@@ -30,7 +30,8 @@ const datos = {
   cantidadTesistas: 1,
   participante1: {
     nombres: "Lucía Fernanda",
-    apellidos: "Quispe Mamani",
+    apellidoPaterno: "Quispe",
+    apellidoMaterno: "Mamani",
     dni: DNI,
     cui: "20251234",
     email: EMAIL,

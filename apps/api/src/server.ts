@@ -18,6 +18,7 @@ import { registerDocumentosRoutes } from "./modules/documentos/documentos.routes
 import { registerExpedientesRoutes } from "./modules/expedientes/expedientes.routes.js";
 import { registerFormatosRoutes } from "./modules/formatos/formatos.routes.js";
 import { registerGruposDocumentosRoutes } from "./modules/grupos-documentos/grupos-documentos.routes.js";
+import { registerJuradosRoutes } from "./modules/jurados/jurados.routes.js";
 import { registerNotificacionesRoutes } from "./modules/notificaciones/notificaciones.js";
 import { registerNumeracionRoutes } from "./modules/numeracion/numeracion.routes.js";
 import { registerReportesTitulacionRoutes } from "./modules/reportes/reportes.routes.js";
@@ -80,6 +81,7 @@ export async function buildServer() {
   registerDocumentosRoutes(app);
   registerGruposDocumentosRoutes(app);
   registerCierreRoutes(app);
+  registerJuradosRoutes(app);
   registerTalleresRoutes(app);
   registerAutoridadesRoutes(app);
   registerTesistasRoutes(app);

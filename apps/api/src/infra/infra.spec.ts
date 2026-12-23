@@ -156,6 +156,9 @@ describe("motor OpenXML DOCX (render-docx)", () => {
       TESIS: "Mi Tesis de Prueba",
       ASESOR: "Dr. Juan Pérez",
       COASESOR: "Dr. Carlos Coasesor",
+      "GRADO COASESOR": "Dr.",
+      "NOMBRES COASESOR": "Carlos",
+      "APELLIDOP COASESOR": "Coasesor",
     });
     const zip = new PizZip(res.buffer);
     const xml = zip.file("word/document.xml")?.asText() ?? "";
@@ -168,15 +171,35 @@ describe("motor OpenXML DOCX (render-docx)", () => {
     expect(separado).toBe(true);
   });
 
-  it("inserta salto de línea en carátula para 2 tesistas", () => {
+  it("la carátula de 2 tesistas pone a cada autor en su propio párrafo", () => {
     const plantilla = obtenerPlantillaDocx("CARATULA_PLAN", "E1", 2);
     expect(plantilla).not.toBeNull();
     if (!plantilla) return;
     const res = procesarDocxBuffer(plantilla, {
-      NOM_MIN: "María Pérez\nCarlos Gómez",
+      NOMBRES: "María",
+      APELLIDOP: "Pérez",
+      APELLIDOM: "Luna",
+      NOMBRES02: "Carlos",
+      APELLIDOP02: "Gómez",
+      APELLIDOM02: "Ríos",
     });
     const zip = new PizZip(res.buffer);
     const xml = zip.file("word/document.xml")?.asText() ?? "";
+    const parrafos = xml.split("</w:p>").map((p) => p.replace(/<[^>]+>/g, ""));
+    expect(parrafos).toContain("Pérez Luna, María");
+    expect(parrafos).toContain("Gómez Ríos, Carlos");
+  });
+
+  it("un valor con varias líneas se escribe con saltos de línea de Word", () => {
+    const zipOrigen = new PizZip();
+    zipOrigen.file(
+      "word/document.xml",
+      "<w:document><w:body><w:p><w:r><w:t>&lt;&lt;NOM_MIN&gt;&gt;</w:t></w:r></w:p></w:body></w:document>",
+    );
+    const res = procesarDocxBuffer(zipOrigen.generate({ type: "nodebuffer" }), {
+      NOM_MIN: "María Pérez\nCarlos Gómez",
+    });
+    const xml = new PizZip(res.buffer).file("word/document.xml")?.asText() ?? "";
     expect(xml).toContain('María Pérez</w:t><w:br/><w:t xml:space="preserve">Carlos Gómez');
   });
 });

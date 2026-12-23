@@ -12,6 +12,7 @@ import { controlClase } from "../ui/field.js";
 import { StatusBadge } from "../ui/status-badge.js";
 import { useToast } from "../ui/toast.js";
 import { CierreCard } from "./cierre-card.js";
+import { JuradoCard, TernaCard } from "./jurados-expediente.js";
 import { SemaforoBadge } from "./semaforo-badge.js";
 
 /** Tab Resumen §9 (datos 100% del backend: subetapas + avance + mensajes). */
@@ -418,6 +419,8 @@ export function ResumenTab({ detalle }: { detalle: ExpedienteDetalleDTO }) {
         </Card>
       </div>
 
+      <TernaCard expedienteId={detalle.id} />
+      <JuradoCard expedienteId={detalle.id} />
       <CierreCard expedienteId={detalle.id} />
     </div>
   );

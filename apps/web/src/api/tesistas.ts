@@ -7,6 +7,8 @@ export interface Tesista {
   dni: string;
   cui: string | null;
   nombres: string;
+  apellidoPaterno: string;
+  apellidoMaterno: string;
   apellidos: string;
   email: string;
   telefono: string | null;
@@ -46,7 +48,8 @@ export function useCrearTesista() {
       dni: string;
       cui?: string | undefined;
       nombres: string;
-      apellidos: string;
+      apellidoPaterno: string;
+      apellidoMaterno: string;
       email: string;
       telefono?: string | undefined;
       nacionalidad?: string | undefined;
@@ -82,7 +85,8 @@ export function useActualizarTesista() {
       dni?: string;
       cui?: string | null;
       nombres?: string;
-      apellidos?: string;
+      apellidoPaterno?: string;
+      apellidoMaterno?: string;
       email?: string;
       telefono?: string | null;
       nacionalidad?: string | null;

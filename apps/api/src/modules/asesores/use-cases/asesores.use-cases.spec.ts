@@ -23,7 +23,8 @@ const sinGuardar: AlmacenamientoPort = {
 const base = {
   dni: "40000001",
   nombres: "Rosa",
-  apellidos: "Quispe",
+  apellidoPaterno: "Quispe",
+  apellidoMaterno: "",
   email: "rosa.quispe@unsa.edu.pe",
 };
 

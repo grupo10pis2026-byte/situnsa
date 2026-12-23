@@ -7,6 +7,8 @@ function u(p: Partial<UsuarioDTO>): UsuarioDTO {
     id: "00000000-0000-4000-8000-000000000001",
     dni: "12345678",
     nombres: "María José",
+    apellidoPaterno: "Pérez",
+    apellidoMaterno: "Ríos",
     apellidos: "Pérez Ríos",
     email: "mperez@unsa.edu.pe",
     rol: "SECRETARIA",

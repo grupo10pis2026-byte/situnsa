@@ -7,21 +7,28 @@ const base = {
   titulo: "Sistema de titulación FIPS con trazabilidad criptográfica",
   participante1: {
     nombres: "Tesista",
-    apellidos: "Prueba",
+    apellidoPaterno: "Prueba",
+    apellidoMaterno: "",
     dni: "12345678",
     email: "tesista.prueba@unsa.edu.pe",
   },
 };
 
-describe("InscribirPlanUseCase (validaciones puras, sin DB)", () => {
-  const uc = new InscribirPlanUseCase();
+/** Catálogo sin base de datos: solo Sistemas está vigente. */
+const programas = {
+  esVigente: async (n: string) => n === "SEGUNDA ESPECIALIDAD EN INGENIERÍA DE SISTEMAS",
+  existe: async (n: string) => n === "SEGUNDA ESPECIALIDAD EN INGENIERÍA DE SISTEMAS",
+};
 
-  it("rechaza un programa fuera del catálogo oficial (INC-01)", async () => {
+describe("InscribirPlanUseCase (validaciones puras, sin DB)", () => {
+  const uc = new InscribirPlanUseCase(programas);
+
+  it("rechaza un programa fuera del catálogo vigente (INC-01)", async () => {
     const r = await uc.execute({ ...base, programa: "Seleccione" });
     expect(r.ok).toBe(false);
     if (!r.ok) {
       expect(r.error.code).toBe("VALIDACION_FALLIDA");
-      expect(r.error.message).toContain("13 programas oficiales");
+      expect(r.error.message).toContain("segundas especialidades vigentes");
     }
   });
 

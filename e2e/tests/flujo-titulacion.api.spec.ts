@@ -125,7 +125,8 @@ async function designar(instancia: "TERNA" | "JURADO", dniJurado: string, rol: s
   const r = await llamar("POST", `/api/expedientes/${expedienteId}/jurados`, admin, {
     dni: dniJurado,
     nombres: `Miembro ${rol}`,
-    apellidos: instancia,
+    apellidoPaterno: instancia,
+    apellidoMaterno: "",
     grado: "MG.",
     rol,
     instancia,
@@ -209,7 +210,13 @@ test("registro: valida programa, identidad y correo (INC-01, INC-02, HU-0019)", 
     modalidad: "TESIS",
     programa: "SEGUNDA ESPECIALIDAD EN INGENIERÍA DE SISTEMAS",
     titulo: "plataforma de prueba de regresión del trámite de titulación",
-    participante1: { nombres: "Rosa", apellidos: "Prueba Regresión", dni, email: correo },
+    participante1: {
+      nombres: "Rosa",
+      apellidoPaterno: "Prueba",
+      apellidoMaterno: "Regresión",
+      dni,
+      email: correo,
+    },
   };
   const sinPrograma = await llamar("POST", "/api/expedientes/inscribir-plan", admin, {
     ...base,

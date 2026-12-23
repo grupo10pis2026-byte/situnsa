@@ -63,7 +63,8 @@ test.beforeAll(async ({ playwright, baseURL }) => {
     data: {
       dni: `6${sufijo}7`.slice(0, 8),
       nombres: "Asesor",
-      apellidos: `Ajeno ${sufijo}`,
+      apellidoPaterno: "Ajeno",
+      apellidoMaterno: sufijo,
       email: `asesor.ajeno.${sufijo}@unsa.edu.pe`,
     },
   });

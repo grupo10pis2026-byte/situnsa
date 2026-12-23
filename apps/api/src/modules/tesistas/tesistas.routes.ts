@@ -84,6 +84,8 @@ export function registerTesistasRoutes(app: FastifyInstance): void {
           dni: u.dni,
           cui: u.cui,
           nombres: u.nombres,
+          apellidoPaterno: u.apellidoPaterno,
+          apellidoMaterno: u.apellidoMaterno,
           apellidos: u.apellidos,
           email: u.email,
           telefono: u.telefono,
@@ -117,7 +119,8 @@ export function registerTesistasRoutes(app: FastifyInstance): void {
             dni: body.dni,
             cui: body.cui?.trim() ?? null,
             nombres: body.nombres.trim(),
-            apellidos: body.apellidos.trim(),
+            apellidoPaterno: body.apellidoPaterno.trim(),
+            apellidoMaterno: body.apellidoMaterno.trim(),
             email: body.email.trim().toLowerCase(),
             telefono: body.telefono?.trim() ?? null,
             nacionalidad: body.nacionalidad?.trim() ?? null,
@@ -144,6 +147,8 @@ export function registerTesistasRoutes(app: FastifyInstance): void {
             dni: creado.dni,
             cui: creado.cui,
             nombres: creado.nombres,
+            apellidoPaterno: creado.apellidoPaterno,
+            apellidoMaterno: creado.apellidoMaterno,
             apellidos: creado.apellidos,
             email: creado.email,
             telefono: creado.telefono,
@@ -182,7 +187,10 @@ export function registerTesistasRoutes(app: FastifyInstance): void {
       if (body.dni !== undefined) updateData.dni = body.dni;
       if (body.cui !== undefined) updateData.cui = body.cui?.trim() ?? null;
       if (body.nombres !== undefined) updateData.nombres = body.nombres.trim();
-      if (body.apellidos !== undefined) updateData.apellidos = body.apellidos.trim();
+      if (body.apellidoPaterno !== undefined)
+        updateData.apellidoPaterno = body.apellidoPaterno.trim();
+      if (body.apellidoMaterno !== undefined)
+        updateData.apellidoMaterno = body.apellidoMaterno.trim();
       if (body.email !== undefined) updateData.email = body.email.trim().toLowerCase();
       if (body.telefono !== undefined) updateData.telefono = body.telefono?.trim() ?? null;
       if (body.nacionalidad !== undefined)
@@ -232,6 +240,8 @@ export function registerTesistasRoutes(app: FastifyInstance): void {
             dni: modificado.dni,
             cui: modificado.cui,
             nombres: modificado.nombres,
+            apellidoPaterno: modificado.apellidoPaterno,
+            apellidoMaterno: modificado.apellidoMaterno,
             apellidos: modificado.apellidos,
             email: modificado.email,
             telefono: modificado.telefono,

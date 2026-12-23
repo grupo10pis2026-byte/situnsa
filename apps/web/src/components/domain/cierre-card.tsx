@@ -2,8 +2,6 @@ import { CalendarRange, Gavel, ScrollText } from "lucide-react";
 import { useState } from "react";
 import {
   useCierre,
-  useDesignarJurado,
-  useDictaminar,
   useProgramarSustentacion,
   useRegistrarActa,
   useRegistrarValidacion,
@@ -35,8 +33,9 @@ const INSTANCIAS = [
 ];
 
 /**
- * Cierre del trámite (Oleada D, RF-04…RF-07): jurados + dictamen delegado,
- * sustentación + acta (muta FSM), validaciones por instancia.
+ * Cierre del trámite (RF-05…RF-07): sustentación + acta (muta FSM) y
+ * validaciones por instancia. La terna y el jurado tienen su propia sección
+ * (`jurados-expediente.tsx`).
  * Solo lectura para tesista/asesor; formularios solo staff.
  */
 export function CierreCard({ expedienteId }: { expedienteId: string }) {
@@ -44,20 +43,10 @@ export function CierreCard({ expedienteId }: { expedienteId: string }) {
   const avisar = useToast();
   const cierre = useCierre(expedienteId);
   const esStaff = !!sesion && ["ADMIN_FIPS", "SECRETARIA", "DECANO"].includes(sesion.rol);
-  const designar = useDesignarJurado(expedienteId);
-  const dictaminar = useDictaminar(expedienteId);
   const programar = useProgramarSustentacion(expedienteId);
   const acta = useRegistrarActa(expedienteId);
   const validar = useRegistrarValidacion(expedienteId);
 
-  const [j, setJ] = useState({
-    dni: "",
-    nombres: "",
-    apellidos: "",
-    grado: "",
-    rol: "VOCAL",
-    instancia: "",
-  });
   const [s, setS] = useState({ fecha: "", hora: "", lugar: "", modalidad: "PRESENCIAL" });
   const [veredicto, setVeredicto] = useState("UNANIMIDAD");
   const [v, setV] = useState({
@@ -67,42 +56,6 @@ export function CierreCard({ expedienteId }: { expedienteId: string }) {
     detalle: "",
   });
   const esSimilitud = v.instancia === "OTI_SIMILITUD";
-  const [comentario, setComentario] = useState<Record<string, string>>({});
-
-  async function onDesignar(): Promise<void> {
-    if (!/^\d{8}$/.test(j.dni) || j.nombres.trim().length < 2 || j.apellidos.trim().length < 2) {
-      avisar("DNI 8 dígitos + nombres y apellidos", "error");
-      return;
-    }
-    try {
-      await designar.mutateAsync({
-        dni: j.dni,
-        nombres: j.nombres.trim(),
-        apellidos: j.apellidos.trim(),
-        ...(j.grado.trim() ? { grado: j.grado.trim() } : {}),
-        rol: j.rol,
-        ...(j.instancia === "TERNA" || j.instancia === "JURADO" ? { instancia: j.instancia } : {}),
-      });
-      setJ({ dni: "", nombres: "", apellidos: "", grado: "", rol: "VOCAL", instancia: "" });
-      avisar("Miembro designado");
-    } catch (e) {
-      avisar(e instanceof Error ? e.message : "No se pudo designar", "error");
-    }
-  }
-
-  async function onDictaminar(vinculoId: string, dictamen: string): Promise<void> {
-    const c = dictamen === "OBSERVADO" ? (comentario[vinculoId] ?? "").trim() : undefined;
-    if (dictamen === "OBSERVADO" && !c) {
-      avisar("Observar exige un comentario", "error");
-      return;
-    }
-    try {
-      await dictaminar.mutateAsync({ vinculoId, dictamen, ...(c ? { comentario: c } : {}) });
-      avisar(`Dictamen ${dictamen} registrado`);
-    } catch (e) {
-      avisar(e instanceof Error ? e.message : "No se pudo dictaminar", "error");
-    }
-  }
 
   async function onProgramar(): Promise<void> {
     try {
@@ -143,16 +96,6 @@ export function CierreCard({ expedienteId }: { expedienteId: string }) {
 
   const datos = cierre.data;
   const tieneActa = !!datos?.sustentacion?.actaVeredicto;
-  type JuradoFila = {
-    id: string;
-    dni: string;
-    nombres: string;
-    grado: string | null;
-    instancia: string;
-    rol: string;
-    dictamen: string;
-    comentario: string | null;
-  };
 
   return (
     <Card>
@@ -163,153 +106,9 @@ export function CierreCard({ expedienteId }: { expedienteId: string }) {
             Cierre del trámite
           </span>
         }
-        descripcion="Jurados, sustentación y validaciones institucionales (RF-04…RF-07)."
+        descripcion="Sustentación, acta y validaciones institucionales."
       />
       <div className="space-y-4 p-4 md:p-5">
-        <section>
-          <h3 className="mb-2 text-xs font-bold tracking-wider text-grafito-600 uppercase">
-            Terna (revisión del plan) y jurado (sustentación)
-          </h3>
-          <DataTable
-            cargando={cierre.isPending}
-            vacio="Sin jurados designados."
-            columnas={[
-              {
-                encabezado: "Jurado",
-                celda: (x) => (
-                  <span>
-                    <span className="font-medium">{x.nombres}</span>
-                    <br />
-                    <span className="text-xs tabular-nums text-grafito-600">
-                      DNI {x.dni}
-                      {x.grado ? ` · ${x.grado}` : ""}
-                    </span>
-                  </span>
-                ),
-              },
-              {
-                encabezado: "Instancia / rol",
-                celda: (x) => (
-                  <span className="text-xs">
-                    <strong>{x.instancia}</strong> · {x.rol}
-                  </span>
-                ),
-              },
-              {
-                encabezado: "Dictamen",
-                celda: (x) => (
-                  <span>
-                    <StatusBadge estado={x.dictamen} />
-                    {x.comentario && (
-                      <span className="mt-1 block max-w-56 text-xs text-grafito-600">
-                        {x.comentario}
-                      </span>
-                    )}
-                  </span>
-                ),
-              },
-              ...(esStaff
-                ? [
-                    {
-                      encabezado: "Acción",
-                      celda: (x: JuradoFila) =>
-                        x.dictamen !== "FAVORABLE" ? (
-                          <span className="flex flex-wrap items-center gap-1.5">
-                            <Button
-                              tamano="xs"
-                              variante="exito"
-                              disabled={dictaminar.isPending}
-                              onClick={() => void onDictaminar(x.id, "FAVORABLE")}
-                              type="button"
-                            >
-                              Favorable
-                            </Button>
-                            <input
-                              aria-label={`Comentario para ${x.nombres}`}
-                              className={cn(controlClase, "h-7 max-w-40 text-xs")}
-                              placeholder="Motivo si observa…"
-                              value={comentario[x.id] ?? ""}
-                              onChange={(e) =>
-                                setComentario((p) => ({ ...p, [x.id]: e.target.value }))
-                              }
-                            />
-                            <Button
-                              tamano="xs"
-                              variante="contorno"
-                              disabled={dictaminar.isPending}
-                              onClick={() => void onDictaminar(x.id, "OBSERVADO")}
-                              type="button"
-                            >
-                              Observar
-                            </Button>
-                          </span>
-                        ) : (
-                          <span className="text-xs text-grafito-600">—</span>
-                        ),
-                    },
-                  ]
-                : []),
-            ]}
-            filas={(datos?.jurados ?? []).map((x) => ({ ...x }))}
-          />
-          {esStaff && (
-            <div className="mt-2 grid grid-cols-2 gap-2 md:grid-cols-[110px_1fr_1fr_80px_130px_150px_auto]">
-              <input
-                aria-label="DNI del jurado"
-                className={cn(controlClase, "h-9")}
-                placeholder="DNI"
-                value={j.dni}
-                onChange={(e) => setJ({ ...j, dni: e.target.value })}
-              />
-              <input
-                aria-label="Nombres"
-                className={cn(controlClase, "h-9")}
-                placeholder="Nombres"
-                value={j.nombres}
-                onChange={(e) => setJ({ ...j, nombres: e.target.value })}
-              />
-              <input
-                aria-label="Apellidos"
-                className={cn(controlClase, "h-9")}
-                placeholder="Apellidos"
-                value={j.apellidos}
-                onChange={(e) => setJ({ ...j, apellidos: e.target.value })}
-              />
-              <input
-                aria-label="Grado"
-                className={cn(controlClase, "h-9")}
-                placeholder="Grado"
-                value={j.grado}
-                onChange={(e) => setJ({ ...j, grado: e.target.value })}
-              />
-              <Select ariaLabel="Rol" value={j.rol} onChange={(rol) => setJ({ ...j, rol })}>
-                {["PRESIDENTE", "SECRETARIO", "VOCAL", "SUPLENTE"].map((r) => (
-                  <option key={r} value={r}>
-                    {r}
-                  </option>
-                ))}
-              </Select>
-              <Select
-                ariaLabel="Instancia"
-                value={j.instancia}
-                onChange={(instancia) => setJ({ ...j, instancia })}
-              >
-                <option value="">Según la etapa</option>
-                <option value="TERNA">Terna (E1)</option>
-                <option value="JURADO">Jurado (E3)</option>
-              </Select>
-              <Button
-                variante="contorno"
-                disabled={designar.isPending}
-                onClick={() => void onDesignar()}
-                type="button"
-              >
-                Designar
-              </Button>
-            </div>
-          )}
-        </section>
-
         <section>
           <h3 className="mb-2 flex items-center gap-1.5 text-xs font-bold tracking-wider text-grafito-600 uppercase">
             <ScrollText size={14} />

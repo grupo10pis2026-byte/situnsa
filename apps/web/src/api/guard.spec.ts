@@ -30,6 +30,8 @@ describe("redirigirSiNoPuede", () => {
     expect(redirigirSiNoPuede("SECRETARIA", "/formatos")).toBeNull();
     expect(redirigirSiNoPuede("SECRETARIA", "/configuracion")).toBeNull();
     expect(redirigirSiNoPuede("DECANO", "/registro-oficios")).toBe("/admin");
+    expect(redirigirSiNoPuede("SECRETARIA", "/programas")).toBeNull();
+    expect(redirigirSiNoPuede("DECANO", "/programas")).toBe("/admin");
     expect(redirigirSiNoPuede("SECRETARIA", "/autoridades")).toBeNull();
     expect(redirigirSiNoPuede("TESISTA", "/autoridades")).toBe("/mi-tramite");
     expect(redirigirSiNoPuede("TESISTA", "/grupos-documentos")).toBe("/mi-tramite");

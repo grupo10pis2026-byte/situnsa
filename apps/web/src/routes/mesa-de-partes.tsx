@@ -1,5 +1,4 @@
 import type { FormatoPublicoDTO } from "@pis/contracts";
-import { PROGRAMAS_OFICIALES } from "@pis/domain/dist/expediente/seguimiento-catalogo.js";
 import { Link } from "@tanstack/react-router";
 import {
   AlertCircle,
@@ -19,6 +18,7 @@ import {
   Users,
 } from "lucide-react";
 import { useId, useState } from "react";
+import { useProgramas } from "../api/catalogos.js";
 import { formatoMesaDePartesUrl, useFormatosMesaDePartes } from "../api/formatos.js";
 import { crearSolicitudPublica } from "../api/solicitudes.js";
 import { Button } from "../components/ui/button.js";
@@ -37,7 +37,8 @@ const CORREO_SOPORTE_UNSA = "soportecorreo@unsa.edu.pe";
 
 interface DatosParticipante {
   nombres: string;
-  apellidos: string;
+  apellidoPaterno: string;
+  apellidoMaterno: string;
   dni: string;
   cui: string;
   email: string;
@@ -49,7 +50,8 @@ interface DatosParticipante {
 
 const participanteInicial: DatosParticipante = {
   nombres: "",
-  apellidos: "",
+  apellidoPaterno: "",
+  apellidoMaterno: "",
   dni: "",
   cui: "",
   email: "",
@@ -87,7 +89,10 @@ export function MesaDePartesPage() {
 
   // Paso 1: Académicos
   const [modalidad, setModalidad] = useState<Modalidad>("TESIS");
-  const [programa, setPrograma] = useState(PROGRAMAS_OFICIALES[0]?.nombre ?? "");
+  const programas = useProgramas();
+  const [programaElegido, setPrograma] = useState("");
+  // Hasta que elija, queda marcado el primero del catálogo vigente.
+  const programa = programaElegido || (programas.data?.[0]?.nombre ?? "");
   const [titulo, setTitulo] = useState("");
   const [anioEgreso, setAnioEgreso] = useState(new Date().getFullYear());
   const [cantidadTesistas, setCantidadTesistas] = useState<1 | 2>(1);
@@ -334,7 +339,11 @@ export function MesaDePartesPage() {
       return false;
     }
     if (!programa) {
-      setErrorGlobal("Debe seleccionar un programa oficial");
+      setErrorGlobal(
+        programas.isError
+          ? "No se pudo cargar la lista de programas. Recargue la página e intente de nuevo."
+          : "Debe seleccionar un programa de segunda especialidad",
+      );
       return false;
     }
     return true;
@@ -342,8 +351,8 @@ export function MesaDePartesPage() {
 
   function validarPaso2(): boolean {
     setErrorGlobal(null);
-    if (!p1.nombres.trim() || !p1.apellidos.trim()) {
-      setErrorGlobal("Complete los nombres y apellidos del Participante 1");
+    if (!p1.nombres.trim() || !p1.apellidoPaterno.trim()) {
+      setErrorGlobal("Complete los nombres y el apellido paterno del Participante 1");
       return false;
     }
     if (!/^\d{8}$/.test(p1.dni.trim())) {
@@ -370,8 +379,8 @@ export function MesaDePartesPage() {
     }
 
     if (cantidadTesistas === 2) {
-      if (!p2.nombres.trim() || !p2.apellidos.trim()) {
-        setErrorGlobal("Complete los nombres y apellidos del Participante 2");
+      if (!p2.nombres.trim() || !p2.apellidoPaterno.trim()) {
+        setErrorGlobal("Complete los nombres y el apellido paterno del Participante 2");
         return false;
       }
       if (!/^\d{8}$/.test(p2.dni.trim())) {
@@ -443,7 +452,8 @@ export function MesaDePartesPage() {
         cantidadTesistas,
         participante1: {
           nombres: p1.nombres.trim(),
-          apellidos: p1.apellidos.trim(),
+          apellidoPaterno: p1.apellidoPaterno.trim(),
+          apellidoMaterno: p1.apellidoMaterno.trim(),
           dni: p1.dni.trim(),
           cui: p1.cui.trim(),
           email: p1.email.trim().toLowerCase(),
@@ -456,7 +466,8 @@ export function MesaDePartesPage() {
           cantidadTesistas === 2
             ? {
                 nombres: p2.nombres.trim(),
-                apellidos: p2.apellidos.trim(),
+                apellidoPaterno: p2.apellidoPaterno.trim(),
+                apellidoMaterno: p2.apellidoMaterno.trim(),
                 dni: p2.dni.trim(),
                 cui: p2.cui.trim(),
                 email: p2.email.trim().toLowerCase(),
@@ -700,7 +711,12 @@ export function MesaDePartesPage() {
 
                 <Field etiqueta="Programa de Segunda Especialidad">
                   <Select value={programa} onChange={(v) => setPrograma(v)}>
-                    {PROGRAMAS_OFICIALES.map((p) => (
+                    {!programas.data?.length && (
+                      <option value="">
+                        {programas.isPending ? "Cargando programas…" : "Sin programas disponibles"}
+                      </option>
+                    )}
+                    {(programas.data ?? []).map((p) => (
                       <option key={p.codigo} value={p.nombre}>
                         {p.nombre}
                       </option>
@@ -806,7 +822,7 @@ export function MesaDePartesPage() {
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <Field etiqueta="Nombres">
                     <input
                       className="h-9 w-full rounded-lg border border-slate-300 px-3 text-xs text-grafito-900 shadow-card focus:border-navy-800 focus:outline-none"
@@ -815,12 +831,23 @@ export function MesaDePartesPage() {
                       onChange={(e) => setP1({ ...p1, nombres: e.target.value })}
                     />
                   </Field>
-                  <Field etiqueta="Apellidos">
+                  <Field
+                    etiqueta="Apellido paterno"
+                    ayuda="Si es compuesto, escríbelo completo aquí."
+                  >
                     <input
                       className="h-9 w-full rounded-lg border border-slate-300 px-3 text-xs text-grafito-900 shadow-card focus:border-navy-800 focus:outline-none"
-                      placeholder="Apellidos completos"
-                      value={p1.apellidos}
-                      onChange={(e) => setP1({ ...p1, apellidos: e.target.value })}
+                      placeholder="Apellido paterno"
+                      value={p1.apellidoPaterno}
+                      onChange={(e) => setP1({ ...p1, apellidoPaterno: e.target.value })}
+                    />
+                  </Field>
+                  <Field etiqueta="Apellido materno">
+                    <input
+                      className="h-9 w-full rounded-lg border border-slate-300 px-3 text-xs text-grafito-900 shadow-card focus:border-navy-800 focus:outline-none"
+                      placeholder="Apellido materno"
+                      value={p1.apellidoMaterno}
+                      onChange={(e) => setP1({ ...p1, apellidoMaterno: e.target.value })}
                     />
                   </Field>
                 </div>
@@ -908,7 +935,7 @@ export function MesaDePartesPage() {
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <Field etiqueta="Nombres">
                       <input
                         className="h-9 w-full rounded-lg border border-slate-300 px-3 text-xs text-grafito-900 shadow-card focus:border-navy-800 focus:outline-none"
@@ -917,12 +944,23 @@ export function MesaDePartesPage() {
                         onChange={(e) => setP2({ ...p2, nombres: e.target.value })}
                       />
                     </Field>
-                    <Field etiqueta="Apellidos">
+                    <Field
+                      etiqueta="Apellido paterno"
+                      ayuda="Si es compuesto, escríbelo completo aquí."
+                    >
                       <input
                         className="h-9 w-full rounded-lg border border-slate-300 px-3 text-xs text-grafito-900 shadow-card focus:border-navy-800 focus:outline-none"
-                        placeholder="Apellidos completos"
-                        value={p2.apellidos}
-                        onChange={(e) => setP2({ ...p2, apellidos: e.target.value })}
+                        placeholder="Apellido paterno"
+                        value={p2.apellidoPaterno}
+                        onChange={(e) => setP2({ ...p2, apellidoPaterno: e.target.value })}
+                      />
+                    </Field>
+                    <Field etiqueta="Apellido materno">
+                      <input
+                        className="h-9 w-full rounded-lg border border-slate-300 px-3 text-xs text-grafito-900 shadow-card focus:border-navy-800 focus:outline-none"
+                        placeholder="Apellido materno"
+                        value={p2.apellidoMaterno}
+                        onChange={(e) => setP2({ ...p2, apellidoMaterno: e.target.value })}
                       />
                     </Field>
                   </div>
@@ -1141,11 +1179,13 @@ export function MesaDePartesPage() {
                     Participante(s):
                   </span>
                   <p className="font-semibold text-navy-950 mt-0.5">
-                    1. {p1.nombres} {p1.apellidos} (DNI: {p1.dni} · {p1.email})
+                    1. {p1.nombres} {p1.apellidoPaterno} {p1.apellidoMaterno} (DNI: {p1.dni} ·{" "}
+                    {p1.email})
                   </p>
                   {cantidadTesistas === 2 && (
                     <p className="font-semibold text-navy-950 mt-1">
-                      2. {p2.nombres} {p2.apellidos} (DNI: {p2.dni} · {p2.email})
+                      2. {p2.nombres} {p2.apellidoPaterno} {p2.apellidoMaterno} (DNI: {p2.dni} ·{" "}
+                      {p2.email})
                     </p>
                   )}
                 </div>

@@ -15,6 +15,7 @@ import {
   type EstadoExpediente,
   fail,
   fechaEnRango,
+  normalizarGrado,
   ok,
   type Result,
   similitudConforme,
@@ -26,6 +27,11 @@ import { DrizzleUnitOfWork } from "../../../infra/db/unit-of-work.js";
 import { enqueueCorreo } from "../../../infra/jobs/colas.js";
 import { appendAuditoria } from "../../expedientes/expedientes.auditoria.js";
 import { observadoDesdeDe } from "../../expedientes/expedientes.repository.js";
+import {
+  datosDeAsignaciones,
+  escribirDatosJurado,
+  nombreCompleto,
+} from "../../jurados/datos-expediente.js";
 import { avanzarAutomaticamente, notificarCierres } from "../../seguimiento/avance.js";
 import { propuestaVigente } from "../propuestas.repository.js";
 
@@ -36,7 +42,7 @@ export interface Actor {
 
 export type Instancia = "TERNA" | "JURADO";
 
-interface ExpedienteCierre {
+export interface ExpedienteCierre {
   estado: EstadoExpediente;
   metadata: unknown;
 }
@@ -60,7 +66,7 @@ const ESTADOS_JURADO: ReadonlySet<EstadoExpediente> = new Set([
 ]);
 
 /** Estado "efectivo" para reglas: si está observado, el de origen. */
-function efectivo(exp: ExpedienteCierre): EstadoExpediente {
+export function efectivo(exp: ExpedienteCierre): EstadoExpediente {
   return exp.estado === "OBSERVADO" ? (observadoDesdeDe(exp.metadata) ?? "EN_PLAN") : exp.estado;
 }
 
@@ -92,7 +98,8 @@ export class DesignarJuradoUseCase {
     input: {
       dni: string;
       nombres: string;
-      apellidos: string;
+      apellidoPaterno: string;
+      apellidoMaterno: string;
       grado?: string;
       rol: string;
       instancia?: Instancia;
@@ -132,12 +139,18 @@ export class DesignarJuradoUseCase {
         .values({
           dni: input.dni,
           nombres: input.nombres.trim(),
-          apellidos: input.apellidos.trim(),
-          grado: input.grado?.trim() || null,
+          apellidoPaterno: input.apellidoPaterno.trim(),
+          apellidoMaterno: input.apellidoMaterno.trim(),
+          grado: normalizarGrado(input.grado),
         })
         .onConflictDoNothing({ target: jurados.dni });
       const fila = await tx
-        .select({ id: jurados.id, nombres: jurados.nombres, apellidos: jurados.apellidos })
+        .select({
+          id: jurados.id,
+          nombres: jurados.nombres,
+          apellidos: jurados.apellidos,
+          grado: jurados.grado,
+        })
         .from(jurados)
         .where(eq(jurados.dni, input.dni))
         .limit(1);
@@ -152,6 +165,14 @@ export class DesignarJuradoUseCase {
         .values({ juradoId: jurado.id, expedienteId, instancia, rol: input.rol })
         .returning({ id: juradosExpediente.id });
       if (!vin[0]) return fail(new DomainError("VALIDACION_FALLIDA", "No se pudo designar"));
+      // El jurado de E3 también se refleja en los datos del expediente (ETAPA 02).
+      if (instancia === "JURADO") {
+        await escribirDatosJurado(
+          tx,
+          expedienteId,
+          datosDeAsignaciones([{ rol: input.rol, nombre: nombreCompleto(jurado) }]),
+        );
+      }
       await appendAuditoria(tx, {
         expedienteId,
         actorId: actor.id,

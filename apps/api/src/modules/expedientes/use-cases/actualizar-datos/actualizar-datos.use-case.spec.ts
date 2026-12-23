@@ -3,6 +3,8 @@ import {
   ActualizarDatosUseCase,
   camposPersonales,
   numeracionBloqueada,
+  patchDatosDocumentos,
+  patchPersona,
 } from "./actualizar-datos.use-case.js";
 
 const actual = { nroOficio: "0007", nroDecreto: "0012" };
@@ -59,5 +61,35 @@ describe("datos personales de los participantes (solo administrador)", () => {
     );
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.error.code).toBe("PERMISO_DENEGADO");
+  });
+});
+
+describe("patchDatosDocumentos", () => {
+  it("normaliza fechas, conserva los números tal cual y borra con vacío", () => {
+    expect(
+      patchDatosDocumentos({
+        fechaDecreto: "05/06/2026",
+        fechaObservacion: "",
+        numeroActa: " 047 ",
+        oficioOti: "",
+      }),
+    ).toEqual({
+      fechaDecreto: "2026-06-05",
+      fechaObservacion: null,
+      numeroActa: "047",
+      oficioOti: null,
+    });
+  });
+});
+
+describe("patchPersona", () => {
+  it("guarda los apellidos por separado; el materno se puede vaciar y el paterno no", () => {
+    expect(
+      patchPersona(
+        { participante1ApellidoPaterno: "Ponce de León", participante1ApellidoMaterno: "" },
+        "participante1",
+      ),
+    ).toEqual({ apellidoPaterno: "Ponce de León", apellidoMaterno: "" });
+    expect(patchPersona({ participante2ApellidoPaterno: " " }, "participante2")).toEqual({});
   });
 });

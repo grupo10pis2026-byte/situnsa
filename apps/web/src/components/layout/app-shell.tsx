@@ -4,6 +4,7 @@ import {
   BookOpen,
   ChevronDown,
   ClipboardCheck,
+  Dices,
   FileText,
   FolderArchive,
   GraduationCap,
@@ -11,6 +12,7 @@ import {
   Inbox,
   KeyRound,
   LayoutList,
+  Library,
   LifeBuoy,
   LogOut,
   Menu,
@@ -90,6 +92,7 @@ function navPorRol(rol: string | undefined): Seccion[] {
       items: [
         { to: "/solicitudes", etiqueta: "Bandeja de solicitudes", icono: <Inbox size={18} /> },
         { to: "/admin", etiqueta: "Expedientes", icono: <LayoutList size={18} /> },
+        { to: "/sorteos", etiqueta: "Sorteo de jurados", icono: <Dices size={18} /> },
         {
           to: "/inscripciones",
           etiqueta: "Validación de inscripciones",
@@ -148,6 +151,11 @@ function navPorRol(rol: string | undefined): Seccion[] {
             ancla: ANCLA.sistema,
             items: [
               { to: "/usuarios", etiqueta: "Usuarios", icono: <UserCog size={18} /> },
+              {
+                to: "/programas",
+                etiqueta: "Segundas especialidades",
+                icono: <Library size={18} />,
+              },
               { to: "/configuracion", etiqueta: "Configuración", icono: <Settings2 size={18} /> },
             ],
           },

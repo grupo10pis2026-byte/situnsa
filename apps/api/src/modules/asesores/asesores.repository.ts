@@ -69,6 +69,8 @@ export async function listarAsesores(
       id: u.id,
       dni: u.dni,
       nombres: u.nombres,
+      apellidoPaterno: u.apellidoPaterno,
+      apellidoMaterno: u.apellidoMaterno,
       apellidos: u.apellidos,
       email: u.email,
       telefono: u.telefono,

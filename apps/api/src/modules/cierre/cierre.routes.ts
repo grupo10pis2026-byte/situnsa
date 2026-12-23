@@ -151,7 +151,8 @@ export function registerCierreRoutes(app: FastifyInstance): void {
         {
           dni: body.dni,
           nombres: body.nombres,
-          apellidos: body.apellidos,
+          apellidoPaterno: body.apellidoPaterno,
+          apellidoMaterno: body.apellidoMaterno,
           rol: body.rol,
           ...(body.grado !== undefined ? { grado: body.grado } : {}),
           ...(body.instancia !== undefined ? { instancia: body.instancia } : {}),

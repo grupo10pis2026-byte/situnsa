@@ -2,10 +2,14 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import type { CrearSolicitudPayload } from "@pis/contracts";
 import { db, solicitudDocumentos, solicitudes, solicitudParticipantes } from "@pis/db";
-import { DomainError, esProgramaOficial, fail, ok, type Result } from "@pis/domain";
+import { DomainError, fail, ok, type Result } from "@pis/domain";
 import { sql } from "drizzle-orm";
 import { DrizzleUnitOfWork } from "../../../../infra/db/unit-of-work.js";
 import { enqueueCorreo } from "../../../../infra/jobs/colas.js";
+import {
+  type CatalogoProgramas,
+  catalogoProgramas,
+} from "../../../catalogos/programas.repository.js";
 import { nombreEnDisco, sha256Hex, validarArchivoSolicitud } from "../../archivos-solicitud.js";
 import { correoSolicitudRecibida } from "../../correos-solicitud.js";
 import { appendHistorialSolicitud, siguienteCodigoSol } from "../../solicitudes.repository.js";
@@ -25,7 +29,7 @@ export interface SolicitudCreada {
 
 /**
  * RF-02xx[001] — Crear Solicitud Pública:
- * - Valida programa oficial.
+ * - Valida que el programa esté vigente en el catálogo.
  * - Valida el formato real (magic bytes): fotografía JPG, resto PDF.
  * - Genera código correlativo SOL-AAAA-NNNN con candado advisory.
  * - Guarda archivos en DOCS_VOLUME_PATH/solicitudes/SOL-AAAA-NNNN/.
@@ -33,17 +37,19 @@ export interface SolicitudCreada {
  * - Encola correo de confirmación post-commit.
  */
 export class CrearSolicitudUseCase {
+  constructor(private readonly programas: CatalogoProgramas = catalogoProgramas) {}
+
   async execute(
     input: CrearSolicitudPayload,
     archivos: ArchivoSolicitud[],
     meta: { ip?: string; userAgent?: string },
   ): Promise<Result<SolicitudCreada, DomainError>> {
     // Validaciones de dominio previas a la TX
-    if (!esProgramaOficial(input.programa)) {
+    if (!(await this.programas.esVigente(input.programa))) {
       return fail(
         new DomainError(
           "VALIDACION_FALLIDA",
-          "Programa inválido: selecciona uno de los 13 programas oficiales",
+          "Programa inválido: selecciona una de las segundas especialidades vigentes",
         ),
       );
     }
@@ -181,7 +187,8 @@ export class CrearSolicitudUseCase {
         solicitudId: solRow.id,
         orden: 1,
         nombres: input.participante1.nombres.trim(),
-        apellidos: input.participante1.apellidos.trim(),
+        apellidoPaterno: input.participante1.apellidoPaterno.trim(),
+        apellidoMaterno: input.participante1.apellidoMaterno.trim(),
         dni: input.participante1.dni,
         cui: input.participante1.cui.trim(),
         email: input.participante1.email.trim().toLowerCase(),
@@ -199,7 +206,8 @@ export class CrearSolicitudUseCase {
           solicitudId: solRow.id,
           orden: 2,
           nombres: input.participante2.nombres.trim(),
-          apellidos: input.participante2.apellidos.trim(),
+          apellidoPaterno: input.participante2.apellidoPaterno.trim(),
+          apellidoMaterno: input.participante2.apellidoMaterno.trim(),
           dni: input.participante2.dni,
           cui: input.participante2.cui.trim(),
           email: input.participante2.email.trim().toLowerCase(),

@@ -62,14 +62,16 @@ export function SolicitudDetallePage() {
   // Campos editables
   const [tituloEdit, setTituloEdit] = useState("");
   const [p1Nombres, setP1Nombres] = useState("");
-  const [p1Apellidos, setP1Apellidos] = useState("");
+  const [p1ApellidoPaterno, setP1ApellidoPaterno] = useState("");
+  const [p1ApellidoMaterno, setP1ApellidoMaterno] = useState("");
   const [p1Cui, setP1Cui] = useState("");
   const [p1Telefono, setP1Telefono] = useState("");
   const [p1Ciudad, setP1Ciudad] = useState("");
   const [p1Direccion, setP1Direccion] = useState("");
 
   const [p2Nombres, setP2Nombres] = useState("");
-  const [p2Apellidos, setP2Apellidos] = useState("");
+  const [p2ApellidoPaterno, setP2ApellidoPaterno] = useState("");
+  const [p2ApellidoMaterno, setP2ApellidoMaterno] = useState("");
   const [p2Cui, setP2Cui] = useState("");
   const [p2Telefono, setP2Telefono] = useState("");
   const [p2Ciudad, setP2Ciudad] = useState("");
@@ -84,7 +86,8 @@ export function SolicitudDetallePage() {
 
     if (p1) {
       setP1Nombres(p1.nombres);
-      setP1Apellidos(p1.apellidos);
+      setP1ApellidoPaterno(p1.apellidoPaterno);
+      setP1ApellidoMaterno(p1.apellidoMaterno);
       setP1Cui(p1.cui ?? "");
       setP1Telefono(p1.telefono ?? "");
       setP1Ciudad(p1.ciudad ?? "");
@@ -92,7 +95,8 @@ export function SolicitudDetallePage() {
     }
     if (p2) {
       setP2Nombres(p2.nombres);
-      setP2Apellidos(p2.apellidos);
+      setP2ApellidoPaterno(p2.apellidoPaterno);
+      setP2ApellidoMaterno(p2.apellidoMaterno);
       setP2Cui(p2.cui ?? "");
       setP2Telefono(p2.telefono ?? "");
       setP2Ciudad(p2.ciudad ?? "");
@@ -107,7 +111,8 @@ export function SolicitudDetallePage() {
     const p2 = sol.participantes.find((p) => p.orden === 2);
     if (p1) {
       setP1Nombres(p1.nombres);
-      setP1Apellidos(p1.apellidos);
+      setP1ApellidoPaterno(p1.apellidoPaterno);
+      setP1ApellidoMaterno(p1.apellidoMaterno);
       setP1Cui(p1.cui ?? "");
       setP1Telefono(p1.telefono ?? "");
       setP1Ciudad(p1.ciudad ?? "");
@@ -115,7 +120,8 @@ export function SolicitudDetallePage() {
     }
     if (p2) {
       setP2Nombres(p2.nombres);
-      setP2Apellidos(p2.apellidos);
+      setP2ApellidoPaterno(p2.apellidoPaterno);
+      setP2ApellidoMaterno(p2.apellidoMaterno);
       setP2Cui(p2.cui ?? "");
       setP2Telefono(p2.telefono ?? "");
       setP2Ciudad(p2.ciudad ?? "");
@@ -148,7 +154,8 @@ export function SolicitudDetallePage() {
         participantesPayload.push({
           id: p1.id,
           nombres: p1Nombres.trim() || undefined,
-          apellidos: p1Apellidos.trim() || undefined,
+          apellidoPaterno: p1ApellidoPaterno.trim() || undefined,
+          apellidoMaterno: p1ApellidoMaterno.trim(),
           cui: p1Cui.trim() || undefined,
           telefono: p1Telefono.trim() || undefined,
           ciudad: p1Ciudad.trim() || undefined,
@@ -159,7 +166,8 @@ export function SolicitudDetallePage() {
         participantesPayload.push({
           id: p2.id,
           nombres: p2Nombres.trim() || undefined,
-          apellidos: p2Apellidos.trim() || undefined,
+          apellidoPaterno: p2ApellidoPaterno.trim() || undefined,
+          apellidoMaterno: p2ApellidoMaterno.trim(),
           cui: p2Cui.trim() || undefined,
           telefono: p2Telefono.trim() || undefined,
           ciudad: p2Ciudad.trim() || undefined,
@@ -398,7 +406,7 @@ export function SolicitudDetallePage() {
                 </div>
 
                 {/* Formulario en 2 columnas pares */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   {editando ? (
                     <>
                       <Field etiqueta="Nombres">
@@ -408,18 +416,32 @@ export function SolicitudDetallePage() {
                           onChange={(e) => setP1Nombres(e.target.value)}
                         />
                       </Field>
-                      <Field etiqueta="Apellidos">
+                      <Field
+                        etiqueta="Apellido paterno"
+                        ayuda="Si es compuesto, escríbelo completo aquí."
+                      >
                         <input
                           className="h-9 w-full rounded-lg border border-slate-300 px-3 text-xs shadow-card focus:border-navy-800 focus:outline-none"
-                          value={p1Apellidos}
-                          onChange={(e) => setP1Apellidos(e.target.value)}
+                          value={p1ApellidoPaterno}
+                          onChange={(e) => setP1ApellidoPaterno(e.target.value)}
+                        />
+                      </Field>
+                      <Field etiqueta="Apellido materno">
+                        <input
+                          className="h-9 w-full rounded-lg border border-slate-300 px-3 text-xs shadow-card focus:border-navy-800 focus:outline-none"
+                          value={p1ApellidoMaterno}
+                          onChange={(e) => setP1ApellidoMaterno(e.target.value)}
                         />
                       </Field>
                     </>
                   ) : (
                     <>
                       <ReadonlyField etiqueta="Nombres" valor={p1.nombres} />
-                      <ReadonlyField etiqueta="Apellidos" valor={p1.apellidos} />
+                      <ReadonlyField etiqueta="Apellido paterno" valor={p1.apellidoPaterno} />
+                      <ReadonlyField
+                        etiqueta="Apellido materno"
+                        valor={p1.apellidoMaterno || "—"}
+                      />
                     </>
                   )}
                 </div>
@@ -503,7 +525,7 @@ export function SolicitudDetallePage() {
                   )}
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   {editando ? (
                     <>
                       <Field etiqueta="Nombres">
@@ -513,18 +535,32 @@ export function SolicitudDetallePage() {
                           onChange={(e) => setP2Nombres(e.target.value)}
                         />
                       </Field>
-                      <Field etiqueta="Apellidos">
+                      <Field
+                        etiqueta="Apellido paterno"
+                        ayuda="Si es compuesto, escríbelo completo aquí."
+                      >
                         <input
                           className="h-9 w-full rounded-lg border border-slate-300 px-3 text-xs shadow-card focus:border-navy-800 focus:outline-none"
-                          value={p2Apellidos}
-                          onChange={(e) => setP2Apellidos(e.target.value)}
+                          value={p2ApellidoPaterno}
+                          onChange={(e) => setP2ApellidoPaterno(e.target.value)}
+                        />
+                      </Field>
+                      <Field etiqueta="Apellido materno">
+                        <input
+                          className="h-9 w-full rounded-lg border border-slate-300 px-3 text-xs shadow-card focus:border-navy-800 focus:outline-none"
+                          value={p2ApellidoMaterno}
+                          onChange={(e) => setP2ApellidoMaterno(e.target.value)}
                         />
                       </Field>
                     </>
                   ) : (
                     <>
                       <ReadonlyField etiqueta="Nombres" valor={p2.nombres} />
-                      <ReadonlyField etiqueta="Apellidos" valor={p2.apellidos} />
+                      <ReadonlyField etiqueta="Apellido paterno" valor={p2.apellidoPaterno} />
+                      <ReadonlyField
+                        etiqueta="Apellido materno"
+                        valor={p2.apellidoMaterno || "—"}
+                      />
                     </>
                   )}
                 </div>

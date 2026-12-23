@@ -21,6 +21,9 @@ const MENSAJES_UNICIDAD: Readonly<Record<string, string>> = {
   usuarios_dni_unique: "El DNI ya está registrado",
   expedientes_codigo_unique: "Conflicto al generar el código del expediente; vuelva a intentarlo",
   solicitudes_codigo_unique: "Conflicto al generar el código de la solicitud; vuelva a intentarlo",
+  programas_pkey: "Ya existe una segunda especialidad con ese código",
+  programas_nombre_unique: "Ya existe una segunda especialidad con ese nombre",
+  autoridades_tipo_dni_idx: "Esa persona ya está registrada en ese cargo",
   jurados_dni_unique: "El jurado ya está registrado",
   catalogo_docs_requeridos_tipo_unique: "Ya existe un documento con ese tipo",
 };

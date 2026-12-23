@@ -1,18 +1,15 @@
 import type { AceptarSolicitudInput } from "@pis/contracts";
 import { db, documentos, expedientes, solicitudDocumentos, solicitudes, subetapas } from "@pis/db";
-import {
-  assertTransitionSolicitud,
-  DomainError,
-  esProgramaOficial,
-  fail,
-  ok,
-  type Result,
-} from "@pis/domain";
+import { assertTransitionSolicitud, DomainError, fail, ok, type Result } from "@pis/domain";
 import { eq, sql } from "drizzle-orm";
 import { DrizzleUnitOfWork } from "../../../../infra/db/unit-of-work.js";
 import { enqueueCorreo } from "../../../../infra/jobs/colas.js";
 import { urlPortal } from "../../../../infra/mail/correo.service.js";
 import { EmitirAccesoUseCase } from "../../../auth/use-cases/acceso/emitir-acceso.use-case.js";
+import {
+  type CatalogoProgramas,
+  catalogoProgramas,
+} from "../../../catalogos/programas.repository.js";
 import { GenerarDocumentosUseCase } from "../../../documentos/use-cases/generar-documentos/generar-documentos.use-case.js";
 import { appendAuditoria } from "../../../expedientes/expedientes.auditoria.js";
 import type { Actor } from "../../../expedientes/use-cases/inscribir-plan/inscribir-plan.use-case.js";
@@ -42,7 +39,10 @@ export interface ExpedienteAceptado {
  *    Nunca se envían contraseñas por correo (CR-MOD-OBT-001, D-2).
  */
 export class AceptarSolicitudUseCase {
-  constructor(private readonly acceso = new EmitirAccesoUseCase()) {}
+  constructor(
+    private readonly acceso = new EmitirAccesoUseCase(),
+    private readonly programas: CatalogoProgramas = catalogoProgramas,
+  ) {}
 
   async execute(
     id: string,
@@ -50,9 +50,14 @@ export class AceptarSolicitudUseCase {
     actor: Actor,
     ip?: string | null,
   ): Promise<Result<ExpedienteAceptado, DomainError>> {
-    if (!esProgramaOficial(input.programaConfirmado)) {
+    // Basta con que exista: si se desactivó después de recibir la solicitud,
+    // el trámite sigue su curso.
+    if (!(await this.programas.existe(input.programaConfirmado))) {
       return fail(
-        new DomainError("VALIDACION_FALLIDA", "Programa no reconocido entre los 13 oficiales"),
+        new DomainError(
+          "VALIDACION_FALLIDA",
+          "Programa inválido: elige una segunda especialidad del catálogo",
+        ),
       );
     }
 

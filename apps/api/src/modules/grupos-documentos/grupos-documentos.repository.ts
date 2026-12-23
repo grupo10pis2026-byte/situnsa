@@ -20,8 +20,8 @@ import {
 } from "@pis/domain";
 import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
 import { leerChecklist } from "../expedientes/expedientes.repository.js";
-import { esDeMesaDePartes } from "../formatos/catalogo-formatos.js";
-import { catalogoVigente } from "../formatos/formatos.repository.js";
+import { esDeMesaDePartes, nombreElegido } from "../formatos/catalogo-formatos.js";
+import { catalogoVigente, nombresDeExpediente } from "../formatos/formatos.repository.js";
 
 /** Archivo resuelto: en disco (`ruta`) y, como respaldo, su copia en la BD. */
 export interface ArchivoMiembro {
@@ -110,6 +110,13 @@ export async function* leerCopiaBd(
  */
 export async function catalogoElegibles(db: DbExecutor): Promise<ElegibleGrupoDTO[]> {
   const [checklist, formatos] = await Promise.all([leerChecklist(db), catalogoVigente(db)]);
+  // Un grupo sirve para 1 y 2 tesistas: el nombre del área vale si no difiere entre variantes.
+  const renombrado = (tipo: string): string | null => {
+    const nombres = ([1, 2] as const)
+      .filter((v) => formatos.some((f) => f.variante === v && f.tipo === tipo))
+      .map((v) => nombreElegido(formatos, tipo, v));
+    return nombres.every((n) => n === nombres[0]) ? (nombres[0] ?? null) : null;
+  };
   const generables = new Map<string, { nombre: string; etapa: string }>();
   for (const p of PLANTILLAS) {
     if (tipoBaseGrupo(p.tipo) === p.tipo) generables.set(p.tipo, p);
@@ -123,7 +130,7 @@ export async function catalogoElegibles(db: DbExecutor): Promise<ElegibleGrupoDT
   for (const [tipo, g] of generables) if (!cargables.has(tipo)) cargables.set(tipo, g);
   const lista = (fuente: FuenteDocumentoGrupo, m: typeof generables): ElegibleGrupoDTO[] =>
     [...m]
-      .map(([tipo, x]) => ({ fuente, tipo, nombre: x.nombre, etapa: x.etapa }))
+      .map(([tipo, x]) => ({ fuente, tipo, nombre: renombrado(tipo) ?? x.nombre, etapa: x.etapa }))
       .sort((x, y) => x.etapa.localeCompare(y.etapa));
   return [...lista("CARGADO", cargables), ...lista("GENERADO", generables)];
 }
@@ -185,14 +192,17 @@ export async function resolverArchivos(
   codigoExpediente: string,
   miembros: ReadonlyArray<{ fuente: FuenteDocumentoGrupo; tipo: string }>,
 ): Promise<ArchivoMiembro[][]> {
-  const v = await vigentesDe(db, expedienteId);
+  const [v, elegidos] = await Promise.all([
+    vigentesDe(db, expedienteId),
+    nombresDeExpediente(expedienteId, db),
+  ]);
   return miembros.map((m) => {
     const mapa = m.fuente === "CARGADO" ? v.cargados : v.generados;
     return tiposVigentesDeMiembro(m.tipo, (t) => mapa.has(t)).flatMap((tipo): ArchivoMiembro[] => {
       const fila = mapa.get(tipo);
       if (!fila) return [];
       const ext = fila.ruta.toLowerCase().endsWith(".docx") ? "docx" : "pdf";
-      const base = resolverNombreArchivoDescarga(codigoExpediente, tipo, ext);
+      const base = resolverNombreArchivoDescarga(codigoExpediente, tipo, ext, elegidos[tipo]);
       // El formato generado y el documento firmado del mismo tipo comparten nombre.
       const nombre = m.fuente === "GENERADO" ? base.replace(/(\.[a-z]+)$/u, " (formato)$1") : base;
       return [{ ...fila, fuente: m.fuente, tipo, nombre }];

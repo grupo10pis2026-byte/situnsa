@@ -88,7 +88,8 @@ export function registerAsesoresRoutes(app: FastifyInstance): void {
         {
           dni: body.dni,
           nombres: body.nombres,
-          apellidos: body.apellidos,
+          apellidoPaterno: body.apellidoPaterno,
+          apellidoMaterno: body.apellidoMaterno,
           email: body.email,
           ...(body.telefono !== undefined ? { telefono: body.telefono } : {}),
           ...(body.grado !== undefined ? { grado: body.grado } : {}),
@@ -106,7 +107,8 @@ export function registerAsesoresRoutes(app: FastifyInstance): void {
         params.id,
         {
           ...(body.nombres !== undefined ? { nombres: body.nombres } : {}),
-          ...(body.apellidos !== undefined ? { apellidos: body.apellidos } : {}),
+          ...(body.apellidoPaterno !== undefined ? { apellidoPaterno: body.apellidoPaterno } : {}),
+          ...(body.apellidoMaterno !== undefined ? { apellidoMaterno: body.apellidoMaterno } : {}),
           ...(body.email !== undefined ? { email: body.email } : {}),
           ...(body.telefono !== undefined ? { telefono: body.telefono } : {}),
           ...(body.grado !== undefined ? { grado: body.grado } : {}),

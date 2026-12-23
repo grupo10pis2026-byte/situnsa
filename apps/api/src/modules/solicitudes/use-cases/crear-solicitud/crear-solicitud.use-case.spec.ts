@@ -10,7 +10,8 @@ const basePayload: CrearSolicitudPayload = {
   declaracionJurada: true,
   participante1: {
     nombres: "Juan Carlos",
-    apellidos: "Pérez Gómez",
+    apellidoPaterno: "Pérez",
+    apellidoMaterno: "Gómez",
     dni: "76543210",
     cui: "20180456",
     email: "jperez@unsa.edu.pe",
@@ -25,16 +26,22 @@ const pdfValido = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34
 // Magic bytes válidos de JPG (FF D8 FF)
 const jpgValido = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]);
 
-describe("CrearSolicitudUseCase (validaciones de dominio)", () => {
-  const uc = new CrearSolicitudUseCase();
+/** Catálogo sin base de datos: solo Sistemas está vigente. */
+const programas = {
+  esVigente: async (n: string) => n === "SEGUNDA ESPECIALIDAD EN INGENIERÍA DE SISTEMAS",
+  existe: async (n: string) => n === "SEGUNDA ESPECIALIDAD EN INGENIERÍA DE SISTEMAS",
+};
 
-  it("rechaza si el programa no pertenece a los oficiales", async () => {
+describe("CrearSolicitudUseCase (validaciones de dominio)", () => {
+  const uc = new CrearSolicitudUseCase(programas);
+
+  it("rechaza si el programa no está vigente en el catálogo", async () => {
     const payloadInvalido = { ...basePayload, programa: "Programa Inexistente XYZ" };
     const r = await uc.execute(payloadInvalido, [], {});
     expect(r.ok).toBe(false);
     if (!r.ok) {
       expect(r.error.code).toBe("VALIDACION_FALLIDA");
-      expect(r.error.message).toContain("13 programas oficiales");
+      expect(r.error.message).toContain("segundas especialidades vigentes");
     }
   });
 
