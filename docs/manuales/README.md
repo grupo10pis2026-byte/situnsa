@@ -24,6 +24,25 @@ versión nueva y cómo volver a la anterior si algo falla. Los manuales de
 Secretaría (§8) y de administración (§8) explican qué esperar durante una
 actualización y qué comprobar después.
 
+Versión 1.6 (23 de diciembre de 2026): el manual de Secretaría explica que
+**Editar datos** muestra todos los campos de un formato, qué cambios se guardan
+en el expediente y cuáles solo salen en el documento. El manual técnico (§13.4) y el
+de despliegue (§8.1) explican cómo **actualizar con un solo comando**
+(`actualizar.sh`).
+
+Versión 1.5 (23 de diciembre de 2026): el manual de Secretaría (§6.2) explica el
+padrón de autoridades renovado: filtro por estado, datos compartidos entre los
+cargos de una persona y cuándo se puede eliminar.
+
+Versión 1.4 (23 de diciembre de 2026): cada dato tiene su etiqueta. El asesor, el
+coasesor y el jurado se escriben con grado, nombres y apellidos por separado
+(§1.1 y Anexo A.3 del manual de administración).
+
+Versión 1.3 (23 de diciembre de 2026): el manual de administración explica cómo
+cambiar el nombre de un formato (§1.2) y añade el **Anexo A** con todas las
+etiquetas. Una prueba (`manual-etiquetas.spec.ts`) falla si una etiqueta del
+sistema no está en el anexo.
+
 Las capturas se tomaron sobre una base con **datos ficticios** (seed demo),
 nunca con datos reales de estudiantes. Están en PNG de 256 colores para que el
 repositorio no crezca; al reemplazar una, conserve el nombre del archivo.

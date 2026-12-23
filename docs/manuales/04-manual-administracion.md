@@ -1,8 +1,8 @@
 ---
 titulo: Manual de uso — Administración del sistema
 sistema: SITUNSA · Sistema de Titulación de Segunda Especialidad (FIPS – UNSA)
-version: 1.2
-fecha: 2026-12-18
+version: 1.4
+fecha: 2026-12-23
 ---
 
 # Manual de uso — Administración del sistema
@@ -40,19 +40,48 @@ documento, el sistema reemplaza cada etiqueta por el dato del expediente. Si un
 dato falta, la etiqueta se mantiene, se resalta y el documento aparece con
 **campos pendientes**.
 
-Etiquetas más usadas:
+Etiquetas más usadas (la lista completa está en el **Anexo A**, al final de este
+manual):
 
 | Etiqueta | Dato |
 |---|---|
-| `<<NOMBRES>>`, `<<NOMBRES02>>` | Nombres del participante 1 y 2 |
+| `<<NOMBRES>>`, `<<NOMBRES02>>` | Todos los nombres del participante 1 y 2 («Juan Carlos») |
+| `<<APELLIDOP>>`, `<<APELLIDOP02>>` | Apellido paterno |
+| `<<APELLIDOM>>`, `<<APELLIDOM02>>` | Apellido materno (se omite si la persona tiene un solo apellido) |
 | `<<DNI>>`, `<<CUI>>`, `<<CORREO>>`, `<<TELEFONO>>`, `<<DIRECCION>>`, `<<CIUDAD>>`, `<<NACIONALIDAD>>` | Datos personales (con sufijo `02` para el segundo participante) |
 | `<<TESIS>>`, `<<MODALIDAD>>`, `<<PROGRAMA>>`, `<<CODIGO>>` | Título, modalidad, programa y código del expediente |
-| `<<ASESOR>>`, `<<PRESIDENTE>>`, `<<SECRETARIO>>`, `<<JURADO>>`, `<<INTEGRANTE>>` | Asesor y jurado |
+| `<<GRADO ASESOR>>` | Grado del asesor (Dr., Dra., Mg., …) |
+| `<<NOMBRES ASESOR>>` | Nombres del asesor |
+| `<<APELLIDOP ASESOR>>`, `<<APELLIDOM ASESOR>>` | Apellido paterno y apellido materno del asesor |
+| Las mismas cuatro con `COASESOR`, `PRESIDENTE`, `SECRETARIO`, `INTEGRANTE`, `PRESIDENTE ETAPA 02`, … | Coasesor y jurado: `<<NOMBRES PRESIDENTE>>`, `<<APELLIDOP COASESOR>>`, … |
 | `<<DECANO>>`, `<<DIRECTOR_USE>>` | Autoridades |
-| `<<OFICIO>>`, `<<DECRETO>>`, `<<DECANAL>>`, `<<ACTA_NUMERO>>`, `<<OFICIO_OTI>>`, `<<OFICIO_UGI>>`, `<<INFORME_SIMILITUD_NUM>>` | Números de documentos |
+| `<<MOD_F_MIN>>`, `<<DEL_MOD_F>>`, `<<TITULADA>>`, `<<PRESENTADA>>` | Modalidad final con su concordancia: «la Tesis titulada», «del Trabajo Académico» |
+| `<<OFICIO>>`, `<<DECRETO>>`, `<<RESOLUCION_DECANAL>>`, `<<ACTA_NUMERO>>`, `<<OFICIO_OTI>>`, `<<OFICIO_UGI>>`, `<<INFORME_SIMILITUD_NUM>>` | Números de documentos |
 | `<<FECHA>>`, `<<FECHA_DECRETO>>`, `<<FECHA_DICTAMEN>>`, `<<FECHA_PUBLICACION>>`, … | Fechas del trámite |
 | `<<HORA>>`, `<<VEREDICTO>>`, `<<SIMILITUD>>` | Sustentación y similitud |
 | `<<ANIO>>`, `<<ANIO_LEMA>>` | Año y lema del año |
+
+**Una etiqueta por dato.** Escriba cada nombre con sus etiquetas separadas, en el
+orden que pida el documento:
+
+| Para que salga… | Escriba |
+|---|---|
+| Juan Carlos Quispe Mamani | `<<NOMBRES>> <<APELLIDOP>> <<APELLIDOM>>` |
+| Quispe Mamani, Juan Carlos | `<<APELLIDOP>> <<APELLIDOM>>, <<NOMBRES>>` |
+| Dra. Ana Ruiz Soto (asesora) | `<<GRADO ASESOR>> <<NOMBRES ASESOR>> <<APELLIDOP ASESOR>> <<APELLIDOM ASESOR>>` |
+
+Si la plantilla que sube solo dice `<<NOMBRES>>`, el sistema agrega a
+continuación las etiquetas de apellido y se lo avisa (excepto en Mesa de Partes).
+
+Los apellidos del asesor, del coasesor y del jurado se toman de su registro en
+**Padrones**. Si el nombre escrito en el expediente no coincide con nadie
+registrado, `<<NOMBRES ASESOR>>` escribe el nombre completo y las de apellido se
+omiten: el documento sale con el nombre entero. Para que salgan separados,
+registre a la persona y elíjala de la lista en el expediente.
+
+Si sube o edita una plantilla con `<<ASESOR>>` o `<<PRESIDENTE>>` a secas, el
+sistema la cambia por esas cuatro etiquetas y se lo avisa (excepto en Mesa de
+Partes). Las plantillas anteriores se completan solas al generar.
 
 El formato **Formato maestro de etiquetas** reúne todas las etiquetas
 disponibles: descárguelo como referencia al preparar una plantilla.
@@ -64,13 +93,23 @@ disponibles: descárguelo como referencia al preparar una plantilla.
 | Ver o descargar la plantilla vigente | Íconos **Ver** / **Descargar** de la fila. |
 | Subir una nueva versión | Prepare el Word con las etiquetas y use **Subir versión**. La versión anterior queda en el historial. |
 | Corregir un texto sin abrir Word | **Editar texto**: escriba el **texto actual** y por qué **reemplazarlo** (puede ser texto o una `<<ETIQUETA>>`). Use **Agregar otro reemplazo** para varios cambios. |
+| Ver las etiquetas de un formato o ponerlas en mayúsculas | **Etiquetas**: lista las etiquetas de la plantilla vigente. Marque la casilla para **Solo mayúsculas**; sin marcar, el dato sale en **Mayúsculas y minúsculas**. La elección se conserva al subir otra versión. |
 | Volver a una versión anterior | En el historial, **Usar esta versión**. |
 | Deshacer todos los cambios | **Volver a la plantilla base**. |
 | Crear un formato nuevo | **Agregar formato**: nombre, categoría (etapa) y archivo. |
-| Renombrar o eliminar | **Renombrar formato** / **Eliminar formato**. |
+| Cambiar el nombre de un formato | El **lápiz** junto al nombre. Sirve para cualquier formato, también los del sistema. |
+| Eliminar un formato | **Eliminar formato** (papelera). Se puede restaurar desde la lista de eliminados. |
 
 Los documentos que ya se generaron no cambian. La nueva plantilla se usa la
 próxima vez que se pulse **INSERTAR DATOS EN DOCUMENTOS**.
+
+**Cambiar el nombre** no toca nada más: la plantilla, sus versiones y sus
+etiquetas se conservan. El nombre nuevo se ve en los expedientes, en los grupos
+de documentos y en el archivo que se descarga, también en los documentos ya
+generados. Vale para la pestaña en la que está: si el formato existe para 1 y 2
+tesistas, cámbielo en las dos. En los grupos de documentos, que sirven para
+ambos casos, el nombre nuevo aparece cuando coincide en las dos pestañas. Para
+deshacerlo, abra el lápiz y pulse **Volver a «nombre original»**.
 
 ## 2. Oficios y decretos
 
@@ -243,7 +282,7 @@ Desde aquí se crean las cuentas del **personal**: Administración, Secretaría 
 Decanato.
 
 1. Pulse **Nuevo usuario**.
-2. Escriba DNI, correo, nombres y apellidos, y elija el **rol**:
+2. Escriba DNI, correo, nombres, apellido paterno y apellido materno (uno compuesto va completo en el paterno), y elija el **rol**:
    - **Administración** y **Secretaría**: acceso completo, incluida esta página.
    - **Decanato**: consulta expedientes y reportes y aprueba lo que corresponde
      a su instancia; no administra el sistema.
@@ -284,7 +323,19 @@ El sistema impide quedarse sin acceso:
 Ninguna cuenta se borra: desactivarla conserva su historial y su firma en la
 cadena de custodia.
 
-### 5.3 Ingreso con Google
+### 5.3 Segundas especialidades
+
+**Sistema → Segundas especialidades** es la lista de programas que se pueden
+elegir en la Mesa de Partes, los expedientes y el Taller.
+
+| Acción | Efecto |
+|---|---|
+| **Nueva especialidad** | Registra el código (p. ej. `SIS`) y el nombre oficial. No admite nombres repetidos, aunque cambien las tildes. |
+| **Editar** | Cambia el nombre, no el código. Los trámites ya registrados conservan el nombre anterior. |
+| **Desactivar** / **Activar** | Una inactiva deja de ofrecerse en registros nuevos; los trámites que ya la usan siguen igual. |
+| **Eliminar** | Solo si ningún registro la usa. Si está en uso, desactívela. |
+
+### 5.4 Ingreso con Google
 
 El botón **Acceder con Google** solo admite cuentas `@unsa.edu.pe` de usuarios
 que **ya existen y están activos**: no crea cuentas.
@@ -370,3 +421,186 @@ habría que volver a ingresarlo.
   ausencia no deje a la Unidad sin poder gestionar cuentas.
 - **Desactive de inmediato** las cuentas del personal que deja la Facultad.
 - **Antes de cada actualización**, confirme con TI que hay un respaldo reciente.
+
+## Anexo A. Todas las etiquetas
+
+Estas son todas las etiquetas que el sistema sabe rellenar. Escríbalas entre
+`<<` y `>>`; da igual usar mayúsculas o minúsculas. Cuando una fila tiene varias,
+son equivalentes: use la primera; las demás se mantienen para plantillas
+anteriores. Si la fila tiene una etiqueta con `02`, esa es la del participante 2.
+
+**Si falta el dato** indica qué sale cuando el expediente no lo tiene:
+*pendiente* significa que la etiqueta queda resaltada y el documento aparece con
+campos pendientes. En los demás casos sale un valor automático: **revíselo antes
+de firmar**.
+
+Una etiqueta que no esté en esta lista no se rellena sola: el sistema lo avisa al
+subir la plantilla y queda pendiente. Se puede escribir a mano en cada
+documento, con **Editar datos**.
+
+### A.1 Tesistas
+
+Sin sufijo es el participante 1; con `02`, el participante 2.
+
+| Etiqueta | Qué escribe | Si falta el dato |
+|---|---|---|
+| `<<NOMBRES>>`, `<<NOMBRES_1>>`, `<<NOMBRES 01>>`, `<<NOMBRES01>>` | Nombres del participante 1. Si la plantilla no usa las etiquetas de apellido, sale el nombre completo | Pendiente |
+| `<<NOMBRES02>>`, `<<NOMBRES_2>>`, `<<NOMBRES 02>>` | Lo mismo, del participante 2 | Pendiente |
+| `<<SOLO_NOMBRES>>`, `<<SOLO_NOMBRES_1>>`, `<<SOLO_NOMBRES 01>>`, `<<SOLO_NOMBRES01>>` | Solo los nombres de pila del participante 1 | Pendiente |
+| `<<SOLO_NOMBRES02>>`, `<<SOLO_NOMBRES_2>>`, `<<SOLO_NOMBRES 02>>` | Solo los nombres de pila del participante 2 | Pendiente |
+| `<<APELLIDOP>>`, `<<APELLIDOP_1>>`, `<<APELLIDOP 01>>`, `<<APELLIDOP01>>` | Apellido paterno del participante 1 | Pendiente |
+| `<<APELLIDOP02>>`, `<<APELLIDOP_2>>`, `<<APELLIDOP 02>>` | Apellido paterno del participante 2 | Pendiente |
+| `<<APELLIDOM>>`, `<<APELLIDOM_1>>`, `<<APELLIDOM 01>>`, `<<APELLIDOM01>>` | Apellido materno del participante 1 | Se omite si tiene un solo apellido |
+| `<<APELLIDOM02>>`, `<<APELLIDOM_2>>`, `<<APELLIDOM 02>>` | Apellido materno del participante 2 | Se omite si tiene un solo apellido |
+| `<<NOMBRES_CONJUNTOS>>` | Nombres completos de ambos, unidos con «y» | Pendiente |
+| `<<NOM_MIN>>` | Nombre completo con mayúsculas iniciales; con 2 tesistas, uno por línea | Pendiente |
+| `<<NOM_MIN_1>>` | Nombre completo del participante 1, con mayúsculas iniciales | Pendiente |
+| `<<NOM_MIN02>>`, `<<NOM_MIN_2>>` | Nombre completo del participante 2, con mayúsculas iniciales | Pendiente |
+| `<<DNI>>`, `<<DNI_1>>`, `<<DNI 01>>`, `<<DNI01>>` | DNI del participante 1 | Pendiente |
+| `<<DNI02>>`, `<<DNI_2>>`, `<<DNI 02>>` | DNI del participante 2 | Pendiente |
+| `<<DNIS_CONJUNTOS>>` | DNI de ambos, separados por «/» | Pendiente |
+| `<<CUI>>`, `<<CUI_1>>`, `<<CUI 01>>`, `<<CUI01>>` | CUI del participante 1 | Pendiente |
+| `<<CUI02>>`, `<<CUI_2>>`, `<<CUI 02>>` | CUI del participante 2 | Pendiente |
+| `<<CORREO>>`, `<<CORREO02>>` | Correo de cada participante | Pendiente |
+| `<<CORREO_MIN>>`, `<<CORREO_MIN02>>` | El mismo correo, siempre en minúsculas | Pendiente |
+| `<<TELEFONO>>`, `<<TELEFONO02>>` | Teléfono o celular | Pendiente |
+| `<<DIRECCION>>`, `<<DIRECCION02>>` | Dirección | «Av. Independencia s/n - Cercado» |
+| `<<CIUDAD>>`, `<<CIUDAD02>>` | Ciudad | «Arequipa» |
+| `<<NACIONALIDAD>>`, `<<NACIONALIDAD02>>` | Nacionalidad | «Peruana» |
+
+### A.2 Expediente, programa y modalidad
+
+| Etiqueta | Qué escribe | Si falta el dato |
+|---|---|---|
+| `<<CODIGO>>`, `<<EXPEDIENTE>>`, `<<N° DE TRÁMITE>>`, `<<N° DE TRAMITE>>`, `<<NRO DE TRAMITE>>` | Código del expediente (p. ej. `SET010`) | Pendiente |
+| `<<TESIS>>`, `<<TESIS 02>>`, `<<TESIS02>>` | Título del trabajo, sin comillas ni punto final | Pendiente |
+| `<<PROGRAMA>>`, `<<PROGRAMAS>>`, `<<PROGRAMAS02>>` | Segunda especialidad, en mayúsculas | Pendiente |
+| `<<PROGR_MIN>>`, `<<PROGR_MIN02>>` | Segunda especialidad, con mayúsculas iniciales | Pendiente |
+| `<<MODALIDAD>>`, `<<MODALIDAD02>>` | Modalidad del plan: «Plan de Tesis», «Plan de Trabajo Académico»… | Siempre tiene dato |
+| `<<TIPO_TRABAJO>>` | Modalidad final sin artículo: «Tesis», «Trabajo Académico» | Siempre tiene dato |
+| `<<MOD_F>>`, `<<MODALIDAD FINAL>>` | Modalidad final con artículo: «La Tesis», «El Trabajo Académico» | Siempre tiene dato |
+| `<<MOD_F_MIN>>` | Lo mismo, en medio de una oración: «la Tesis» | Siempre tiene dato |
+| `<<DEL_MOD_F>>` | «de la Tesis», «del Trabajo Académico» | Siempre tiene dato |
+| `<<TITULADA>>` | «titulada» o «titulado», según la modalidad final | Siempre tiene dato |
+| `<<PRESENTADA>>` | «presentada» o «presentado», según la modalidad final | Siempre tiene dato |
+| `<<PRESENTADA_POR>>` | «Presentada por» o «Presentado por», para el inicio de una línea | Siempre tiene dato |
+| `<<GRUPO>>` | Grupo del expediente | «GRUPO 01» |
+
+La **modalidad final** es la que se elige en el expediente, en **MODALIDAD FINAL**
+(Etapa 02). Si se deja vacía, se deduce de la modalidad del plan. No escriba
+«Tesis presentada por:» fijo en una plantilla: use `<<TIPO_TRABAJO>>
+<<PRESENTADA>> por:`, que también sale bien en un Trabajo Académico.
+
+### A.3 Asesor, jurado y autoridades
+
+Cada persona tiene cuatro etiquetas, una por dato: grado, nombres, apellido
+paterno y apellido materno. El grado se omite si no está registrado, y el
+apellido materno, si la persona tiene uno solo.
+
+| Etiqueta | Qué escribe | Si falta la persona |
+|---|---|---|
+| `<<GRADO ASESOR>>`, `<<NOMBRES ASESOR>>`, `<<APELLIDOP ASESOR>>`, `<<APELLIDOM ASESOR>>` | Datos del asesor | Pendiente |
+| `<<GRADO COASESOR>>`, `<<NOMBRES COASESOR>>`, `<<APELLIDOP COASESOR>>`, `<<APELLIDOM COASESOR>>` | Datos del coasesor | Se omite |
+| `<<GRADO CO ASESOR>>`, `<<NOMBRES CO ASESOR>>`, `<<APELLIDOP CO ASESOR>>`, `<<APELLIDOM CO ASESOR>>` | Datos del coasesor (igual que `COASESOR`) | Se omite |
+| `<<GRADO PRESIDENTE>>`, `<<NOMBRES PRESIDENTE>>`, `<<APELLIDOP PRESIDENTE>>`, `<<APELLIDOM PRESIDENTE>>` | Datos del presidente de la terna del plan (Etapa 01) | Pendiente |
+| `<<GRADO SECRETARIO>>`, `<<NOMBRES SECRETARIO>>`, `<<APELLIDOP SECRETARIO>>`, `<<APELLIDOM SECRETARIO>>` | Datos del secretario de la terna del plan (Etapa 01) | Pendiente |
+| `<<GRADO INTEGRANTE>>`, `<<NOMBRES INTEGRANTE>>`, `<<APELLIDOP INTEGRANTE>>`, `<<APELLIDOM INTEGRANTE>>` | Datos del integrante del jurado | El asesor |
+| `<<GRADO PRESIDENTE ETAPA 02>>`, `<<NOMBRES PRESIDENTE ETAPA 02>>`, `<<APELLIDOP PRESIDENTE ETAPA 02>>`, `<<APELLIDOM PRESIDENTE ETAPA 02>>` | Datos del presidente del jurado de la Etapa 02 | El presidente de la Etapa 01 |
+| `<<GRADO SECRETARIO ETAPA 02>>`, `<<NOMBRES SECRETARIO ETAPA 02>>`, `<<APELLIDOP SECRETARIO ETAPA 02>>`, `<<APELLIDOM SECRETARIO ETAPA 02>>` | Datos del secretario del jurado de la Etapa 02 | El secretario de la Etapa 01 |
+| `<<GRADO VOCAL ETAPA 02>>`, `<<NOMBRES VOCAL ETAPA 02>>`, `<<APELLIDOP VOCAL ETAPA 02>>`, `<<APELLIDOM VOCAL ETAPA 02>>` | Datos del vocal del jurado de la Etapa 02 | Pendiente |
+| `<<GRADO SUPLENTE>>`, `<<NOMBRES SUPLENTE>>`, `<<APELLIDOP SUPLENTE>>`, `<<APELLIDOM SUPLENTE>>` | Datos del suplente del jurado | Pendiente |
+| `<<GRADO SUPLENTE ETAPA 02>>`, `<<NOMBRES SUPLENTE ETAPA 02>>`, `<<APELLIDOP SUPLENTE ETAPA 02>>`, `<<APELLIDOM SUPLENTE ETAPA 02>>` | Datos del suplente del jurado (igual que `SUPLENTE`) | Pendiente |
+
+En las carátulas sin coasesor se quita toda la línea «Coasesor:».
+
+Etiquetas que escriben más de un dato. Se mantienen para las plantillas
+anteriores; en las nuevas use las de arriba:
+
+| Etiqueta | Qué escribe | Si falta el dato |
+|---|---|---|
+| `<<ASESOR>>`, `<<PRESIDENTE>>`, `<<SECRETARIO>>`, `<<INTEGRANTE>>`, `<<SUPLENTE>>`, `<<COASESOR>>`, `<<CO ASESOR>>` | Grado y nombre completo de esa persona (sin el grado, si la plantilla también usa su etiqueta `GRADO`) | Igual que en la tabla anterior |
+| `<<PRESIDENTE ETAPA 02>>`, `<<SECRETARIO ETAPA 02>>`, `<<VOCAL ETAPA 02>>`, `<<SUPLENTE ETAPA 02>>` | Lo mismo, del jurado de la Etapa 02 | Igual que en la tabla anterior |
+| `<<ASE_MINU>>` | Asesor, con mayúsculas iniciales | Pendiente |
+| `<<JURADO>>` | Jurado completo en una línea, con el cargo de cada uno | Pendiente |
+
+Otras autoridades:
+
+| Etiqueta | Qué escribe | Si falta el dato |
+|---|---|---|
+| `<<DECANO>>` | Decano de la Facultad | El decano que trae el sistema |
+| `<<DIRECTOR_USE>>` | Director de la Unidad de Segunda Especialidad | El director que trae el sistema |
+| `<<ADMIN>>` | Responsable administrativo del expediente | Pendiente |
+| `<<CORREO_ADMIN>>` | Correo del responsable administrativo | Pendiente |
+
+### A.4 Números de documentos
+
+Escriba solo el número: el resto («-2026-USE-FIPS») va en la plantilla. Los de
+acta, oficios a OTI y UGI, informes y constancia se guardan en el expediente:
+pestaña **Datos**, sección ETAPA 02, «Números de documentos».
+
+| Etiqueta | Qué escribe | Si falta el dato |
+|---|---|---|
+| `<<DECRETO>>`, `<<N° DECRETO>>` | N° de decreto | Pendiente |
+| `<<OFICIO>>` | N° de oficio circular | Pendiente |
+| `<<RESOLUCION_DECANAL>>` | N° completo de la resolución decanal: «058-2026-FIPS» | Pendiente |
+| `<<DECANAL>>` | Resolución decanal tal como se registró | Pendiente |
+| `<<ACTA_NUMERO>>`, `<<NUMERO_ACTA>>`, `<<NUMERO DE ACTA>>`, `<<N° DE ACTA>>` | N° de acta de sustentación | Pendiente |
+| `<<OFICIO_OTI>>` | N° de oficio a OTI (similitud) | Pendiente |
+| `<<OFICIO_UGI>>` | N° de oficio a UGI (repositorio) | Pendiente |
+| `<<INFORME_SIMILITUD_NUM>>` | N° de informe de similitud | Pendiente |
+| `<<CONSTANCIA_NUM>>` | N° de constancia interna | Pendiente |
+| `<<INFORME_SA_NUM>>` | N° de informe de Secretaría Académica | Pendiente |
+
+### A.5 Fechas y horas
+
+Las fechas salen como «5 de junio de 2026».
+
+| Etiqueta | Qué escribe | Si falta el dato |
+|---|---|---|
+| `<<FECHA_EMISION>>` | Fecha en que se genera el documento | La fecha del día |
+| `<<DIA_EMISION>>`, `<<MES_EMISION>>`, `<<ANIO_EMISION>>` | La misma fecha por partes: «5», «junio», «2026» | La fecha del día |
+| `<<ANIO>>` | Año en curso | La fecha del día |
+| `<<ANIO_LEMA>>` | Lema oficial del año, sin comillas | El lema que trae el sistema |
+| `<<ANIO_PRESENTACION>>` | Año de presentación del trabajo | El año en curso |
+| `<<FECHA>>` | Fecha de sustentación; si aún no hay, la de emisión (salvo en las actas de sustentación). En los Anexos 1, 2 y 17, siempre la de emisión | Según el documento |
+| `<<FECHA APERTURA>>` | Apertura del expediente | Pendiente |
+| `<<FECHA PRESENTACION>>` | Presentación del trabajo | Pendiente |
+| `<<FECHA_PRESENTACION>>`, `<<FECHA DE PRESENTACIÓN>>` | Presentación del trabajo | La fecha del día |
+| `<<FECHA_SOLICITUD>>`, `<<FECHA DE SOLICITUD>>` | Solicitud | La de apertura o, si no hay, la del día |
+| `<<FECHA_DECRETO>>`, `<<FECHA DE DECRETO>>` | Decreto | La fecha del día |
+| `<<FECHA_CIRCULAR>>`, `<<FECHA DE OFICIO CIRCULAR>>` | Oficio circular | La fecha del día |
+| `<<FECHA_OBSERVACION>>`, `<<FECHA DE OBSERVACIONES>>` | Observaciones del plan | La fecha del día |
+| `<<FECHA DE OBSERVACIONES 02>>` | Observaciones del borrador | La de observaciones del plan o, si no hay, la del día |
+| `<<FECHA_CONFORMIDAD>>`, `<<FECHA DE CONFORMIDAD>>` | Conformidad | La fecha del día |
+| `<<FECHA_CONFORMIDAD_ASESOR>>` | Conformidad del asesor | La de conformidad o, si no hay, la del día |
+| `<<FECHA_DICTAMEN>>`, `<<FECHA DE DICTAMEN>>` | Dictamen | La fecha del día |
+| `<<FECHA DECANAL>>` | Resolución decanal | Pendiente |
+| `<<FECHA JURADOS>>`, `<<FECHA DE NOMBRAMIENTO DE JURADOS>>` | Nombramiento del jurado | La de la resolución decanal o, si no hay, la del día |
+| `<<FECHA_INVITACION>>`, `<<FECHA DE INVITACIÓN PÚBLICA>>`, `<<FECHA DE INVITACION PUBLICA>>` | Invitación pública | La fecha del día |
+| `<<FECHA DE SIMILITUD>>` | Informe de similitud | La fecha del día |
+| `<<FECHA_OFICIO_OTI>>` | Oficio a OTI | La fecha del día |
+| `<<FECHA_OFICIO_UGI>>` | Oficio a UGI | La fecha del día |
+| `<<FECHA_IMPRESION>>`, `<<FECHA DE IMPRESION>>` | Autorización de impresión | La fecha del día |
+| `<<FECHA_PUBLICACION>>`, `<<FECHA DE PUBLICACION>>` | Autorización de publicación | La fecha del día |
+| `<<FECHA_EXP>>`, `<<FECHA DE EXP>>` | Exposición | La de apertura; si no hay, pendiente |
+| `<<HORA_EXP>>`, `<<HORA DE EXP>>` | Hora de la exposición | Pendiente |
+
+### A.6 Sustentación, similitud y repositorio
+
+| Etiqueta | Qué escribe | Si falta el dato |
+|---|---|---|
+| `<<FECHA DE SUSTENTACION>>`, `<<FECHA DE SUSTENTACIÓN>>` | Fecha de sustentación | La fecha del día |
+| `<<DIA_SUSTENTACION>>` | La fecha con su día: «viernes 20 de noviembre de 2026» | Pendiente |
+| `<<HORA>>` | Hora de sustentación | Pendiente |
+| `<<HORAS DE LA SUSTENTACION>>` | Hora de sustentación | «09:00» |
+| `<<LUGAR SUSTENTACION>>`, `<<LUGAR SUSTENTACIÓN>>`, `<<LUGAR DE SUSTENTACION>>`, `<<LUGAR DE SUSTENTACIÓN>>` | Lugar o enlace, en mayúsculas | Pendiente |
+| `<<FORMA_SUSTENTACION>>` | «de manera virtual» o «de manera presencial», según el lugar | Pendiente |
+| `<<VEREDICTO>>`, `<<VERREDICTO>>` | Resultado: «APROBADO POR UNANIMIDAD» | Pendiente |
+| `<<RESULTADO_SUSTENTACION>>` | Resultado en una oración: «la aprobación por unanimidad» | Pendiente |
+| `<<RECOMENDACION>>` | Recomendación del jurado del plan | Pendiente |
+| `<<RECOMENDACIONES_TESIS>>` | Observaciones del borrador | La recomendación del plan o «Ninguna observación registrada.» |
+| `<<SIMILITUD>>` | Porcentaje de similitud, solo el número: «12» | Pendiente |
+| `<<PORCENTAJE DE TURNITIN>>` | Porcentaje con el signo: «12 %» | Pendiente |
+| `<<EXPEDIENTE DE SIMILITUD>>` | N° de expediente del trámite de similitud | El código del expediente |
+| `<<URL REPOSITORIO>>` | Enlace del trabajo en el repositorio | Pendiente |
+| `<<REPOSITORIO>>` | Enlace del trabajo en el repositorio | La dirección general del repositorio |

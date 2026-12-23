@@ -64,15 +64,21 @@ Contrato: `packages/contracts/src/auth.contract.ts`
 | POST | `/api/auth/restablecer` |
 | GET | `/api/auth/sesion` |
 
-### Programas (1)
+### Programas (5)
 
-Los 13 programas de Segunda Especialidad. Lectura pública para el formulario de inscripción.
+Catálogo de segundas especialidades. `GET /api/programas` es público y devuelve solo las vigentes
+(formulario de inscripción); el resto exige `seguridad.ver` / `seguridad.editar`. Un programa en uso
+no se elimina: se desactiva.
 
 Contrato: `packages/contracts/src/programas.contract.ts`
 
 | Método | Ruta |
 | --- | --- |
 | GET | `/api/programas` |
+| GET | `/api/programas/gestion` |
+| POST | `/api/programas` |
+| PATCH | `/api/programas/:codigo` |
+| DELETE | `/api/programas/:codigo` |
 
 ### Mesa de Partes Virtual (10)
 

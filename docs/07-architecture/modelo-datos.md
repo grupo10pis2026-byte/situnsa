@@ -149,7 +149,7 @@ cuatro hallazgos de autorización de la auditoría.
 
 | Tabla | Qué guarda |
 | --- | --- |
-| `programas` | Los 13 programas de Segunda Especialidad |
+| `programas` | Segundas especialidades (código, nombre, activo). Se siembran 13 solo si la tabla está vacía; después las gestiona la administración |
 | `tokens_acceso` | Token de acceso del tesista sin cuenta |
 | `idempotency_keys` | Evita el doble envío de una misma operación |
 

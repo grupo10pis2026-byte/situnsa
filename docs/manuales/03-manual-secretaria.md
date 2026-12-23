@@ -1,8 +1,8 @@
 ---
 titulo: Manual de uso — Secretaría y personal administrativo
 sistema: SITUNSA · Sistema de Titulación de Segunda Especialidad (FIPS – UNSA)
-version: 1.2
-fecha: 2026-12-18
+version: 1.6
+fecha: 2026-12-23
 ---
 
 # Manual de uso — Secretaría y personal administrativo
@@ -47,7 +47,7 @@ El sistema recuerda cómo lo dejó.
 | **Taller de tesis** | Talleres · Pagos · Reportes y alertas · Encuestas |
 | **Padrones** | Tesistas · Autoridades |
 | **Documentos** *(administración)* | Oficios y decretos · Formatos · Grupos de documentos |
-| **Sistema** *(administración)* | Usuarios · Configuración |
+| **Sistema** *(administración)* | Usuarios · Segundas especialidades · Configuración |
 | **Ayuda** *(administración)* | Ayuda y tutorial |
 
 La Secretaría tiene los mismos permisos que el administrador, por eso también ve
@@ -165,12 +165,28 @@ Acciones de cada documento (solo aparecen las que corresponden):
 |---|---|
 | **Ver** / **Descargar** | Revisar la versión vigente. |
 | **Adjuntar** / **Volver a subir** | Cargar el archivo. |
-| **Editar datos** | Corregir los datos que usa el formato. |
+| **Editar datos** | Ver y corregir todos los datos que usa el formato, también los que ya están completos. |
 | **Ver campos pendientes** | Lista los datos que faltan en el formato. |
 | **Observaciones (n)** | Registrar o revisar observaciones del documento. |
 | **Dar V°B°** | Visto bueno. |
 
 La lista se puede ver como **Filas**, **Tabla** o **Panel**.
+
+**Editar datos** muestra todos los campos de la plantilla del formato, agrupados
+(documento, trabajo, tesistas, asesor y jurado), con su valor actual. Cambie lo que
+necesite y seleccione **Guardar y generar**: se crea una nueva versión del documento.
+
+- Un campo marcado **Solo cambia en este documento** no modifica el expediente. La
+  próxima vez que genere el formato saldrá de nuevo con el dato del expediente; para
+  un cambio definitivo, corríjalo en la pestaña *Datos*.
+- Los demás campos se guardan también en el expediente y valen para los otros
+  formatos.
+- El teléfono, la dirección, el correo y los demás datos personales del tesista solo
+  se guardan si los cambia Secretaría o un administrador; para los demás cargos, el
+  cambio sale únicamente en ese documento.
+- El N° de oficio circular y el de decreto no se pueden cambiar aquí cuando están
+  vinculados al registro: se cambian en **Oficios y decretos**.
+- Si deja un campo vacío, se conserva el dato que tenía.
 
 #### Resumen del Trámite
 
@@ -326,7 +342,25 @@ expedientes y en los formatos.**
 
 ![Figura 19. Autoridades: pestaña Asesores](img/secretaria/17-autoridades.png)
 
-En cada pestaña puede buscar, crear, editar y eliminar.
+En cada pestaña puede buscar por nombre, DNI o correo (con o sin tildes) y
+mostrar solo los activos o los inactivos.
+
+En **Co-asesores**, **Presidentes** y **Secretarios**:
+
+- **Registrar.** Escriba primero el DNI: si la persona ya tiene otro cargo, la
+  ficha se completa con sus datos. Registrar a una autoridad no le crea una
+  cuenta en el sistema.
+- **Editar.** Los datos personales son los mismos en todos los cargos de la
+  persona: al corregirlos en uno se corrigen en los demás. Los expedientes en los
+  que ya figura conservan el nombre anterior hasta que vuelva a elegirla en ellos.
+- **Desactivar.** Deja de ofrecerse para ese cargo; sus otros cargos y su cuenta
+  no cambian.
+- **Eliminar.** Solo si no figura en ningún expediente o si conserva otro cargo.
+  La columna **Expedientes** indica en cuántos figura; en ese caso, desactívela.
+
+El **grado** (Dr., Dra., Mg., …) es obligatorio en presidentes, secretarios y
+co-asesores, y opcional en los asesores. Es el que sale en los documentos con la
+etiqueta `<<GRADO …>>`.
 
 ## 7. Cuentas y claves de los usuarios
 

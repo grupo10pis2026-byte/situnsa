@@ -31,7 +31,7 @@
 
 | ID | Regla | Origen |
 |---|---|---|
-| RN-L14 | **13 programas oficiales** con código (`SEGIND, PROY, PROD, LOG, MANT, ER, SIS, TEL, FIN, COM, RRHH, BIO, REF`); sincronización por clave lógica insensible a tildes/puntuación; duplicados y no-oficiales → `INACTIVO` (nunca borrado físico). | `96_BD_ProgramasOficialesV189 (BD189_*)`; `95_BD_DatosMaestrosV188` |
+| RN-L14 | **13 programas oficiales** con código (`SEGIND, PROY, PROD, LOG, MANT, ER, SIS, TEL, FIN, COM, RRHH, BIO, REF`); sincronización por clave lógica insensible a tildes/puntuación; duplicados y no-oficiales → `INACTIVO` (nunca borrado físico). **En SITUNSA** el catálogo es editable (Sistema → Segundas especialidades) y solo se borra un programa sin uso. | `96_BD_ProgramasOficialesV189 (BD189_*)`; `95_BD_DatosMaestrosV188` |
 | RN-L15 | Columnas reales del expediente (legado Sheets): `CODIGO_TRAMITE` unique, `GRUPO`, `TESIS/TESIS_02`, `MODALIDAD/MODALIDAD_02/MODALIDAD_FINAL`, `DECRETO`, `RECOMENDACION`, `PRESIDENTE/ASESOR/ASE_MINU/SECRETARIO/CO_ASESOR`, `PRESIDENTE_02/SECRETARIO_02/SUPLENTE_02`, `DECANAL`, `FECHA_ACTAS/HORAS_ACTAS/LUGAR_SUSTENTACION`, `OFICIO`, `INTEGRANTE`, `FECHA/FECHA_PRESENTACION/FECHA_APERTURA`, `ESTADO`, más auditoría. Join N–N vía `expediente_estudiantes` (`ORDEN_PARTICIPANTE`). | `40_BD_MetadataV1 (BD1_MODELO_OBJETIVO)` |
 
 ## 4. Flujo, agenda y estados

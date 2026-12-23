@@ -46,7 +46,8 @@ plan, el **año de egreso** y si el trabajo es de **1 o 2 participantes**.
 
 ### 2.2 Paso 2: participantes
 
-Registre nombres, apellidos, DNI, CUI, **correo institucional**, celular,
+Registre nombres, apellido paterno (completo, si es compuesto), apellido
+materno, DNI, CUI, **correo institucional**, celular,
 dirección y ciudad de cada participante. Revise bien el correo: si está mal
 escrito, no recibirá los avisos.
 
