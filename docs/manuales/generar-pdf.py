@@ -138,8 +138,8 @@ EXTERNOS = [
         {
             "titulo": "Manual de despliegue en Ubuntu Server",
             "sistema": "SITUNSA · Sistema de Titulación de Segunda Especialidad (FIPS – UNSA)",
-            "version": "1.2",
-            "fecha": "2026-12-18",
+            "version": "1.3",
+            "fecha": "2026-12-23",
         },
     ),
 ]

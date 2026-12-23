@@ -132,6 +132,9 @@ Ubuntu Server + Docker, con un solo comando y datos reales (`SEED_MODE=base`):
 ```bash
 SEED_MODE=base URL_PUBLICA=http://<ip-o-dominio> bash deploy/servidor/desplegar.sh
 bash ~/situnsa/deploy/servidor/crear-cuenta.sh     # cuenta de administración
+
+# Actualizar después a la última versión (respaldo incluido):
+bash ~/situnsa/deploy/servidor/actualizar.sh
 ```
 
 ## Estructura

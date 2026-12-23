@@ -23,7 +23,9 @@ read -rp "Correo institucional: " EMAIL
 EMAIL=$(printf '%s' "$EMAIL" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')
 [[ "$EMAIL" =~ ^[^@]+@[^@]+\.[^@]+$ ]] || { echo "Correo inválido"; exit 1; }
 read -rp "Nombres: " NOMBRES
-read -rp "Apellidos: " APELLIDOS
+read -rp "Apellido paterno (compuesto: completo, p. ej. De la Cruz): " APELLIDO_P
+[ -n "${APELLIDO_P// /}" ] || { echo "El apellido paterno es obligatorio"; exit 1; }
+read -rp "Apellido materno (vacío si no tiene): " APELLIDO_M
 read -rsp "Clave (mín. 12 caracteres): " CLAVE; echo
 [ "${#CLAVE}" -ge 12 ] || { echo "Clave demasiado corta"; exit 1; }
 read -rsp "Repetir clave: " CLAVE2; echo
@@ -38,11 +40,11 @@ unset CLAVE CLAVE2
 [[ "$HASH" == \$2* ]] || { echo "No se pudo generar el hash"; exit 1; }
 
 $DC exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 \
-  -v dni="$1" -v email="$2" -v nombres="$3" -v apellidos="$4" -v hash="$5" -v rol="$6"' _ \
-  "$DNI" "$EMAIL" "$NOMBRES" "$APELLIDOS" "$HASH" "$ROL" <<'SQL'
+  -v dni="$1" -v email="$2" -v nombres="$3" -v apellido_p="$4" -v apellido_m="$5" -v hash="$6" -v rol="$7"' _ \
+  "$DNI" "$EMAIL" "$NOMBRES" "$APELLIDO_P" "$APELLIDO_M" "$HASH" "$ROL" <<'SQL'
 BEGIN;
-INSERT INTO usuarios (dni, email, nombres, apellidos, rol, password_hash, activo)
-VALUES (:'dni', :'email', :'nombres', :'apellidos', :'rol', :'hash', true);
+INSERT INTO usuarios (dni, email, nombres, apellido_paterno, apellido_materno, rol, password_hash, activo)
+VALUES (:'dni', :'email', :'nombres', :'apellido_p', :'apellido_m', :'rol', :'hash', true);
 INSERT INTO usuarios_roles (usuario_id, rol_id)
 SELECT u.id, r.id FROM usuarios u
 JOIN roles r ON r.nombre IN ('ADMIN_SISTEMA', 'RESP_TITULACION')

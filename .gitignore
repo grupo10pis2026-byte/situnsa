@@ -47,3 +47,10 @@ skills-lock.json
 
 # Google Apps Script
 googlescriptsitunsa/
+
+# Python (generador de los manuales)
+__pycache__/
+
+# Guías locales con credenciales reales: NUNCA versionar (el repositorio es público)
+/GUIA_DESPLIEGUE.md
+/docs/guia-despliegue-y-configuracion.md

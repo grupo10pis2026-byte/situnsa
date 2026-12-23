@@ -1,8 +1,8 @@
 ---
 titulo: Manual técnico
 sistema: SITUNSA · Sistema de Titulación de Segunda Especialidad (FIPS – UNSA)
-version: 1.2
-fecha: 2026-12-18
+version: 1.3
+fecha: 2026-12-23
 ---
 
 # Manual técnico
@@ -445,7 +445,7 @@ acceso, idempotencia y `auditoria_transiciones`.
 ### 12.1 Servidor Ubuntu (instalador)
 
 Para un servidor propio, el camino recomendado es el instalador
-`deploy/servidor/desplegar.sh`, que se puede volver a ejecutar para actualizar
+`deploy/servidor/desplegar.sh`; para actualizar después, `actualizar.sh`
 (§13.4).
 Guía completa, con HTTPS, correo, cortafuegos y respaldos:
 **`docs/04-operations/despliegue-ubuntu.md`**.
@@ -562,24 +562,26 @@ Procedimiento completo: `docs/04-operations/backup-restore.md`.
 
 ### 13.4 Actualizar el sistema
 
-Para instalar una versión nueva se vuelve a ejecutar el instalador. Los datos,
-los documentos, las cuentas y el `.env` se conservan. Las migraciones de la base
-se aplican solas al arrancar.
+```bash
+bash ~/situnsa/deploy/servidor/actualizar.sh --ver   # qué hay de nuevo
+bash ~/situnsa/deploy/servidor/actualizar.sh         # actualiza
+```
 
-| Paso | Qué hacer | Comando (en el servidor) |
-|---|---|---|
-| 1 | Avisar a los usuarios y elegir un momento sin uso | La aplicación se corta uno o dos minutos al reiniciar |
-| 2 | Respaldo previo (**obligatorio**) | `cd ~/situnsa && docker compose --env-file .env -f deploy/docker-compose.prod.yml --profile backup run --rm backup /bin/sh /opt/backup/respaldo.sh` |
-| 3 | Actualizar | `bash ~/situnsa/deploy/servidor/desplegar.sh` (sin variables: la configuración se lee del `.env`) |
-| 4 | Comprobar | El final debe decir `HEALTH OK`, `Cadena de custodia íntegra` y `DESPLIEGUE TERMINADO`. Luego, abrir un expediente y descargar un documento |
+El script muestra los cambios y pide confirmación. Luego guarda aparte lo que se
+haya cambiado a mano en el código del servidor, compila la versión nueva, **respalda**
+la base y los documentos, reinicia y verifica la salud y la cadena de custodia. Los
+datos, las cuentas y el `.env` se conservan; las migraciones se aplican al arrancar.
+La aplicación se corta uno o dos minutos: conviene un momento sin uso.
 
-**Si algo sale mal:** las migraciones no tienen vuelta atrás. Hay que desplegar
-la versión anterior (`COMMIT=<anterior> bash ~/situnsa/deploy/servidor/desplegar.sh`;
-el commit anterior figura en `~/situnsa-despliegues.log`) y después restaurar el
-respaldo del paso 2 (§13.2).
+El final debe decir `=== ACTUALIZADO: … ===`. Luego, abrir un expediente y descargar
+un documento.
 
-No edite archivos del código en `~/situnsa`: la actualización los descarta.
-Procedimiento detallado: `docs/04-operations/despliegue-ubuntu.md`, §8.1.
+**Si algo sale mal:** antes del reinicio, el código vuelve solo a la versión anterior
+y el servicio no se toca. Después del reinicio, el script muestra los comandos para
+volver atrás con el respaldo recién hecho (las migraciones no se deshacen solas).
+
+La primera vez el script aún no está en el servidor: ver cómo obtenerlo en
+`docs/04-operations/despliegue-ubuntu.md`, §8.1.
 
 Con Docker Compose sin el instalador (§12.2), el equivalente es:
 `make backup`, `git pull` y

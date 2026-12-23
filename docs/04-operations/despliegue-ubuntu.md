@@ -6,6 +6,7 @@ Todo corre en Docker: el servidor no necesita Node, pnpm ni `make`.
 | Pieza | Dónde |
 |---|---|
 | Instalador | `deploy/servidor/desplegar.sh` |
+| Actualizar a una versión nueva | `deploy/servidor/actualizar.sh` (§8.1) |
 | Primera cuenta de administración | `deploy/servidor/crear-cuenta.sh` |
 | Resto de cuentas | Página **Usuarios** del sistema (Sistema › Usuarios) |
 | Código desplegado | `~/situnsa` (rama `demo`) |
@@ -100,7 +101,7 @@ bash ~/situnsa/deploy/servidor/crear-cuenta.sh                  # administrador
 ROL=SECRETARIA bash ~/situnsa/deploy/servidor/crear-cuenta.sh   # Secretaría (opcional)
 ```
 
-Pide DNI, correo, nombres, apellidos y clave (mínimo 12 caracteres; no se muestra
+Pide DNI, correo, nombres, apellido paterno, apellido materno y clave (mínimo 12 caracteres; no se muestra
 ni queda en el historial). Las dos cuentas tienen los mismos permisos de
 administración. No necesita correo: la clave se fija aquí mismo.
 
@@ -282,77 +283,96 @@ contenedores vuelven solos (`restart: unless-stopped`).
 
 ### 8.1 Actualizar el sistema a una versión nueva
 
-Actualizar es volver a ejecutar el mismo instalador. Descarga la última versión
-de la rama `demo`, la compila y reinicia la aplicación. **Se conservan** la base
-de datos, los documentos, las cuentas y el `.env`. Los cambios de la base
-(migraciones) se aplican solos al arrancar.
-
-**Antes de empezar**
-
-- Elegir un momento sin uso (por ejemplo, fuera del horario de atención) y
-  avisar a los usuarios. La compilación tarda varios minutos y la versión
-  anterior sigue atendiendo mientras tanto. El sistema solo deja de responder
-  uno o dos minutos, al reiniciar.
-- No editar archivos del código en `~/situnsa`: la actualización descarta esos
-  cambios. El `.env` y los datos no se tocan.
-
-**Paso 1. Ver si hay una versión nueva** (opcional)
+Un solo comando descarga la última versión de la rama `demo`, la compila, hace el
+respaldo, reinicia y comprueba el resultado. **Se conservan** la base de datos, los
+documentos, las cuentas y el `.env`. Los cambios de la base (migraciones) se
+aplican solos al arrancar.
 
 ```bash
-cd ~/situnsa && git fetch -q origin && git log --oneline HEAD..origin/demo
+bash ~/situnsa/deploy/servidor/actualizar.sh
 ```
 
-Si no aparece nada, ya está en la última versión.
-
-**Paso 2. Hacer un respaldo** (obligatorio)
+La **primera vez** el script todavía no está en el servidor. Se toma del repositorio:
 
 ```bash
-cd ~/situnsa && DC="docker compose --env-file .env -f deploy/docker-compose.prod.yml"
-$DC --profile backup run --rm backup /bin/sh /opt/backup/respaldo.sh
-ls -t ~/situnsa-datos/backups/ | head -3      # anotar el SELLO del respaldo recién hecho
+cd ~/situnsa && git fetch origin
+git show origin/demo:deploy/servidor/actualizar.sh > ~/actualizar.sh
+bash ~/actualizar.sh
 ```
 
-**Paso 3. Actualizar**
+| Comando | Para qué |
+|---|---|
+| `actualizar.sh --ver` | Ver qué hay de nuevo, sin cambiar nada |
+| `actualizar.sh` | Actualizar; muestra los cambios y pide escribir `SI` |
+| `SI=1 bash …/actualizar.sh` | Actualizar sin preguntar |
+| `FORZAR=1 bash …/actualizar.sh` | Volver a compilar aunque no haya una versión nueva |
 
-```bash
-bash ~/situnsa/deploy/servidor/desplegar.sh
+**Antes de empezar:** elegir un momento sin uso y avisar a los usuarios. La
+compilación tarda varios minutos y el sistema sigue atendiendo mientras tanto. Solo
+deja de responder uno o dos minutos, al reiniciar.
+
+**Qué hace, en orden**
+
+1. Comprueba Docker, el espacio libre y que la base de datos esté en marcha.
+2. Muestra los cambios que se instalarán y pide confirmación.
+3. Si alguien cambió archivos del código en el servidor, los guarda en
+   `~/situnsa-cambios-<fecha>.patch` y en `git stash`. Esos cambios **dejan de
+   aplicarse**: hay que pasarlos al repositorio o al `.env`.
+4. Descarga y compila la versión nueva. En el `.env` solo agrega `COOKIE_SECURE` y
+   `TRUST_PROXY` si faltan. Detrás de un proxy en otra máquina, pasar su IP la
+   primera vez: `TRUST_PROXY="loopback,<IP del proxy>"` (§6.3).
+5. Respalda la base y los documentos.
+6. Reinicia, espera a que el sistema responda y verifica la cadena de custodia.
+
+Al terminar bien muestra:
+
 ```
-
-Se ejecuta **sin variables**: la configuración del primer despliegue (`SEED_MODE`,
-`URL_PUBLICA`, `PUERTO`, etc.) se lee del `.env`. Pase una variable solo para
-cambiarla a propósito; quedará guardada en el `.env`.
-
-**Paso 4. Comprobar**
-
-El instalador debe terminar mostrando:
-
-```
-HEALTH OK (HTTP 200) tras N intento(s)
+El sistema responde (HTTP 200).
 ✔ Cadena de custodia íntegra: …
-=== DESPLIEGUE TERMINADO: <commit> -> http://<ip-o-dominio>/ ===
+=== ACTUALIZADO: <commit>, <descripción> · respaldo <SELLO> ===
 ```
 
-Después, entrar al sistema, abrir un expediente y descargar un documento. Si se
-ve un `ABORTADO` o un `AVISO`, no avisar todavía a los usuarios: buscar el
-mensaje en §9.
+Después, entrar al sistema, abrir un expediente y descargar un documento.
 
-**Si algo sale mal: volver a la versión anterior**
+**Si algo sale mal**
 
-Las migraciones de la base no tienen vuelta atrás, así que hay que volver al
-código anterior **y** a los datos del respaldo del paso 2, en este orden:
+- Si falla **antes de reiniciar** (descarga, compilación o respaldo), el código
+  vuelve solo a la versión anterior y el sistema sigue funcionando. Corregir la
+  causa (§9) y repetir el comando.
+- Si falla **después de reiniciar**, el script muestra los comandos exactos para
+  volver a la versión anterior, con el respaldo que acaba de hacer. Las migraciones
+  no tienen vuelta atrás: por eso hay que restaurar también los datos, y se pierde
+  lo registrado después del respaldo. No avisar a los usuarios hasta resolverlo.
+
+Cada actualización queda anotada (fecha, versión, anterior, auditoría y respaldo)
+en `~/situnsa-despliegues.log`.
+
+> **`desplegar.sh`** sigue sirviendo para la primera instalación, para cambiar la
+> configuración (`URL_PUBLICA`, `PUERTO`, etc.) y para fijar una versión concreta:
+> `COMMIT=<sha> bash ~/situnsa/deploy/servidor/desplegar.sh`. A diferencia de
+> `actualizar.sh`, no hace respaldo y descarta los cambios hechos en el código.
+
+### 8.1.1 Corregir los formatos subidos por el área
+
+Los formatos Word subidos en **Gestión de formatos** no cambian al actualizar el
+sistema. Este script los lleva a las normas de las plantillas base: quita los
+resaltados, corrige la ortografía, pone el grado y los apellidos, y sustituye por
+etiquetas los datos de una persona que hubieran quedado escritos. Ejecutarlo
+**después** de actualizar (§8.1):
 
 ```bash
-tail -1 ~/situnsa-despliegues.log      # el valor "anterior=<commit>" es la versión previa
-COMMIT=<commit-anterior> bash ~/situnsa/deploy/servidor/desplegar.sh
+bash ~/situnsa/deploy/servidor/sanear-formatos.sh             # informa, no cambia nada
+bash ~/situnsa/deploy/servidor/sanear-formatos.sh --aplicar   # respalda, pregunta y corrige
 ```
 
-Luego restaurar el respaldo del paso 2 con §8.3. La siguiente actualización
-normal (paso 3 sin `COMMIT`) vuelve a traer la última versión.
-
-> **Fijar una versión concreta:** `COMMIT=<sha> bash ~/situnsa/deploy/servidor/desplegar.sh`
-> despliega ese commit en vez del último de la rama. Cada despliegue queda
-> anotado (fecha, versión, anterior, resultado de la auditoría) en
-> `~/situnsa-despliegues.log`.
+- Crea una versión nueva de cada formato y la activa. La anterior queda en el
+  historial: para volver a ella, **Usar esta versión**.
+- `! Revisar a mano` señala posibles datos de un caso real que el script no puede
+  decidir solo (por ejemplo, el nombre de un jurado escrito en el texto).
+- `i Hay plantilla base corregida`: el script no rehace la estructura (firmas,
+  membretes). Si el área no necesita cambios propios en ese formato, conviene
+  **Volver a la plantilla base**.
+- Se puede repetir: un formato que ya cumple no se modifica.
 
 ### 8.2 Respaldos
 
