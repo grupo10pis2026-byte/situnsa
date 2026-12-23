@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { datoDeAutoridad, ETIQUETAS_AUTORIDAD, valorEnContexto } from "@pis/domain";
 import PizZip from "pizzip";
 
 export interface ResultadoDocx {
@@ -30,6 +31,17 @@ export function escapeXmlValue(str: string): string {
   return sanitized.split("\n").join('</w:t><w:br/><w:t xml:space="preserve">');
 }
 
+/** Texto del párrafo anterior a la posición (sin marcas XML y con las etiquetas como <<X>>). */
+function textoPrevioEnParrafo(xml: string, posicion: number): string {
+  const antes = xml.slice(0, posicion);
+  const inicio = Math.max(antes.lastIndexOf("<w:p>"), antes.lastIndexOf("<w:p "), 0);
+  return antes
+    .slice(inicio)
+    .replace(/<(?!<)[^<>]*>(?!>)/g, "")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">");
+}
+
 /**
  * Motor OpenXML DOCX: Reemplaza las etiquetas canónicas <<CAMPO>> y &lt;&lt;CAMPO&gt;&gt;
  * en el archivo .docx preservando estilos, fuentes, tablas y las imágenes internas (word/media/).
@@ -43,6 +55,11 @@ export function procesarDocxBuffer(
   const pendientes = new Set<string>();
 
   const PATRON_TAG = /(?:<<|&lt;&lt;)([^<>&]+)(?:>>|&gt;&gt;)/g;
+
+  const PATRON_APELLIDO = / ?(?:<<|&lt;&lt;)(\s*APELLIDO[PM][^<>&]*)(?:>>|&gt;&gt;)/gi;
+
+  const PATRON_GRADO = /(?:<<|&lt;&lt;)(\s*GRADO [^<>&]+)(?:>>|&gt;&gt;) ?/gi;
+  const gradosConocidos = new Set(ETIQUETAS_AUTORIDAD.map((e) => `GRADO ${e}`));
 
   const tieneCoasesor = Boolean((datos.COASESOR ?? datos["CO ASESOR"] ?? "").trim());
 
@@ -75,16 +92,41 @@ export function procesarDocxBuffer(
       );
     }
 
-    xml = xml.replace(PATRON_TAG, (_match, tag) => {
+    // Persona con un solo apellido: <<APELLIDOM>> se omite (con su espacio), no queda pendiente.
+    // Autoridad que no figura en el padrón: <<NOMBRES X>> ya lleva su nombre completo y
+    // sus apellidos se omiten; sin autoridad, el único campo pendiente es <<NOMBRES X>>.
+    const usadas = new Set([...xml.matchAll(PATRON_TAG)].map((m) => claveEtiqueta(m[1] ?? "")));
+    xml = xml.replace(PATRON_APELLIDO, (texto, tag: string) => {
+      const clave = claveEtiqueta(tag);
+      if ((datos[clave] ?? "").trim()) return texto;
+      const deAutoridad = datoDeAutoridad(clave);
+      if (deAutoridad && usadas.has(`NOMBRES ${deAutoridad.autoridad}`)) return "";
+      if (clave.startsWith("APELLIDOP")) return texto;
+      const paterno = datos[clave.replace("APELLIDOM", "APELLIDOP")] ?? "";
+      return paterno.trim() ? "" : texto;
+    });
+
+    // Autoridad sin grado registrado: <<GRADO …>> se omite (con su espacio), no queda pendiente.
+    xml = xml.replace(PATRON_GRADO, (texto, tag: string) => {
+      const clave = claveEtiqueta(tag);
+      return gradosConocidos.has(clave) && !(datos[clave] ?? "").trim() ? "" : texto;
+    });
+
+    xml = xml.replace(PATRON_TAG, (_match, tag: string, posicion: number, completo: string) => {
       const clave = claveEtiqueta(tag);
       const valor = (datos[clave] ?? "").trim();
       if (valor) {
-        return escapeXmlValue(valor);
+        const previo = clave.startsWith("APELLIDOP")
+          ? textoPrevioEnParrafo(completo, posicion)
+          : "";
+        return escapeXmlValue(valorEnContexto(clave, valor, previo));
       }
-      if (clave === "COASESOR" || clave === "CO ASESOR") {
+      const autoridad = datoDeAutoridad(clave)?.autoridad ?? clave;
+      if (autoridad === "COASESOR" || autoridad === "CO ASESOR") {
         return "";
       }
-      pendientes.add(clave);
+      // Falta la persona entera: se pide una sola vez, con la etiqueta que la registra.
+      pendientes.add((datos[autoridad] ?? "").trim() ? clave : autoridad);
       return `</w:t></w:r><w:r><w:rPr><w:highlight w:val="yellow"/></w:rPr><w:t xml:space="preserve">&lt;&lt;${clave}&gt;&gt;</w:t></w:r><w:r><w:t xml:space="preserve">`;
     });
 
@@ -182,15 +224,15 @@ const MAPA_ARCHIVOS: Record<string, { 1: string; 2: string }> = {
   },
   ANEXO_02_DJ: {
     1: "ANEXO N°2 - 01 TESISTA - DECLARACIÓN JURADA.docx",
-    2: "ANEXO N°2  _ 01 PARTICPANTE - 02 TESISTA - DECLARACIÓN JURADA.docx",
+    2: "ANEXO N°2  _ 01 PARTICIPANTE - 02 TESISTA - DECLARACIÓN JURADA.docx",
   },
   ANEXO_02_DJ_P1: {
     1: "ANEXO N°2 - 01 TESISTA - DECLARACIÓN JURADA.docx",
-    2: "ANEXO N°2  _ 01 PARTICPANTE - 02 TESISTA - DECLARACIÓN JURADA.docx",
+    2: "ANEXO N°2  _ 01 PARTICIPANTE - 02 TESISTA - DECLARACIÓN JURADA.docx",
   },
   ANEXO_02_DJ_P2: {
     1: "ANEXO N°2 - 01 TESISTA - DECLARACIÓN JURADA.docx",
-    2: "ANEXO N°2  _ 02 PARTICPANTE - 02 TESISTA - DECLARACIÓN JURADA.docx",
+    2: "ANEXO N°2  _ 02 PARTICIPANTE - 02 TESISTA - DECLARACIÓN JURADA.docx",
   },
   ANEXO_32_VERACIDAD: {
     1: "ANEXO N°32 DECLARACIÓN JURADA VERACIDAD DE LA INFORMACIÓN - 01 TESISTA.docx",
@@ -244,6 +286,35 @@ const MAPA_ARCHIVOS: Record<string, { 1: string; 2: string }> = {
   ANEXO_33: {
     1: "RESOLUCIÓN DECANAL - 01 TESISTA.docx",
     2: "RESOLUCIÓN DECANAL - 02 TESISTA.docx",
+  },
+  ACTA_LEVANTAMIENTO: {
+    1: "ACTA DE LEVANTAMIENTO DE OBSERVACIONES - 01 TESISTA.docx",
+    2: "ACTA DE LEVANTAMIENTO DE OBSERVACIONES - 02 TESISTA.docx",
+  },
+  CONSTANCIA_TRAMITE: {
+    1: "CONSTANCIA INTERNA EXPEDIENTE EN TRÁMITE - 01 TESISTA.docx",
+    2: "CONSTANCIA INTERNA EXPEDIENTE EN TRÁMITE - 02 TESISTA.docx",
+  },
+  DJ_DATOS_PERSONALES: {
+    1: "DECLARACIÓN JURADA VERACIDAD DE DATOS PERSONALES - 01 TESISTA.docx",
+    2: "DECLARACIÓN JURADA VERACIDAD DE DATOS PERSONALES _ 01 PARTICIPANTE - 02 TESISTA.docx",
+  },
+  DJ_DATOS_PERSONALES_P1: {
+    1: "DECLARACIÓN JURADA VERACIDAD DE DATOS PERSONALES - 01 TESISTA.docx",
+    2: "DECLARACIÓN JURADA VERACIDAD DE DATOS PERSONALES _ 01 PARTICIPANTE - 02 TESISTA.docx",
+  },
+  DJ_DATOS_PERSONALES_P2: {
+    1: "DECLARACIÓN JURADA VERACIDAD DE DATOS PERSONALES - 01 TESISTA.docx",
+    2: "DECLARACIÓN JURADA VERACIDAD DE DATOS PERSONALES _ 02 PARTICIPANTE - 02 TESISTA.docx",
+  },
+  // Informes de Secretaría Académica a la Comisión (etapa 6, según la modalidad).
+  INFORME_SA_TESIS: {
+    1: "INFORME DE SECRETARÍA ACADÉMICA - TESIS - 01 TESISTA.docx",
+    2: "INFORME DE SECRETARÍA ACADÉMICA - TESIS - 02 TESISTA.docx",
+  },
+  INFORME_SA_TRABAJO_ACADEMICO: {
+    1: "INFORME DE SECRETARÍA ACADÉMICA - TRABAJO ACADÉMICO - 01 TESISTA.docx",
+    2: "INFORME DE SECRETARÍA ACADÉMICA - TRABAJO ACADÉMICO - 02 TESISTA.docx",
   },
   // Mesa de Partes (formatos en blanco para el postulante, carpeta MESA_DE_PARTES).
   // MP_ANEXO_18 y MP_AUTORIZACION_EMPRESA no tienen base: el área sube la primera versión.

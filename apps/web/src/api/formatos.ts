@@ -1,9 +1,12 @@
 import {
   type ActualizarFormatoBody,
+  type ConfigurarEtiquetasBody,
   type EditarFormatoBody,
   type EditarFormatoResultadoDTO,
   EditarFormatoResultadoDTOSchema,
   type EtapaFormato,
+  type EtiquetasFormatoDTO,
+  EtiquetasFormatoDTOSchema,
   type FormatoDTO,
   FormatoDTOSchema,
   type FormatoPublicoDTO,
@@ -49,6 +52,42 @@ export function useVersionesFormato(formato: Pick<FormatoDTO, "variante" | "tipo
       if (!res.ok) throw await errorDeRespuesta(res, "No se pudo cargar el historial");
       return FormatoVersionDTOSchema.array().parse(await res.json());
     },
+  });
+}
+
+const claveEtiquetas = (f: Pick<FormatoDTO, "variante" | "tipo">) =>
+  ["formatos", "etiquetas", f.variante, f.tipo] as const;
+
+function etiquetasUrl(f: Pick<FormatoDTO, "variante" | "tipo">): string {
+  return `${apiBaseUrl}/api/formatos/${f.variante}/${f.tipo}/etiquetas`;
+}
+
+/** Etiquetas de la plantilla vigente y cómo se imprime cada una. */
+export function useEtiquetasFormato(f: Pick<FormatoDTO, "variante" | "tipo">) {
+  return useQuery({
+    queryKey: claveEtiquetas(f),
+    queryFn: async (): Promise<EtiquetasFormatoDTO> => {
+      const res = await apiFetch(etiquetasUrl(f));
+      if (!res.ok) throw await errorDeRespuesta(res, "No se pudo cargar las etiquetas");
+      return EtiquetasFormatoDTOSchema.parse(await res.json());
+    },
+  });
+}
+
+/** Guarda qué etiquetas del formato se imprimen solo en mayúsculas. */
+export function useConfigurarEtiquetas(f: Pick<FormatoDTO, "variante" | "tipo">) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (cuerpo: ConfigurarEtiquetasBody): Promise<EtiquetasFormatoDTO> => {
+      const res = await apiFetch(etiquetasUrl(f), {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(cuerpo),
+      });
+      if (!res.ok) throw await errorDeRespuesta(res, "No se pudo guardar las etiquetas");
+      return EtiquetasFormatoDTOSchema.parse(await res.json());
+    },
+    onSuccess: (r) => qc.setQueryData(claveEtiquetas(f), r),
   });
 }
 
@@ -109,7 +148,7 @@ export function useAgregarFormato() {
   });
 }
 
-/** Mueve un formato a otra etapa o renombra un formato agregado. */
+/** Renombra un formato o lo mueve a otra etapa (los expedientes muestran el nombre nuevo). */
 export function useActualizarFormato() {
   const invalidar = useInvalidar();
   return useMutation({

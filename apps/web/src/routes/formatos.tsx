@@ -17,6 +17,7 @@ import {
   Plus,
   Replace,
   RotateCcw,
+  Tags,
   Trash2,
   Upload,
 } from "lucide-react";
@@ -39,6 +40,7 @@ import {
   versionFormatoUrl,
   versionVistaPreviaUrl,
 } from "../api/formatos.js";
+import { DialogoEtiquetas } from "../components/domain/dialogo-etiquetas.js";
 import { ModalVisorDocumento } from "../components/domain/modal-visor-documento.js";
 import { AppShell } from "../components/layout/app-shell.js";
 import { Button } from "../components/ui/button.js";
@@ -87,6 +89,11 @@ function esMesaDePartes(f: Pick<FormatoDTO, "etapa">): boolean {
 
 function aEtapa(v: string): EtapaFormato {
   return ETAPAS.find((e) => e.etapa === v)?.etapa ?? "E1";
+}
+
+/** El área cambió el nombre con el que viene del sistema. */
+function estaRenombrado(f: Pick<FormatoDTO, "nombre" | "nombreOriginal">): boolean {
+  return f.nombreOriginal !== null && f.nombre !== f.nombreOriginal;
 }
 
 /** Vista previa de la plantilla vigente de un formato (versión activa o base). */
@@ -140,6 +147,7 @@ export function FormatosPage() {
   const [busqueda, setBusqueda] = useState("");
   const [subir, setSubir] = useState<FormatoDTO | null>(null);
   const [editar, setEditar] = useState<FormatoDTO | null>(null);
+  const [etiquetas, setEtiquetas] = useState<FormatoDTO | null>(null);
   const [historial, setHistorial] = useState<FormatoDTO | null>(null);
   const [previa, setPrevia] = useState<VistaPrevia | null>(null);
   const [agregarEn, setAgregarEn] = useState<{ variante: number; etapa: EtapaFormato } | null>(
@@ -156,7 +164,11 @@ export function FormatosPage() {
     return (formatos.data?.formatos ?? [])
       .filter((f) => String(f.variante) === variante)
       .filter(
-        (f) => !q || f.nombre.toLowerCase().includes(q) || f.archivoBase.toLowerCase().includes(q),
+        (f) =>
+          !q ||
+          [f.nombre, f.nombreOriginal ?? "", f.archivoBase].some((t) =>
+            t.toLowerCase().includes(q),
+          ),
       )
       .map((f) => ({ ...f, id: `${f.variante}:${f.tipo}` }));
   }, [formatos.data, variante, busqueda]);
@@ -199,8 +211,22 @@ export function FormatosPage() {
       encabezado: "Formato",
       celda: (f: Fila) => (
         <div className="min-w-0 space-y-1">
-          <p className="font-semibold text-navy-950">{f.nombre}</p>
+          <div className="flex items-start gap-1">
+            <p className="font-semibold text-navy-950">{f.nombre}</p>
+            <Button
+              aria-label={`Cambiar el nombre de ${f.nombre}`}
+              onClick={() => setRenombrar(f)}
+              tamano="xs"
+              title="Cambiar el nombre"
+              variante="fantasma"
+            >
+              <Pencil size={12} />
+            </Button>
+          </div>
           <p className="truncate text-xs text-grafito-600">{f.archivoBase}</p>
+          {estaRenombrado(f) && (
+            <p className="text-xs text-grafito-600">Nombre original: {f.nombreOriginal}</p>
+          )}
           {f.agregado && <StatusBadge estado="NUEVA" etiqueta="Agregado por el área" />}
         </div>
       ),
@@ -244,17 +270,6 @@ export function FormatosPage() {
       clase: "text-right",
       celda: (f: Fila) => (
         <div className="flex flex-wrap justify-end gap-1.5">
-          {f.agregado && (
-            <Button
-              aria-label={`Renombrar ${f.nombre}`}
-              onClick={() => setRenombrar(f)}
-              tamano="sm"
-              title="Renombrar formato"
-              variante="fantasma"
-            >
-              <Pencil size={14} />
-            </Button>
-          )}
           <Button
             aria-label={`Eliminar ${f.nombre}`}
             onClick={() => setQuitar(f)}
@@ -290,6 +305,15 @@ export function FormatosPage() {
           </Button>
           <Button
             disabled={!f.disponible}
+            onClick={() => setEtiquetas(f)}
+            tamano="sm"
+            title="Ver las etiquetas del formato y elegir cuáles van solo en mayúsculas"
+            variante="contorno"
+          >
+            <Tags size={14} /> Etiquetas
+          </Button>
+          <Button
+            disabled={!f.disponible}
             onClick={() => setEditar(f)}
             tamano="sm"
             title="Buscar y reemplazar texto en la plantilla vigente"
@@ -309,7 +333,7 @@ export function FormatosPage() {
     <AppShell activo="/formatos">
       <PageHeader
         titulo="Gestión de formatos"
-        descripcion="Plantillas Word que usa «Insertar datos en documentos», agrupadas por etapa para 1 y 2 tesistas, y los formatos en blanco que el postulante descarga en la Mesa de Partes. Puede agregar formatos nuevos, eliminarlos y subir versiones; las anteriores quedan en el historial."
+        descripcion="Plantillas Word que usa «Insertar datos en documentos», agrupadas por etapa para 1 y 2 tesistas, y los formatos en blanco que el postulante descarga en la Mesa de Partes. Puede cambiarles el nombre, agregar formatos nuevos, eliminarlos y subir versiones; las anteriores quedan en el historial."
         migas={[{ etiqueta: "Inicio", href: "/admin" }, { etiqueta: "Gestión de formatos" }]}
         insignia={
           personalizados > 0 ? (
@@ -408,6 +432,13 @@ export function FormatosPage() {
       )}
       {subir && <DialogoSubir formato={subir} onCerrar={() => setSubir(null)} />}
       {editar && <DialogoEditar formato={editar} onCerrar={() => setEditar(null)} />}
+      {etiquetas && (
+        <DialogoEtiquetas
+          descripcion={`${etiquetaVariante(etiquetas)} · ${etiquetaEtapa(etiquetas.etapa)}`}
+          formato={etiquetas}
+          onCerrar={() => setEtiquetas(null)}
+        />
+      )}
       {historial && <DialogoHistorial formato={historial} onCerrar={() => setHistorial(null)} />}
       {agregarEn && (
         <DialogoAgregar
@@ -942,8 +973,11 @@ function DialogoAgregar({
           ) : (
             <p className="text-xs text-grafito-600">
               Prepare el documento en Word con las etiquetas <code>{"<<CAMPO>>"}</code> que deben
-              rellenarse con los datos del expediente (por ejemplo <code>{"<<NOMBRES>>"}</code>,{" "}
-              <code>{"<<TESIS>>"}</code>).
+              rellenarse con los datos del expediente. Para una persona use{" "}
+              <code>{"<<NOMBRES>>"}</code> (todos sus nombres), <code>{"<<APELLIDOP>>"}</code>{" "}
+              (apellido paterno) y <code>{"<<APELLIDOM>>"}</code> (apellido materno); agregue{" "}
+              <code>02</code> para el segundo tesista. Después, con el botón «Etiquetas» del
+              formato, elija cuáles van solo en mayúsculas.
             </p>
           )}
           <Field
@@ -1000,20 +1034,21 @@ function DialogoAgregar({
   );
 }
 
-/** Renombra un formato agregado por el área (los del sistema conservan su nombre). */
+/** Cambia el nombre de cualquier formato; la plantilla, las versiones y las etiquetas no cambian. */
 function DialogoRenombrar({ formato, onCerrar }: { formato: FormatoDTO; onCerrar: () => void }) {
   const actualizar = useActualizarFormato();
   const avisar = useToast();
   const [nombre, setNombre] = useState(formato.nombre);
   const valido = nombre.trim().length >= 3 && nombre.trim() !== formato.nombre;
+  const original = estaRenombrado(formato) ? formato.nombreOriginal : null;
 
-  async function guardar() {
+  async function guardar(nuevo: string) {
     try {
-      await actualizar.mutateAsync({ formato, cambios: { nombre: nombre.trim() } });
-      avisar("Formato renombrado");
+      const r = await actualizar.mutateAsync({ formato, cambios: { nombre: nuevo } });
+      avisar(`Ahora se llama «${r.nombre}»`);
       onCerrar();
     } catch (e) {
-      avisar(e instanceof Error ? e.message : "No se pudo renombrar el formato", "error");
+      avisar(e instanceof Error ? e.message : "No se pudo cambiar el nombre", "error");
     }
   }
 
@@ -1023,26 +1058,47 @@ function DialogoRenombrar({ formato, onCerrar }: { formato: FormatoDTO; onCerrar
       ancho="max-w-md"
       descripcion={`${etiquetaVariante(formato)} · ${etiquetaEtapa(formato.etapa)}`}
       onAbierto={(v) => !v && onCerrar()}
-      titulo="Renombrar formato"
+      titulo="Cambiar nombre del formato"
     >
-      <div className="space-y-3">
-        <Field etiqueta="Nombre del formato">
+      <form
+        className="space-y-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (valido && !actualizar.isPending) void guardar(nombre.trim());
+        }}
+      >
+        <Field
+          ayuda="Solo cambia el nombre: la plantilla, sus versiones y sus etiquetas se conservan."
+          etiqueta="Nombre del formato"
+        >
           <input
             className={controlClase}
             maxLength={120}
             onChange={(e) => setNombre(e.target.value)}
+            onFocus={(e) => e.target.select()}
             value={nombre}
           />
         </Field>
+        {original && (
+          <Button
+            disabled={actualizar.isPending}
+            onClick={() => void guardar(original)}
+            tamano="xs"
+            type="button"
+            variante="fantasma"
+          >
+            <RotateCcw size={12} /> Volver a «{original}»
+          </Button>
+        )}
         <div className="flex justify-end gap-2">
-          <Button onClick={onCerrar} variante="contorno">
+          <Button onClick={onCerrar} type="button" variante="contorno">
             Cancelar
           </Button>
-          <Button disabled={!valido || actualizar.isPending} onClick={() => void guardar()}>
-            Guardar
+          <Button disabled={!valido || actualizar.isPending} type="submit">
+            {actualizar.isPending ? "Guardando…" : "Guardar"}
           </Button>
         </div>
-      </div>
+      </form>
     </Dialogo>
   );
 }

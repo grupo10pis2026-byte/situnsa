@@ -4,6 +4,7 @@
  * También genera por POST /api/expedientes/:id/documentos/generar y descarga formatos generados.
  */
 import {
+  CamposDocumentoQuerySchema,
   CrearObservacionDocumentoSchema,
   GenerarDocumentosSchema,
   VistoBuenoSchema,
@@ -21,7 +22,7 @@ import {
 import { resolverNombreArchivoDescarga } from "@pis/domain";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { autorizar, esPersonal } from "../../infra/auth/autorizacion.js";
+import { autorizar, esPersonal, ROL_ADMIN } from "../../infra/auth/autorizacion.js";
 import { convertirDocxAPdf } from "../../infra/docx/docx-to-pdf.js";
 import { entregarArchivo } from "../../infra/http/entrega-archivo.js";
 import { errorEnvelope, estadoHttp, PATRON_UUID } from "../../infra/http/errores.js";
@@ -30,9 +31,11 @@ import { LocalStorageService } from "../../infra/storage/local-storage.service.j
 import { requireAuth } from "../../middleware/require-auth.js";
 import { appendAuditoria } from "../expedientes/expedientes.auditoria.js";
 import { leerChecklist } from "../expedientes/expedientes.repository.js";
+import { nombresDeExpediente } from "../formatos/formatos.repository.js";
 import { registerAnalisisDocumental } from "./analisis.routes.js";
 
 import { GenerarDocumentosUseCase } from "./use-cases/generar-documentos/generar-documentos.use-case.js";
+import { ListarCamposUseCase } from "./use-cases/listar-campos/listar-campos.use-case.js";
 import { SubirDocumentoUseCase } from "./use-cases/subir-documento/subir-documento.use-case.js";
 import { VistoBuenoDocumentoUseCase } from "./use-cases/visto-bueno/visto-bueno.use-case.js";
 
@@ -264,13 +267,56 @@ export function registerDocumentosRoutes(app: FastifyInstance): void {
         await reply.status(a.status).send(a.body);
         return;
       }
-      const actor = req.actor ?? { id: "", dni: "desconocido" };
+      const actor = {
+        ...(req.actor ?? { id: "", dni: "desconocido" }),
+        esAdmin: a.perfil.roles.includes(ROL_ADMIN),
+      };
       const r = await new GenerarDocumentosUseCase(storage).execute(
         req.params.id,
         parsed.data.etapa,
         actor,
         new Date(),
         { tipo: parsed.data.tipo, overrides: parsed.data.overrides },
+      );
+      if (!r.ok) {
+        await reply
+          .status(estadoHttp(r.error.code))
+          .send(errorEnvelope(r.error.code, r.error.message));
+        return;
+      }
+      await reply.status(200).send(r.value);
+    },
+  );
+
+  /** Etiquetas de un formato con su valor actual (mismo permiso que generarlo). */
+  app.get<{ Params: { id: string } }>(
+    "/api/expedientes/:id/documentos/campos",
+    { preHandler: async (req, reply) => requireAuth(req, reply) },
+    async (req, reply) => {
+      if (!PATRON_UUID.test(req.params.id)) {
+        await reply.status(404).send(errorEnvelope("NO_ENCONTRADO", "Expediente no encontrado"));
+        return;
+      }
+      const parsed = CamposDocumentoQuerySchema.safeParse(req.query);
+      if (!parsed.success) {
+        await reply
+          .status(400)
+          .send(errorEnvelope("VALIDACION_FALLIDA", "Indique la etapa y el formato"));
+        return;
+      }
+      const a = await autorizar(req.actor, {
+        permiso: ["expedientes", "editar"],
+        expedienteId: req.params.id,
+      });
+      if (!a.ok) {
+        await reply.status(a.status).send(a.body);
+        return;
+      }
+      const r = await new ListarCamposUseCase().execute(
+        req.params.id,
+        parsed.data.etapa,
+        parsed.data.tipo,
+        { esAdmin: a.perfil.roles.includes(ROL_ADMIN) },
       );
       if (!r.ok) {
         await reply
@@ -316,7 +362,12 @@ export function registerDocumentosRoutes(app: FastifyInstance): void {
       const codigoExp = exp[0]?.codigo ?? "EXP";
       const esDocx = gen.ruta.endsWith(".docx") || gen.archivoContenido !== null;
       const ext = esDocx ? "docx" : "pdf";
-      const nombreDescarga = resolverNombreArchivoDescarga(codigoExp, gen.tipo, ext);
+      const nombreDescarga = resolverNombreArchivoDescarga(
+        codigoExp,
+        gen.tipo,
+        ext,
+        (await nombresDeExpediente(gen.expedienteId))[gen.tipo],
+      );
 
       if (gen.archivoContenido) {
         const mimeType = esDocx
@@ -420,7 +471,12 @@ export function registerDocumentosRoutes(app: FastifyInstance): void {
         .where(eq(expedientes.id, gen.expedienteId))
         .limit(1);
       const codigoExp = exp[0]?.codigo ?? "EXP";
-      const nombrePdf = resolverNombreArchivoDescarga(codigoExp, gen.tipo, "pdf");
+      const nombrePdf = resolverNombreArchivoDescarga(
+        codigoExp,
+        gen.tipo,
+        "pdf",
+        (await nombresDeExpediente(gen.expedienteId))[gen.tipo],
+      );
       const asciiSafe = nombrePdf
         .normalize("NFD")
         .replace(/[\u0300-\u036f]/g, "")

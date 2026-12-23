@@ -1,30 +1,28 @@
-import type { ExpedienteDetalleDTO } from "@pis/contracts";
-import {
-  construirDatosDocumento,
-  type ExpedienteDocumento,
-} from "@pis/domain/dist/documentos/datos-documento.js";
 import {
   esEtiquetaFecha,
   esEtiquetaHora,
-  fechaLarga,
-  fechaLatina,
   horaLimpia,
 } from "@pis/domain/dist/documentos/etiquetas.js";
-import { AlertCircle, CheckCircle2, Edit3, Plus, RefreshCw, RotateCcw } from "lucide-react";
+import { AlertCircle, CheckCircle2, RefreshCw, RotateCcw } from "lucide-react";
 import { useMemo, useState } from "react";
-import { useExpedienteDetalle, useGenerarDocumentos } from "../../api/expedientes.js";
+import { useCamposDocumento, useGenerarDocumentos } from "../../api/expedientes.js";
 import { cn } from "../../utils/cn.js";
 import { Button } from "../ui/button.js";
 import { Dialogo } from "../ui/dialog.js";
 import { controlClase } from "../ui/field.js";
 import { InputFechaLatina } from "../ui/input-fecha-latina.js";
 import { useToast } from "../ui/toast.js";
+import {
+  agruparCampos,
+  type CampoEditable,
+  cambiosDeCampos,
+  esFechaIncompleta,
+} from "./campos-formato.js";
 
 interface Props {
   abierto: boolean;
   onCerrar: () => void;
   expedienteId: string;
-  expediente?: ExpedienteDetalleDTO | null;
   etapa: "E1" | "E2" | "E6";
   formato: {
     tipo: string;
@@ -34,602 +32,333 @@ interface Props {
   } | null;
 }
 
-/** Catálogo de campos oficiales y etiquetas relevantes por tipo de formato. */
-const CAMPOS_POR_TIPO: Record<string, { clave: string; label: string; placeholder?: string }[]> = {
-  // Etapa 01
-  SOLICITUD_INSCRIPCION: [
-    { clave: "TESIS", label: "Título del Plan de Tesis" },
-    { clave: "ASESOR", label: "Asesor Propuesto" },
-    { clave: "COASESOR", label: "Coasesor Propuesto (opcional)" },
-    { clave: "FECHA", label: "Fecha de Solicitud" },
-    { clave: "DIRECCION", label: "Dirección del Tesista 01" },
-    { clave: "TELEFONO", label: "Teléfono del Tesista 01" },
-    { clave: "CORREO", label: "Correo del Tesista 01" },
-  ],
-  ANEXO_17: [
-    { clave: "TESIS", label: "Título del Plan de Tesis" },
-    { clave: "ASESOR", label: "Asesor Propuesto" },
-    { clave: "COASESOR", label: "Coasesor Propuesto (opcional)" },
-    { clave: "FECHA", label: "Fecha de Emisión" },
-    { clave: "DIRECCION", label: "Dirección del Tesista 01" },
-    { clave: "TELEFONO", label: "Teléfono del Tesista 01" },
-    { clave: "CORREO", label: "Correo del Tesista 01" },
-  ],
-  CARATULA_PLAN: [
-    { clave: "TESIS", label: "Título del Plan de Tesis" },
-    { clave: "ASESOR", label: "Asesor" },
-    { clave: "COASESOR", label: "Coasesor (opcional)" },
-    { clave: "PROGRAMA", label: "Programa Académico" },
-  ],
-  DECRETO_APROBACION: [
-    { clave: "DECRETO", label: "N° de Decreto" },
-    { clave: "FECHA DE DECRETO", label: "Fecha de Decreto" },
-    { clave: "PRESIDENTE", label: "Presidente de Jurado" },
-    { clave: "ASESOR", label: "Asesor" },
-    { clave: "SECRETARIO", label: "Secretario de Jurado" },
-    { clave: "COASESOR", label: "Coasesor (opcional)" },
-  ],
-  OFICIO_CIRCULAR_TERNA: [
-    { clave: "OFICIO", label: "N° de Oficio" },
-    { clave: "FECHA DE OFICIO CIRCULAR", label: "Fecha Oficio Circular" },
-    { clave: "PRESIDENTE", label: "Presidente de Jurado" },
-    { clave: "ASESOR", label: "Asesor" },
-    { clave: "SECRETARIO", label: "Secretario de Jurado" },
-  ],
-  OFICIO_CIRCULAR: [
-    { clave: "OFICIO", label: "N° de Oficio" },
-    { clave: "FECHA DE OFICIO CIRCULAR", label: "Fecha Oficio Circular" },
-    { clave: "PRESIDENTE", label: "Presidente de Jurado" },
-    { clave: "ASESOR", label: "Asesor" },
-    { clave: "SECRETARIO", label: "Secretario de Jurado" },
-  ],
-  OBSERVACIONES_PLAN: [
-    { clave: "RECOMENDACION", label: "Recomendaciones / Observaciones del Plan" },
-    { clave: "FECHA DE OBSERVACIONES", label: "Fecha de Observaciones" },
-    { clave: "PRESIDENTE", label: "Presidente de Jurado" },
-    { clave: "ASESOR", label: "Asesor" },
-    { clave: "SECRETARIO", label: "Secretario de Jurado" },
-  ],
-  OBSERVACIONES_PLAN_TESIS: [
-    { clave: "RECOMENDACION", label: "Recomendaciones / Observaciones del Plan" },
-    { clave: "FECHA DE OBSERVACIONES", label: "Fecha de Observaciones" },
-    { clave: "PRESIDENTE", label: "Presidente de Jurado" },
-    { clave: "ASESOR", label: "Asesor" },
-    { clave: "SECRETARIO", label: "Secretario de Jurado" },
-  ],
+const VEREDICTOS = [
+  "APROBADO POR UNANIMIDAD",
+  "APROBADO POR MAYORÍA",
+  "APROBADO CON FELICITACIÓN PÚBLICA",
+  "DESAPROBADO",
+];
 
-  // Etapa 02
-  ACTA_CONFORMIDAD: [
-    { clave: "FECHA DE CONFORMIDAD", label: "Fecha de Conformidad" },
-    { clave: "ASESOR", label: "Asesor" },
-  ],
-  ACTA_DICTAMEN: [
-    { clave: "FECHA DE DICTAMEN", label: "Fecha de Dictamen" },
-    { clave: "FECHA DE CONFORMIDAD", label: "Fecha Fijada para la Sustentación" },
-    { clave: "PRESIDENTE ETAPA 02", label: "Presidente de Jurado (Etapa 02)" },
-    { clave: "SECRETARIO ETAPA 02", label: "Secretario de Jurado (Etapa 02)" },
-    { clave: "INTEGRANTE", label: "Integrante (Asesor)" },
-  ],
-  ACTA_SUSTENTACION: [
-    { clave: "NUMERO_ACTA", label: "N° de Acta (ej. 001 o 059)" },
-    { clave: "VEREDICTO", label: "Veredicto del Jurado" },
-    { clave: "FECHA DE CONFORMIDAD", label: "Fecha de Sustentación" },
-    { clave: "HORAS DE LA SUSTENTACION", label: "Hora de Sustentación" },
-    { clave: "LUGAR SUSTENTACIÓN", label: "Lugar de Sustentación" },
-    { clave: "PRESIDENTE ETAPA 02", label: "Presidente de Jurado (Etapa 02)" },
-    { clave: "SECRETARIO ETAPA 02", label: "Secretario de Jurado (Etapa 02)" },
-    { clave: "INTEGRANTE", label: "Integrante (Asesor)" },
-  ],
-  RESOLUCION_DECANAL: [
-    { clave: "DECANAL", label: "N° Resolución Decanal" },
-    { clave: "FECHA DE NOMBRAMIENTO DE JURADOS", label: "Fecha de Nombramiento" },
-    { clave: "PRESIDENTE ETAPA 02", label: "Presidente de Jurado" },
-    { clave: "SECRETARIO ETAPA 02", label: "Secretario de Jurado" },
-    { clave: "SUPLENTE ETAPA 02", label: "Suplente de Jurado" },
-    { clave: "INTEGRANTE", label: "Integrante (Asesor)" },
-  ],
-  OFICIO_OTI_SIMILITUD: [
-    { clave: "OFICIO", label: "N° de Oficio OTI" },
-    { clave: "FECHA DE CONFORMIDAD", label: "Fecha de Oficio" },
-  ],
-  OFICIO_UGI_REPOSITORIO: [
-    { clave: "OFICIO", label: "N° de Oficio UGI" },
-    { clave: "FECHA_OFICIO_UGI", label: "Fecha de Oficio UGI" },
-  ],
-  ANEXO_08: [
-    { clave: "FECHA DE CONFORMIDAD", label: "Fecha de Conformidad" },
-    { clave: "ASESOR", label: "Asesor" },
-  ],
-  INFORME_ASESORAMIENTO: [
-    { clave: "FECHA DE CONFORMIDAD", label: "Fecha de Conformidad" },
-    { clave: "ASESOR", label: "Asesor" },
-  ],
-  ANEXO_27: [{ clave: "FECHA DE SOLICITUD", label: "Fecha de Solicitud" }],
-  ANEXO_01_DJ: [{ clave: "FECHA", label: "Fecha de Declaración Jurada" }],
-  ANEXO_01_DJ_P1: [{ clave: "FECHA", label: "Fecha (Participante 01)" }],
-  ANEXO_01_DJ_P2: [{ clave: "FECHA", label: "Fecha (Participante 02)" }],
-  ANEXO_02_DJ: [{ clave: "FECHA", label: "Fecha de Declaración Jurada" }],
-  ANEXO_02_DJ_P1: [{ clave: "FECHA", label: "Fecha (Participante 01)" }],
-  ANEXO_02_DJ_P2: [{ clave: "FECHA", label: "Fecha (Participante 02)" }],
-  ANEXO_32_VERACIDAD: [{ clave: "FECHA_EMISION", label: "Fecha de Emisión" }],
-  AUTORIZACION_IMPRESION: [
-    { clave: "FECHA DE IMPRESION", label: "Fecha de Impresión" },
-    { clave: "FECHA DE CONFORMIDAD", label: "Fecha de Conformidad" },
-    { clave: "PRESIDENTE ETAPA 02", label: "Presidente" },
-    { clave: "SECRETARIO ETAPA 02", label: "Secretario" },
-    { clave: "INTEGRANTE", label: "Integrante (Asesor)" },
-  ],
-  AUTORIZACION_PUBLICACION: [
-    { clave: "FECHA DE PUBLICACION", label: "Fecha de Publicación" },
-    { clave: "FECHA DE CONFORMIDAD", label: "Fecha de Conformidad" },
-    { clave: "PRESIDENTE ETAPA 02", label: "Presidente" },
-    { clave: "SECRETARIO ETAPA 02", label: "Secretario" },
-    { clave: "INTEGRANTE", label: "Integrante (Asesor)" },
-  ],
-  CARATULA_FINAL: [
-    { clave: "TESIS", label: "Título de la Tesis Final" },
-    { clave: "ASESOR", label: "Asesor" },
-    { clave: "COASESOR", label: "Coasesor (opcional)" },
-    { clave: "PRESIDENTE", label: "Presidente" },
-    { clave: "SECRETARIO", label: "Secretario" },
-  ],
-  OBSERVACIONES_TESIS: [
-    { clave: "RECOMENDACIONES_TESIS", label: "Observaciones / Recomendaciones" },
-    { clave: "FECHA DE OBSERVACIONES 02", label: "Fecha de Observaciones Borrador" },
-  ],
-  INFORME_SIMILITUD: [
-    { clave: "FECHA DE SIMILITUD", label: "Fecha de Informe de Similitud" },
-    { clave: "EXPEDIENTE DE SIMILITUD", label: "Expediente de Similitud" },
-    { clave: "SIMILITUD", label: "% Similitud Turnitin" },
-  ],
-  INVITACION_PUBLICA: [
-    { clave: "FECHA DE INVITACIÓN PÚBLICA", label: "Fecha de Invitación Pública (Emisión)" },
-    { clave: "FECHA DE SUSTENTACION", label: "Fecha de Sustentación" },
-    { clave: "HORAS DE LA SUSTENTACION", label: "Hora de Sustentación" },
-    { clave: "LUGAR SUSTENTACIÓN", label: "Lugar de Sustentación" },
-  ],
-  ETIQUETAS: [
-    { clave: "TESIS", label: "Título del Plan / Tesis" },
-    { clave: "ASESOR", label: "Asesor" },
-    { clave: "COASESOR", label: "Coasesor (opcional)" },
-    { clave: "PROGRAMA", label: "Programa Académico" },
-  ],
-};
+/** Textos que necesitan más de una línea. */
+function esLargo({ clave, valor }: CampoEditable): boolean {
+  return /RECOMENDACION|^TESIS|^TITULO/.test(clave) || valor.length > 60 || valor.includes("\n");
+}
+
+/** Control de un campo según su etiqueta: fecha, hora, veredicto, texto largo o corto. */
+function ControlCampo({
+  campo,
+  nombre,
+  valor,
+  onCambio,
+}: {
+  campo: CampoEditable;
+  nombre: string;
+  valor: string;
+  onCambio: (valor: string) => void;
+}) {
+  const id = `campo-${campo.clave}`;
+  if (campo.destino === "BLOQUEADO") {
+    return (
+      <input
+        aria-label={nombre}
+        className={cn(controlClase, "h-9 w-full text-xs")}
+        disabled
+        id={id}
+        value={valor}
+      />
+    );
+  }
+  if (esEtiquetaFecha(campo.clave)) {
+    return <InputFechaLatina ariaLabel={nombre} id={id} onChange={onCambio} value={valor} />;
+  }
+  if (esEtiquetaHora(campo.clave)) {
+    return (
+      <input
+        aria-label={nombre}
+        className={cn(controlClase, "h-9 w-36 bg-white")}
+        id={id}
+        onChange={(e) => onCambio(e.target.value)}
+        type="time"
+        value={horaLimpia(valor)}
+      />
+    );
+  }
+  if (esLargo(campo)) {
+    return (
+      <textarea
+        aria-label={nombre}
+        className={cn(controlClase, "min-h-[56px] w-full bg-white py-1.5 text-xs")}
+        id={id}
+        onChange={(e) => onCambio(e.target.value)}
+        rows={2}
+        value={valor}
+      />
+    );
+  }
+  const texto = (
+    <input
+      aria-label={nombre}
+      className={cn(controlClase, "h-9 w-full bg-white text-xs")}
+      id={id}
+      onChange={(e) => onCambio(e.target.value)}
+      value={valor}
+    />
+  );
+  if (campo.clave !== "VEREDICTO" && campo.clave !== "VERREDICTO") return texto;
+  return (
+    <div className="space-y-1.5">
+      <select
+        aria-label={`${nombre}: opciones`}
+        className={cn(controlClase, "h-9 w-full bg-white text-xs")}
+        onChange={(e) => e.target.value && onCambio(e.target.value)}
+        value={VEREDICTOS.includes(valor) ? valor : ""}
+      >
+        <option value="">Otro (escríbalo abajo)</option>
+        {VEREDICTOS.map((v) => (
+          <option key={v} value={v}>
+            {v}
+          </option>
+        ))}
+      </select>
+      {texto}
+    </div>
+  );
+}
+
+/** Un campo con su nombre, su etiqueta y su estado (pendiente o modificado). */
+function CampoFormato({
+  campo,
+  grupo,
+  escrito,
+  modificado,
+  onCambio,
+  onRestaurar,
+}: {
+  campo: CampoEditable;
+  grupo: string;
+  escrito: string | undefined;
+  modificado: boolean;
+  onCambio: (valor: string) => void;
+  onRestaurar: () => void;
+}) {
+  const vaciado = escrito !== undefined && !escrito.trim() && Boolean(campo.valor);
+  return (
+    <div
+      className={cn(
+        "space-y-1.5 rounded-lg border p-3 transition",
+        modificado
+          ? "border-sky-300 bg-sky-50/30"
+          : campo.pendiente
+            ? "border-amber-300 bg-amber-50/40"
+            : "border-slate-200 bg-slate-50/50 hover:bg-slate-50",
+        (esLargo(campo) || campo.clave.startsWith("VER")) && "sm:col-span-2",
+      )}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <label className="text-xs font-bold text-navy-900" htmlFor={`campo-${campo.clave}`}>
+          {campo.rotulo}
+          <span className="block font-mono text-[10px] font-normal text-slate-500">
+            {campo.clave}
+          </span>
+        </label>
+        <div className="flex shrink-0 items-center gap-1.5">
+          {campo.pendiente && !modificado && (
+            <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
+              Pendiente
+            </span>
+          )}
+          {modificado && (
+            <span className="rounded bg-sky-100 px-1.5 py-0.5 text-[10px] font-bold text-sky-800">
+              Modificado
+            </span>
+          )}
+          {escrito !== undefined && (
+            <button
+              aria-label={`Restablecer ${campo.rotulo}, ${grupo}`}
+              className="text-slate-500 hover:text-slate-700"
+              onClick={onRestaurar}
+              title="Volver al valor actual"
+              type="button"
+            >
+              <RotateCcw size={13} />
+            </button>
+          )}
+        </div>
+      </div>
+      <ControlCampo
+        campo={campo}
+        nombre={`${campo.rotulo}, ${grupo}`}
+        onCambio={onCambio}
+        valor={escrito ?? campo.valor}
+      />
+      {vaciado && (
+        <p className="text-[11px] text-slate-600">Si lo deja vacío, se conserva el dato actual.</p>
+      )}
+      {campo.destino === "DOCUMENTO" && (
+        <p className="text-[11px] text-slate-500">Solo cambia en este documento</p>
+      )}
+      {campo.destino === "BLOQUEADO" && (
+        <p className="text-[11px] text-slate-500">
+          Sale del registro de oficios y decretos: se cambia allí.
+        </p>
+      )}
+    </div>
+  );
+}
 
 /**
- * Modal de Modificación y Corrección In-Situ de Formatos.
- * Muestra los datos del documento con sus valores actuales precargados, permitiendo
- * editarlos directamente incluso cuando el documento esté completo.
+ * «Editar datos» de un formato: muestra todas las etiquetas de su plantilla
+ * vigente con el valor actual, también las que ya están completas, y regenera el
+ * documento con lo corregido.
  */
-export function ModalModificarFormato({
-  abierto,
-  onCerrar,
-  expedienteId,
-  expediente,
-  etapa,
-  formato,
-}: Props) {
+export function ModalModificarFormato({ abierto, onCerrar, expedienteId, etapa, formato }: Props) {
   const avisar = useToast();
   const generar = useGenerarDocumentos(expedienteId);
-  const expQuery = useExpedienteDetalle(expedienteId, !expediente);
-  const expData = expediente ?? expQuery.data;
+  const consulta = useCamposDocumento(expedienteId, etapa, abierto ? formato?.tipo : undefined);
+  /** Lo escrito por el usuario: { ETIQUETA: texto }. */
+  const [escritos, setEscritos] = useState<Record<string, string>>({});
 
-  // Mapa de modificaciones explícitas del usuario: { CLAVE: valorModificado }
-  const [overrides, setOverrides] = useState<Record<string, string>>({});
-  const [clavesPersonalizadas, setClavesPersonalizadas] = useState<string[]>([]);
-  const [nuevaClave, setNuevaClave] = useState("");
-  const [nuevoValor, setNuevoValor] = useState("");
-
-  // Extraer valores vigentes del expediente para todas las etiquetas canónicas
-  const valoresBase = useMemo<Record<string, string>>(() => {
-    if (!expData) return {};
-    try {
-      return construirDatosDocumento(expData as unknown as ExpedienteDocumento, new Date());
-    } catch {
-      return {};
-    }
-  }, [expData]);
-
-  // Lista consolidada de campos para este documento
-  const camposFormato = useMemo(() => {
-    if (!formato) return [];
-    const base = CAMPOS_POR_TIPO[formato.tipo] ?? [];
-    const clavesExistentes = new Set(base.map((c) => c.clave.toUpperCase()));
-    const resultado = [...base];
-
-    // Incluir campos pendientes que no estén en la lista base
-    for (const p of formato.pendientes) {
-      const pUpper = p.toUpperCase();
-      if (!clavesExistentes.has(pUpper)) {
-        resultado.push({
-          clave: p,
-          label: p.replace(/_/g, " "),
-        });
-        clavesExistentes.add(pUpper);
-      }
-    }
-
-    // Incluir claves personalizadas agregadas dinámicamente por el usuario
-    for (const c of clavesPersonalizadas) {
-      const cUpper = c.toUpperCase();
-      if (!clavesExistentes.has(cUpper)) {
-        resultado.push({
-          clave: c,
-          label: c.replace(/_/g, " "),
-        });
-        clavesExistentes.add(cUpper);
-      }
-    }
-
-    return resultado;
-  }, [formato, clavesPersonalizadas]);
+  const tipo = formato?.tipo ?? "";
+  const campos = consulta.data?.campos;
+  const grupos = useMemo(() => agruparCampos(tipo, campos ?? []), [tipo, campos]);
+  const cambios = useMemo(() => cambiosDeCampos(campos ?? [], escritos), [campos, escritos]);
 
   if (!formato) return null;
 
-  function actualizarCampo(clave: string, valor: string): void {
-    setOverrides((prev) => ({ ...prev, [clave]: valor }));
+  function cerrar(): void {
+    setEscritos({});
+    onCerrar();
   }
 
-  function restaurarCampo(clave: string): void {
-    setOverrides((prev) => {
-      const copia = { ...prev };
-      delete copia[clave];
-      return copia;
-    });
-  }
-
-  function agregarCampoPersonalizado(): void {
-    const k = nuevaClave.trim().toUpperCase().replace(/\s+/g, "_");
-    if (!k) return;
-    let v = nuevoValor.trim();
-    if (!v && esEtiquetaFecha(k)) {
-      v = fechaLatina(new Date().toISOString().slice(0, 10));
-    } else if (!v && esEtiquetaHora(k)) {
-      v = "09:00";
-    }
-    setClavesPersonalizadas((prev) => (prev.includes(k) ? prev : [...prev, k]));
-    setOverrides((prev) => ({ ...prev, [k]: v }));
-    setNuevaClave("");
-    setNuevoValor("");
+  function restaurar(clave: string): void {
+    setEscritos((prev) => Object.fromEntries(Object.entries(prev).filter(([k]) => k !== clave)));
   }
 
   async function onGuardar(): Promise<void> {
     if (!formato) return;
+    const incompleta = grupos
+      .flatMap((g) => g.campos)
+      .find((c) => esFechaIncompleta(c.clave, escritos[c.clave] ?? ""));
+    if (incompleta) {
+      avisar(`Complete «${incompleta.rotulo}» con día, mes y año (DD/MM/AAAA)`, "error");
+      return;
+    }
     try {
-      const overridesFormateados: Record<string, string> = {};
-      for (const [k, v] of Object.entries(overrides)) {
-        const valLimpio = v.trim();
-        let formatted = valLimpio;
-        if (esEtiquetaFecha(k)) {
-          formatted = valLimpio ? fechaLarga(valLimpio) : "";
-        } else if (esEtiquetaHora(k)) {
-          formatted = horaLimpia(valLimpio) || valLimpio;
-        }
-        overridesFormateados[k] = formatted;
-        if (k === "VEREDICTO") {
-          overridesFormateados.VERREDICTO = formatted;
-        }
-        if (k === "NUMERO_ACTA") {
-          overridesFormateados.ACTA_NUMERO = formatted;
-          overridesFormateados["NUMERO DE ACTA"] = formatted;
-          overridesFormateados["N° DE ACTA"] = formatted;
-        }
-
-        if (k === "FECHA DE CONFORMIDAD" && formato.tipo === "ANEXO_08") {
-          overridesFormateados.FECHA = formatted;
-        }
-        if (k === "FECHA DE SIMILITUD") {
-          overridesFormateados.FECHA = formatted;
-        }
-      }
-
       await generar.mutateAsync({
         etapa,
         tipo: formato.tipo,
-        overrides: Object.keys(overridesFormateados).length > 0 ? overridesFormateados : undefined,
+        overrides: Object.keys(cambios).length > 0 ? cambios : undefined,
       });
-
       avisar(`${formato.nombre} actualizado a v${formato.version + 1} en el expediente`, "ok");
-      setOverrides({});
-      setClavesPersonalizadas([]);
-      onCerrar();
+      cerrar();
     } catch (e) {
       avisar(e instanceof Error ? e.message : "Error al regenerar documento", "error");
     }
   }
 
-  const cantidadModificados = Object.keys(overrides).length;
-  const esDocumentoCompleto = formato.pendientes.length === 0;
+  const cantidad = Object.keys(cambios).length;
+  const pendientes = campos?.filter((c) => c.pendiente).length ?? 0;
 
   return (
     <Dialogo
       abierto={abierto}
-      ancho="max-w-2xl"
-      descripcion=""
+      ancho="max-w-3xl"
+      descripcion={`Cambie lo que necesite, también lo que ya está completo. Se generará una nueva versión (v${formato.version + 1}).`}
       onAbierto={(v) => {
-        if (!v) {
-          setOverrides({});
-          setClavesPersonalizadas([]);
-          onCerrar();
-        }
+        if (!v) cerrar();
       }}
-      titulo=""
+      titulo={`Editar datos: ${formato.nombre}`}
     >
-      <div className="space-y-4 -mt-2">
-        {/* Cabecera del diálogo */}
-        <div className="border-b border-slate-200 pb-3 flex items-start justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <div className="flex size-9 items-center justify-center rounded-lg bg-navy-50 text-navy-800">
-              <Edit3 size={18} />
-            </div>
-            <div>
-              <h3 className="text-base font-bold text-navy-950">
-                Modificar Datos: {formato.nombre}
-              </h3>
-              <p className="text-xs text-slate-500">
-                Edite los campos directamente para regenerar una nueva versión (v
-                {formato.version + 1}).
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            {esDocumentoCompleto ? (
-              <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-800 border border-emerald-200">
-                <CheckCircle2 size={13} />
-                Completo (v{formato.version})
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-800 border border-amber-200">
-                <AlertCircle size={13} />
-                {formato.pendientes.length} campo(s) pendiente(s)
-              </span>
-            )}
-          </div>
-        </div>
-
-        {/* Resumen de estado */}
-        {cantidadModificados > 0 && (
-          <div className="flex items-center justify-between rounded-lg bg-sky-50 px-3 py-2 text-xs font-medium text-sky-900 border border-sky-200">
-            <span>
-              ✏️ {cantidadModificados} campo(s) modificado(s) listos para aplicar y persistir en el
-              expediente.
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {!campos ? null : pendientes === 0 ? (
+            <span className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-800">
+              <CheckCircle2 size={13} />
+              Completo (v{formato.version})
             </span>
+          ) : (
+            <span className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-800">
+              <AlertCircle size={13} />
+              {pendientes} campo(s) pendiente(s)
+            </span>
+          )}
+          {Object.keys(escritos).length > 0 && (
             <button
+              className="cursor-pointer text-xs font-semibold text-sky-700 underline hover:text-sky-950"
+              onClick={() => setEscritos({})}
               type="button"
-              onClick={() => setOverrides({})}
-              className="text-sky-700 hover:text-sky-950 underline font-semibold cursor-pointer"
             >
-              Restablecer todos
+              Deshacer todos los cambios
             </button>
-          </div>
-        )}
-
-        {/* Lista de campos editables del documento */}
-        <div className="max-h-[58vh] overflow-y-auto pr-1 space-y-3">
-          {camposFormato.map((campo) => {
-            const claveUpper = campo.clave.toUpperCase();
-            const esPendiente =
-              formato.pendientes.includes(campo.clave) || formato.pendientes.includes(claveUpper);
-            const tieneOverride = campo.clave in overrides;
-            const valorActual = tieneOverride
-              ? overrides[campo.clave]
-              : (valoresBase[claveUpper] ?? valoresBase[campo.clave] ?? "");
-
-            const esFecha = esEtiquetaFecha(campo.clave) || esEtiquetaFecha(claveUpper);
-            const esHora = esEtiquetaHora(campo.clave) || esEtiquetaHora(claveUpper);
-            const esLargo =
-              claveUpper.includes("RECOMENDACION") ||
-              claveUpper.includes("OBSERVACIONES") ||
-              claveUpper === "TESIS" ||
-              claveUpper === "TITULO";
-
-            return (
-              <div
-                key={campo.clave}
-                className={cn(
-                  "rounded-lg border p-3 transition space-y-1.5",
-                  esPendiente
-                    ? "border-amber-300 bg-amber-50/40"
-                    : tieneOverride
-                      ? "border-sky-300 bg-sky-50/30"
-                      : "border-slate-200 bg-slate-50/50 hover:bg-slate-50",
-                )}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <label
-                      htmlFor={`campo-${campo.clave}`}
-                      className="text-xs font-bold text-navy-900 uppercase"
-                    >
-                      {campo.label}
-                    </label>
-                    <span className="font-mono text-[10px] text-slate-400">({campo.clave})</span>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    {esPendiente && (
-                      <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
-                        Pendiente
-                      </span>
-                    )}
-                    {tieneOverride && (
-                      <span className="rounded bg-sky-100 px-1.5 py-0.5 text-[10px] font-bold text-sky-800">
-                        Modificado
-                      </span>
-                    )}
-                    {tieneOverride && (
-                      <button
-                        type="button"
-                        onClick={() => restaurarCampo(campo.clave)}
-                        title="Restablecer valor original del expediente"
-                        className="text-slate-400 hover:text-slate-700"
-                      >
-                        <RotateCcw size={13} />
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                {/* Control correspondiente */}
-                {esFecha ? (
-                  <div className="w-full">
-                    <InputFechaLatina
-                      id={`campo-${campo.clave}`}
-                      ariaLabel={campo.label}
-                      value={valorActual}
-                      onChange={(val) => actualizarCampo(campo.clave, val)}
-                    />
-                  </div>
-                ) : esHora ? (
-                  <div className="flex items-center gap-2">
-                    <input
-                      id={`campo-${campo.clave}`}
-                      aria-label={campo.label}
-                      type="time"
-                      className={cn(controlClase, "h-9 w-36 shrink-0 bg-white")}
-                      value={horaLimpia(valorActual)}
-                      onChange={(e) => actualizarCampo(campo.clave, e.target.value)}
-                    />
-                    <span className="text-xs text-slate-500">
-                      {horaLimpia(valorActual)
-                        ? `${horaLimpia(valorActual)} hrs (formato 24h)`
-                        : "Seleccione hora"}
-                    </span>
-                  </div>
-                ) : esLargo ? (
-                  <textarea
-                    id={`campo-${campo.clave}`}
-                    aria-label={campo.label}
-                    className={cn(controlClase, "min-h-[56px] py-1.5 w-full bg-white text-xs")}
-                    rows={2}
-                    placeholder={`Ingrese ${campo.label.toLowerCase()}…`}
-                    value={valorActual}
-                    onChange={(e) => actualizarCampo(campo.clave, e.target.value)}
-                  />
-                ) : campo.clave === "VEREDICTO" ? (
-                  <div className="space-y-1.5">
-                    <select
-                      id={`campo-${campo.clave}`}
-                      aria-label={campo.label}
-                      className={cn(controlClase, "h-9 w-full bg-white text-xs")}
-                      value={
-                        [
-                          "APROBADO POR UNANIMIDAD",
-                          "APROBADO POR MAYORÍA",
-                          "APROBADO CON FELICITACIÓN PÚBLICA",
-                          "DESAPROBADO",
-                        ].includes(valorActual)
-                          ? valorActual
-                          : valorActual
-                            ? "OTRO"
-                            : ""
-                      }
-                      onChange={(e) => {
-                        if (e.target.value !== "OTRO") {
-                          actualizarCampo(campo.clave, e.target.value);
-                        }
-                      }}
-                    >
-                      <option value="">-- Seleccione veredicto --</option>
-                      <option value="APROBADO POR UNANIMIDAD">APROBADO POR UNANIMIDAD</option>
-                      <option value="APROBADO POR MAYORÍA">APROBADO POR MAYORÍA</option>
-                      <option value="APROBADO CON FELICITACIÓN PÚBLICA">
-                        APROBADO CON FELICITACIÓN PÚBLICA
-                      </option>
-                      <option value="DESAPROBADO">DESAPROBADO</option>
-                      <option value="OTRO">Otro / Personalizado</option>
-                    </select>
-                    <input
-                      id={`campo-${campo.clave}-texto`}
-                      aria-label="Texto de veredicto"
-                      className={cn(controlClase, "h-8 w-full bg-white text-xs")}
-                      placeholder="O escriba el veredicto exacto…"
-                      value={valorActual}
-                      onChange={(e) => actualizarCampo(campo.clave, e.target.value)}
-                    />
-                  </div>
-                ) : (
-                  <input
-                    id={`campo-${campo.clave}`}
-                    aria-label={campo.label}
-                    className={cn(controlClase, "h-9 w-full bg-white text-xs")}
-                    placeholder={`Ingrese ${campo.label.toLowerCase()}…`}
-                    value={valorActual}
-                    onChange={(e) => actualizarCampo(campo.clave, e.target.value)}
-                  />
-                )}
-              </div>
-            );
-          })}
+          )}
         </div>
 
-        {/* Sección para agregar campo o etiqueta personalizada extra */}
-        <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-          <h4 className="text-xs font-bold text-navy-950 uppercase">
-            + Agregar otra etiqueta o campo especial:
-          </h4>
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            <input
-              aria-label="Etiqueta"
-              className={`${controlClase} w-44 bg-white text-xs`}
-              placeholder="Ej. RECOMENDACION"
-              value={nuevaClave}
-              onChange={(e) => setNuevaClave(e.target.value)}
-            />
-            <input
-              aria-label="Valor corregido"
-              className={`${controlClase} flex-1 bg-white text-xs`}
-              placeholder="Texto o valor para esta etiqueta…"
-              value={nuevoValor}
-              onChange={(e) => setNuevoValor(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  agregarCampoPersonalizado();
-                }
-              }}
-            />
+        {consulta.isPending && (
+          <p className="py-8 text-center text-sm text-slate-600">Cargando los datos del formato…</p>
+        )}
+        {consulta.isError && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-900">
+            <span>{consulta.error.message}</span>
             <Button
+              onClick={() => void consulta.refetch()}
               tamano="sm"
-              variante="contorno"
-              onClick={agregarCampoPersonalizado}
               type="button"
-              disabled={!nuevaClave.trim()}
+              variante="contorno"
             >
-              <Plus size={14} />
-              Agregar
+              Reintentar
             </Button>
           </div>
-        </div>
+        )}
+        {campos?.length === 0 && (
+          <p className="py-8 text-center text-sm text-slate-600">
+            Este formato no tiene etiquetas: no hay datos que cambiar.
+          </p>
+        )}
 
-        {/* Botones de acción */}
-        <div className="flex items-center justify-end gap-2 border-t border-slate-200 pt-3">
-          <Button
-            tamano="sm"
-            variante="contorno"
-            onClick={() => {
-              setOverrides({});
-              setClavesPersonalizadas([]);
-              onCerrar();
-            }}
-            type="button"
-          >
+        {campos?.some((c) => c.destino === "DOCUMENTO") && (
+          <p className="text-xs text-slate-600">
+            Los campos con «Solo cambia en este documento» no modifican el expediente: la próxima
+            vez que genere el formato saldrán de nuevo con el dato del expediente.
+          </p>
+        )}
+
+        {grupos.map((g) => (
+          <fieldset className="space-y-2" key={g.titulo}>
+            <legend className="text-sm font-bold text-navy-950">{g.titulo}</legend>
+            {g.nota && <p className="text-xs text-slate-600">{g.nota}</p>}
+            <div className="grid gap-2 sm:grid-cols-2">
+              {g.campos.map((c) => (
+                <CampoFormato
+                  campo={c}
+                  escrito={escritos[c.clave]}
+                  grupo={g.titulo}
+                  key={c.clave}
+                  modificado={c.clave in cambios}
+                  onCambio={(v) => setEscritos((prev) => ({ ...prev, [c.clave]: v }))}
+                  onRestaurar={() => restaurar(c.clave)}
+                />
+              ))}
+            </div>
+          </fieldset>
+        ))}
+
+        <div className="sticky bottom-0 flex items-center justify-end gap-2 border-t border-slate-200 bg-white pt-3">
+          <Button onClick={cerrar} tamano="sm" type="button" variante="contorno">
             Cancelar
           </Button>
           <Button
-            disabled={generar.isPending}
-            tamano="sm"
-            variante="primario"
+            disabled={generar.isPending || !campos}
             onClick={() => void onGuardar()}
+            tamano="sm"
             type="button"
+            variante="primario"
           >
-            <RefreshCw size={14} className={generar.isPending ? "animate-spin" : ""} />
+            <RefreshCw className={generar.isPending ? "animate-spin" : ""} size={14} />
             {generar.isPending
-              ? "Regenerando documento…"
-              : cantidadModificados > 0
-                ? `Guardar y Regenerar (${cantidadModificados} cambios · v${formato.version + 1})`
-                : `Regenerar Formato (v${formato.version + 1})`}
+              ? "Generando documento…"
+              : cantidad > 0
+                ? `Guardar y generar (${cantidad} ${cantidad === 1 ? "cambio" : "cambios"} · v${formato.version + 1})`
+                : `Generar de nuevo (v${formato.version + 1})`}
           </Button>
         </div>
       </div>

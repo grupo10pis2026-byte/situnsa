@@ -10,16 +10,17 @@ import {
   CATALOGO_FORMATOS,
   esDeMesaDePartes,
   etapaEnExpediente,
-  nombreAgregado,
+  nombreElegido,
+  nombresElegidos,
   tipoFormatoCanonico,
   tipoParaNombre,
 } from "./catalogo-formatos.js";
 
 describe("catálogo de formatos gestionables", () => {
-  it("cubre 23 formatos de 1 tesista y 25 archivos de 2 tesistas en las etapas", () => {
+  it("cubre 26 formatos de 1 tesista y 29 archivos de 2 tesistas en las etapas", () => {
     const enEtapas = CATALOGO_FORMATOS.filter((f) => !esDeMesaDePartes(f));
-    expect(enEtapas.filter((f) => f.variante === 1)).toHaveLength(23);
-    expect(enEtapas.filter((f) => f.variante === 2)).toHaveLength(25);
+    expect(enEtapas.filter((f) => f.variante === 1)).toHaveLength(26);
+    expect(enEtapas.filter((f) => f.variante === 2)).toHaveLength(29);
   });
 
   it("cada formato de etapa tiene su plantilla base en disco y un nombre legible", () => {
@@ -29,6 +30,7 @@ describe("catálogo de formatos gestionables", () => {
       const ruta = rutaPlantillaBase(f.tipo, f.etapaBase ?? f.etapa, f.variante);
       expect(ruta && existsSync(ruta), `${f.variante}/${f.tipo}`).toBe(true);
       expect(f.nombre.length).toBeGreaterThan(3);
+      expect(f.nombre, `${f.variante}/${f.tipo}`).not.toBe(f.tipo);
     }
   });
 
@@ -121,7 +123,36 @@ describe("catálogo vigente (ajustes del área por etapa)", () => {
     });
     expect(vigente.some((f) => f.tipo === "AREA_VIEJO")).toBe(false);
     const conArchivados = aplicarAjustes(CATALOGO_FORMATOS, ajustes, { incluirArchivados: true });
-    expect(nombreAgregado(conArchivados, "AREA_VIEJO", 1)).toBe("Viejo");
+    expect(nombreElegido(conArchivados, "AREA_VIEJO", 1)).toBe("Viejo");
+  });
+
+  it("renombra un formato del sistema solo en su variante y recuerda el nombre original", () => {
+    const vigente = aplicarAjustes(CATALOGO_FORMATOS, [
+      ajuste({ tipo: "ANEXO_17", nombre: "Solicitud 2027" }),
+    ]);
+    const f = vigente.find((x) => x.tipo === "ANEXO_17" && x.variante === 1);
+    expect(f).toMatchObject({
+      nombre: "Solicitud 2027",
+      archivoBase: "Solicitud 2027.docx",
+      etapa: "E1",
+      agregado: false,
+    });
+    expect(f?.nombreOriginal).toBe(buscarFormato("ANEXO_17", 1)?.nombre);
+    // El documento generado usa el alias SOLICITUD_INSCRIPCION.
+    expect(nombreElegido(vigente, "SOLICITUD_INSCRIPCION", 1)).toBe("Solicitud 2027");
+    expect(nombreElegido(vigente, "ANEXO_17", 2)).toBeNull();
+    expect(nombresElegidos(vigente, 1)).toEqual({
+      ANEXO_17: "Solicitud 2027",
+      SOLICITUD_INSCRIPCION: "Solicitud 2027",
+    });
+  });
+
+  it("un documento que comparte plantilla con otro no hereda su nombre", () => {
+    const vigente = aplicarAjustes(CATALOGO_FORMATOS, [
+      ajuste({ tipo: "ANEXO_08", etapa: "E2", nombre: "Informe del asesor" }),
+    ]);
+    expect(nombreElegido(vigente, "ANEXO_08", 1)).toBe("Informe del asesor");
+    expect(nombreElegido(vigente, "ANEXO_18", 1)).toBeNull();
   });
 
   it("oculta un formato del sistema eliminado (solo en su variante) y lo lista como archivado", () => {

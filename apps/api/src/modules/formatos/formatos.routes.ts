@@ -24,11 +24,14 @@ import { OPCIONES_TS_REST } from "../../infra/http/manejador-errores.js";
 import { LocalStorageService } from "../../infra/storage/local-storage.service.js";
 import { requireAuth } from "../../middleware/require-auth.js";
 import { esDeMesaDePartes, type FormatoCatalogo } from "./catalogo-formatos.js";
+import { etiquetasDTO } from "./etiquetas-formato.js";
 import {
   buscarFormatoVigente,
   catalogoVigente,
+  etiquetasVigentes,
   listarFormatos,
   listarVersiones,
+  mayusculasPorFormato,
   tieneBase,
   versionDTO,
   versionPorId,
@@ -36,6 +39,7 @@ import {
 import { ActivarVersionFormatoUseCase } from "./use-cases/activar-version/activar-version.use-case.js";
 import { ActualizarFormatoUseCase } from "./use-cases/actualizar-formato/actualizar-formato.use-case.js";
 import { AgregarFormatoUseCase } from "./use-cases/agregar-formato/agregar-formato.use-case.js";
+import { ConfigurarEtiquetasUseCase } from "./use-cases/configurar-etiquetas/configurar-etiquetas.use-case.js";
 import { EditarFormatoUseCase } from "./use-cases/editar-formato/editar-formato.use-case.js";
 import { EliminarFormatoUseCase } from "./use-cases/eliminar-formato/eliminar-formato.use-case.js";
 import { ReactivarFormatoUseCase } from "./use-cases/reactivar-formato/reactivar-formato.use-case.js";
@@ -192,6 +196,34 @@ export function registerFormatosRoutes(app: FastifyInstance): void {
         versionBase: body.versionBase,
         nota: body.nota,
         aplicar: body.aplicar,
+        actor: request.actor ?? { id: "", dni: "desconocido" },
+      });
+      if (!r.ok) return respuestaErrorConConflicto(r.error);
+      return { status: 200 as const, body: r.value };
+    },
+    etiquetasFormato: async ({ params, request }) => {
+      const a = await autorizar(request.actor, PERMISO_VER);
+      if (!a.ok) return denegado(a);
+      const f = await buscarFormatoVigente(params.tipo, params.variante);
+      if (!f) {
+        return {
+          status: 404 as const,
+          body: errorEnvelope("NO_ENCONTRADO", "Formato no encontrado"),
+        };
+      }
+      const eleccion = (await mayusculasPorFormato(f.variante)).get(f.tipo) ?? {};
+      return {
+        status: 200 as const,
+        body: etiquetasDTO(f, await etiquetasVigentes(f), eleccion),
+      };
+    },
+    configurarEtiquetas: async ({ params, body, request }) => {
+      const a = await autorizar(request.actor, PERMISO_EDITAR);
+      if (!a.ok) return denegado(a);
+      const r = await new ConfigurarEtiquetasUseCase().execute({
+        tipo: params.tipo,
+        variante: params.variante,
+        etiquetas: body.etiquetas,
         actor: request.actor ?? { id: "", dni: "desconocido" },
       });
       if (!r.ok) return respuestaErrorConConflicto(r.error);

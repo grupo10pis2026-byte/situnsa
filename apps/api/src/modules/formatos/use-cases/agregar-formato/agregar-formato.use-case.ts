@@ -59,10 +59,17 @@ export class AgregarFormatoUseCase {
         new DomainError("VALIDACION_FALLIDA", "El nombre debe tener entre 3 y 120 caracteres"),
       );
     }
-    const validado = validarDocxFormato(input.nombreArchivo, input.bytes);
+    const validado = validarDocxFormato(input.nombreArchivo, input.bytes, etapa);
     if (!validado.ok) return validado;
     const analisis = validado.value;
-    const advertencias = advertenciasDeFormato(etapa, analisis.etiquetas, [], analisis.reparadas);
+    const advertencias = advertenciasDeFormato(
+      etapa,
+      analisis.etiquetas,
+      [],
+      analisis.reparadas,
+      analisis.apellidos,
+      analisis.autoridades,
+    );
 
     const uow = new DrizzleUnitOfWork(db);
     let rutaGuardada: string | null = null;

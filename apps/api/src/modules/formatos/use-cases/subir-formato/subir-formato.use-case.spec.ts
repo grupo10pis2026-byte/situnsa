@@ -1,5 +1,7 @@
+import PizZip from "pizzip";
 import { describe, expect, it, vi } from "vitest";
 import { buscarFormato } from "../../catalogo-formatos.js";
+import { etiquetasConocidas } from "../../etiquetas-formato.js";
 
 // Catálogo vigente sin DB: el catálogo del sistema sin ajustes del área.
 vi.mock("../../formatos.repository.js", async (original) => ({
@@ -12,7 +14,6 @@ vi.mock("../../formatos.repository.js", async (original) => ({
 const {
   advertenciasDeFormato,
   advertenciasPlantilla,
-  etiquetasConocidas,
   SubirFormatoUseCase,
   TAMANO_MAXIMO_FORMATO,
   validarDocxFormato,
@@ -54,6 +55,19 @@ describe("SubirFormatoUseCase", () => {
     expect(advertenciasDeFormato("E1", [], [], 0)[0]).toContain("no tiene etiquetas");
   });
 
+  it("avisa que agregó los apellidos, salvo en Mesa de Partes", () => {
+    const zip = new PizZip();
+    zip.file("word/document.xml", "<w:p><w:r><w:t>&lt;&lt;NOMBRES&gt;&gt;</w:t></w:r></w:p>");
+    const bytes = zip.generate({ type: "uint8array" });
+    const e1 = validarDocxFormato("x.docx", bytes, "E1");
+    if (!e1.ok) throw e1.error;
+    expect(e1.value.etiquetas).toEqual(["APELLIDOM", "APELLIDOP", "NOMBRES"]);
+    const { etiquetas, apellidos } = e1.value;
+    expect(advertenciasDeFormato("E1", etiquetas, [], 0, apellidos)[0]).toContain("<<APELLIDOP>>");
+    const mp = validarDocxFormato("x.docx", bytes, "MP");
+    expect(mp.ok ? mp.value.etiquetas : null).toEqual(["NOMBRES"]);
+  });
+
   it("rechaza formatos fuera del catálogo", async () => {
     const r = await new SubirFormatoUseCase().execute({
       tipo: "NO_EXISTE",
@@ -85,7 +99,7 @@ describe("SubirFormatoUseCase", () => {
   });
 
   it("valida el DOCX antes de tocar la base de datos", () => {
-    const r = validarDocxFormato("x.docx", new TextEncoder().encode("no es zip"));
+    const r = validarDocxFormato("x.docx", new TextEncoder().encode("no es zip"), "E1");
     expect(r.ok ? null : r.error.code).toBe("DOCUMENTO_INVALIDO");
   });
 });

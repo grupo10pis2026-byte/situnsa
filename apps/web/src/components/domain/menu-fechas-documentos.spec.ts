@@ -6,4 +6,12 @@ describe("MenuFechasDocumentos: cobertura de fechas documentales", () => {
     const mod = await import("./menu-fechas-documentos.js");
     expect(mod.MenuFechasDocumentos).toBeDefined();
   });
+
+  it("decreto y observaciones del plan guardan su propia fecha, no la de apertura", async () => {
+    const { FECHAS_DOCUMENTOS } = await import("./menu-fechas-documentos.js");
+    const claves = FECHAS_DOCUMENTOS.map((f) => f.clave);
+    expect(claves).toEqual(expect.arrayContaining(["fechaDecreto", "fechaObservacion"]));
+    expect(claves).not.toContain("fechaApertura");
+    expect(new Set(claves).size).toBe(claves.length);
+  });
 });

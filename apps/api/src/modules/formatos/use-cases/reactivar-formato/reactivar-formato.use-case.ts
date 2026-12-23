@@ -3,12 +3,14 @@ import { db, formatosCatalogo } from "@pis/db";
 import { DomainError, fail, ok, type Result } from "@pis/domain";
 import { and, eq, sql } from "drizzle-orm";
 import { DrizzleUnitOfWork } from "../../../../infra/db/unit-of-work.js";
+import { estaRenombrado } from "../../catalogo-formatos.js";
 import { catalogoVigente, formatoActual } from "../../formatos.repository.js";
 import { nombreNormalizado } from "../agregar-formato/agregar-formato.use-case.js";
 
 /**
  * Restaura un formato eliminado: vuelve a su etapa con la versión que tenía
- * activa. Un formato del sistema en su etapa original queda sin ajuste.
+ * activa. Un formato del sistema en su etapa y con su
+ * nombre original queda sin ajuste.
  */
 export class ReactivarFormatoUseCase {
   async execute(tipo: string, variante: number): Promise<Result<FormatoDTO, DomainError>> {
@@ -37,7 +39,7 @@ export class ReactivarFormatoUseCase {
         );
       }
       const clave = and(eq(formatosCatalogo.tipo, tipo), eq(formatosCatalogo.variante, variante));
-      if (!f.agregado && f.etapa === f.etapaBase) {
+      if (!f.agregado && f.etapa === f.etapaBase && !estaRenombrado(f)) {
         await tx.delete(formatosCatalogo).where(clave);
       } else {
         await tx

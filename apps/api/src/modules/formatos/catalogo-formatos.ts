@@ -14,7 +14,7 @@ import {
   FORMATOS_MESA_DE_PARTES,
   METADATA_DOCUMENTOS_2_TESISTAS_E2,
 } from "@pis/contracts";
-import { PLANTILLAS } from "@pis/domain";
+import { esPorParticipante, PLANTILLAS } from "@pis/domain";
 import { archivoBasePlantilla } from "../../infra/docx/render-docx.js";
 
 export type Variante = 1 | 2;
@@ -36,7 +36,10 @@ export interface FormatoCatalogo {
   readonly agregado: boolean;
   /** true = el área lo eliminó: no se genera ni se lista (se puede restaurar). */
   readonly archivado: boolean;
+  /** Nombre vigente (el original o el que eligió el área). */
   readonly nombre: string;
+  /** Nombre con el que viene del sistema; `null` en un formato agregado por el área. */
+  readonly nombreOriginal: string | null;
   readonly archivoBase: string;
   /** Requisito del wizard de Mesa de Partes que cubre (solo formatos `MP` del sistema). */
   readonly requisito: string | null;
@@ -70,12 +73,14 @@ const ALIAS: Readonly<Record<string, string>> = {
 export function tipoFormatoCanonico(tipo: string, variante: Variante): string {
   const t = ALIAS[tipo] ?? tipo;
   if (variante === 1) return t.replace(/_P[12]$/, "");
-  if (t === "ANEXO_01_DJ" || t === "ANEXO_02_DJ") return `${t}_P1`;
+  if (esPorParticipante(t)) return `${t}_P1`;
   return t;
 }
 
 function nombreDe(tipo: string): string {
-  const p = PLANTILLAS.find((x) => x.tipo === tipo);
+  // El Anexo 17 se genera como SOLICITUD_INSCRIPCION: sin el alias saldría su código.
+  const p =
+    PLANTILLAS.find((x) => x.tipo === tipo) ?? PLANTILLAS.find((x) => ALIAS[x.tipo] === tipo);
   if (p) return p.nombre;
   const base = PLANTILLAS.find((x) => x.tipo === tipo.replace(/_P[12]$/, ""));
   const n = tipo.match(/_P([12])$/)?.[1];
@@ -83,6 +88,7 @@ function nombreDe(tipo: string): string {
 }
 
 function entrada(tipo: string, variante: Variante, etapa: EtapaFormato): FormatoCatalogo {
+  const nombre = nombreDe(tipo);
   return {
     tipo,
     variante,
@@ -90,7 +96,8 @@ function entrada(tipo: string, variante: Variante, etapa: EtapaFormato): Formato
     etapaBase: etapa,
     agregado: false,
     archivado: false,
-    nombre: nombreDe(tipo),
+    nombre,
+    nombreOriginal: nombre,
     archivoBase: archivoBasePlantilla(tipo, variante) ?? `${tipo}.docx`,
     requisito: null,
   };
@@ -108,6 +115,7 @@ function entradaMesaDePartes(
     agregado: false,
     archivado: false,
     nombre: f.nombre,
+    nombreOriginal: f.nombre,
     archivoBase: archivoBasePlantilla(f.tipo, variante) ?? archivoDeNombre(f.nombre),
     requisito: f.requisito,
   };
@@ -151,7 +159,7 @@ export function archivoDeNombre(nombre: string): string {
 }
 
 /**
- * Catálogo vigente = formatos del sistema (con la etapa que eligió el área)
+ * Catálogo vigente = formatos del sistema (con la etapa y el nombre que eligió el área)
  * + formatos agregados por el área. Puro: los ajustes vienen de la DB.
  * `incluirArchivados` sirve para resolver nombres de documentos ya generados.
  */
@@ -170,10 +178,14 @@ export function aplicarAjustes(
       continue;
     }
     if (a.archivado && !opciones.incluirArchivados) continue;
+    const nombre = a.nombre?.trim() || f.nombre;
     lista.push({
       ...f,
       etapa: esEtapaFormato(a.etapa) ? a.etapa : f.etapa,
       archivado: a.archivado,
+      nombre,
+      // Con nombre propio, la plantilla también se descarga con ese nombre.
+      archivoBase: nombre === f.nombre ? f.archivoBase : archivoDeNombre(nombre),
     });
   }
   const enBase = new Set(base.map((f) => clave(f.tipo, f.variante)));
@@ -190,6 +202,7 @@ export function aplicarAjustes(
       agregado: true,
       archivado: a.archivado,
       nombre,
+      nombreOriginal: null,
       archivoBase: archivoDeNombre(nombre),
       requisito: null,
     });
@@ -225,14 +238,44 @@ export function etapaEnExpediente(
   return f.etapa;
 }
 
-/** Nombre de un formato agregado por el área (incluso archivado), o `null`. */
-export function nombreAgregado(
+/** true = el área cambió el nombre de un formato del sistema. */
+export function estaRenombrado(f: Pick<FormatoCatalogo, "nombre" | "nombreOriginal">): boolean {
+  return f.nombreOriginal !== null && f.nombre !== f.nombreOriginal;
+}
+
+/** Usan la plantilla de otro tipo, pero son otro documento: no heredan su nombre. */
+const DOCUMENTO_PROPIO: ReadonlySet<string> = new Set(["ANEXO_18", "ANEXO_33"]);
+
+/**
+ * Nombre que el área le dio al formato de `tipo`: el de un formato agregado
+ * (incluso archivado) o el de uno del sistema que renombró. `null` = se usa el
+ * nombre habitual del documento.
+ */
+export function nombreElegido(
   catalogo: readonly FormatoCatalogo[],
   tipo: string,
   variante: Variante,
 ): string | null {
-  const f = catalogo.find((x) => x.variante === variante && x.tipo === tipo && x.agregado);
-  return f?.nombre ?? null;
+  const buscado = DOCUMENTO_PROPIO.has(tipo) ? tipo : (ALIAS[tipo] ?? tipo);
+  const f = catalogo.find((x) => x.variante === variante && x.tipo === buscado);
+  return f && (f.agregado || estaRenombrado(f)) ? f.nombre : null;
+}
+
+/** Nombres elegidos por el área en la variante, por tipo documental (incluye los alias). */
+export function nombresElegidos(
+  catalogo: readonly FormatoCatalogo[],
+  variante: Variante,
+): Record<string, string> {
+  const tipos = [
+    ...catalogo.filter((f) => f.variante === variante).map((f) => f.tipo),
+    ...Object.keys(ALIAS),
+  ];
+  return Object.fromEntries(
+    tipos.flatMap((t) => {
+      const nombre = nombreElegido(catalogo, t, variante);
+      return nombre ? [[t, nombre]] : [];
+    }),
+  );
 }
 
 /** Prefijo de los tipos de formatos agregados: nunca choca con un tipo del sistema. */

@@ -1,20 +1,36 @@
 import { existsSync } from "node:fs";
 import type { FormatoDTO, FormatoVersionDTO } from "@pis/contracts";
-import { type DbExecutor, db, formatosCatalogo, plantillasFormato, usuarios } from "@pis/db";
-import { VERSION_PLANTILLAS } from "@pis/domain";
+import {
+  type DbExecutor,
+  db,
+  expedientes,
+  formatosCatalogo,
+  formatosEtiquetas,
+  plantillasFormato,
+  usuarios,
+} from "@pis/db";
+import { type MayusculasPorEtiqueta, VERSION_PLANTILLAS } from "@pis/domain";
 import { and, desc, eq } from "drizzle-orm";
+import {
+  analizarPlantillaDocx,
+  apellidosFaltantes,
+  completarNombres,
+  conAutoridadesSeparadas,
+  etiquetasDeDocx,
+} from "../../infra/docx/analizar-plantilla.js";
 import { obtenerPlantillaDocx, rutaPlantillaBase } from "../../infra/docx/render-docx.js";
 import { LocalStorageService } from "../../infra/storage/local-storage.service.js";
 import {
   aplicarAjustes,
   CATALOGO_FORMATOS,
   type FormatoCatalogo,
+  nombresElegidos,
   tipoFormatoCanonico,
   type Variante,
 } from "./catalogo-formatos.js";
 
 /**
- * Catálogo vigente: formatos del sistema con la etapa elegida por el área +
+ * Catálogo vigente: formatos del sistema con la etapa y el nombre elegidos por el área +
  * formatos agregados (los archivados solo con `incluirArchivados`).
  */
 export async function catalogoVigente(
@@ -43,6 +59,20 @@ export async function buscarFormatoVigente(
   return (
     (await catalogoVigente(ex)).find((f) => f.tipo === tipo && f.variante === variante) ?? null
   );
+}
+
+/** Nombres que el área eligió para los documentos del expediente, según su variante. */
+export async function nombresDeExpediente(
+  expedienteId: string,
+  ex: DbExecutor = db,
+): Promise<Record<string, string>> {
+  const [exp] = await ex
+    .select({ participante2Id: expedientes.participante2Id })
+    .from(expedientes)
+    .where(eq(expedientes.id, expedienteId))
+    .limit(1);
+  const catalogo = await catalogoVigente(ex, { incluirArchivados: true });
+  return nombresElegidos(catalogo, exp?.participante2Id ? 2 : 1);
 }
 
 export interface VersionRow {
@@ -160,6 +190,7 @@ export function formatoDTO(f: FormatoCatalogo, versiones: readonly VersionRow[])
     agregado: f.agregado,
     archivado: f.archivado,
     nombre: f.nombre,
+    nombreOriginal: f.nombreOriginal,
     archivoBase: f.archivoBase,
     origen: activa ? "PERSONALIZADO" : "BASE",
     versionActiva: activa ? versionDTO(activa) : null,
@@ -184,6 +215,33 @@ export async function formatoActual(
   const f = await buscarFormatoVigente(tipo, variante, ex);
   if (!f) return null;
   return formatoDTO(f, await listarVersiones(ex, { tipo, variante }));
+}
+
+/** Etiquetas de la plantilla vigente: las de la versión activa o las de la base. */
+export async function etiquetasVigentes(
+  f: FormatoCatalogo,
+  ex: DbExecutor = db,
+): Promise<string[]> {
+  const activa = (await listarVersiones(ex, f)).find((v) => v.activa);
+  if (activa) {
+    // Versiones subidas antes de separar los nombres: se completan igual que al generar.
+    if (f.etapa === "MP") return [...activa.etiquetas].sort();
+    return conAutoridadesSeparadas([...activa.etiquetas, ...apellidosFaltantes(activa.etiquetas)]);
+  }
+  const base = f.etapaBase ? obtenerPlantillaDocx(f.tipo, f.etapaBase, f.variante) : null;
+  return base ? etiquetasDeDocx(base) : [];
+}
+
+/** Mayúsculas elegidas por el área en los formatos de la variante, por tipo canónico. */
+export async function mayusculasPorFormato(
+  variante: number,
+  ex: DbExecutor = db,
+): Promise<Map<string, MayusculasPorEtiqueta>> {
+  const filas = await ex
+    .select({ tipo: formatosEtiquetas.tipo, mayusculas: formatosEtiquetas.mayusculas })
+    .from(formatosEtiquetas)
+    .where(eq(formatosEtiquetas.variante, variante));
+  return new Map(filas.map((f) => [f.tipo, f.mayusculas]));
 }
 
 export interface PlantillaResuelta {
@@ -222,7 +280,14 @@ export async function resolverPlantillaDocx(
   const activa = filas[0];
   if (activa) {
     const buffer = await storage.leer(activa.ruta);
-    if (buffer) return { buffer, versionPlantilla: `p${activa.version}` };
+    if (buffer) {
+      // Versiones antiguas con <<NOMBRES>> o <<PRESIDENTE>> a secas: una etiqueta por dato.
+      const analisis = analizarPlantillaDocx(buffer);
+      return {
+        buffer: analisis ? completarNombres(analisis).buffer : buffer,
+        versionPlantilla: `p${activa.version}`,
+      };
+    }
     console.error(
       `[resolverPlantillaDocx] Falta el archivo de ${canon} v${activa.version} (${activa.ruta}); se usa la base`,
     );

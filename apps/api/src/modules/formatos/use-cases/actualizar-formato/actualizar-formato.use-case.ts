@@ -17,9 +17,9 @@ export interface ActualizarFormatoInput {
 }
 
 /**
- * Mueve un formato (del sistema o agregado) a otra etapa de su variante y/o
- * renombra un formato agregado. Devolver un formato del sistema a su etapa
- * original borra el ajuste. Los documentos ya generados no se tocan: el
+ * Renombra un formato (del sistema o agregado) y/o lo mueve a otra etapa de su
+ * variante. Un formato del sistema con su etapa y su nombre originales queda
+ * sin ajuste. El tipo no cambia: versiones, etiquetas y reglas se conservan. Los documentos ya generados no se tocan: el
  * expediente los muestra en la etapa vigente. Mesa de Partes es una categoría
  * aparte (formatos en blanco del postulante): nada entra ni sale de ella.
  */
@@ -50,14 +50,6 @@ export class ActualizarFormatoUseCase {
       );
       const f = await buscarFormatoVigente(input.tipo, input.variante, tx);
       if (!f) return fail(new DomainError("NO_ENCONTRADO", "Formato no encontrado"));
-      if (nombre && !f.agregado) {
-        return fail(
-          new DomainError(
-            "VALIDACION_FALLIDA",
-            "Los formatos del sistema conservan su nombre; solo se renombran los agregados por el área",
-          ),
-        );
-      }
       if (nombre) {
         const buscado = nombreNormalizado(nombre.data);
         const repetido = (await catalogoVigente(tx)).find(
@@ -86,26 +78,30 @@ export class ActualizarFormatoUseCase {
         eq(formatosCatalogo.tipo, f.tipo),
         eq(formatosCatalogo.variante, f.variante),
       );
+      const nombreNuevo = nombre ? nombre.data : f.nombre;
       if (f.agregado) {
         await tx
           .update(formatosCatalogo)
-          .set({ etapa, ...(nombre ? { nombre: nombre.data } : {}), updatedAt: new Date() })
+          .set({ etapa, nombre: nombreNuevo, updatedAt: new Date() })
           .where(clave);
-      } else if (etapa === f.etapaBase) {
+      } else if (etapa === f.etapaBase && nombreNuevo === f.nombreOriginal) {
         await tx.delete(formatosCatalogo).where(clave);
       } else {
+        // `null` = nombre original: si cambia en una versión futura, se sigue viendo el vigente.
+        const nombrePropio = nombreNuevo === f.nombreOriginal ? null : nombreNuevo;
         await tx
           .insert(formatosCatalogo)
           .values({
             tipo: f.tipo,
             variante: f.variante,
             etapa,
+            nombre: nombrePropio,
             agregado: false,
             creadoPor: input.actor.id || null,
           })
           .onConflictDoUpdate({
             target: [formatosCatalogo.tipo, formatosCatalogo.variante],
-            set: { etapa, updatedAt: new Date() },
+            set: { etapa, nombre: nombrePropio, updatedAt: new Date() },
           });
       }
       const dto = await formatoActual(f.tipo, f.variante, tx);

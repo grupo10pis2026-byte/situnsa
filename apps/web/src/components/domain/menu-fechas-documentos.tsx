@@ -17,16 +17,16 @@ interface DefinicionFechaDoc {
   tipoControl?: "fecha" | "hora";
 }
 
-const FECHAS_DOCUMENTOS: DefinicionFechaDoc[] = [
+export const FECHAS_DOCUMENTOS: DefinicionFechaDoc[] = [
   // Etapa 01
   {
-    clave: "fechaApertura",
+    clave: "fechaDecreto",
     label: "Fecha de Decreto de Aprobación",
     documento: "Decreto de Aprobación de Plan (Anexo 05)",
     etapa: "E1",
   },
   {
-    clave: "fechaPresentacion",
+    clave: "fechaObservacion",
     label: "Fecha de Observaciones del Plan",
     documento: "Dictamen de Observaciones de Plan (Anexo 06)",
     etapa: "E1",

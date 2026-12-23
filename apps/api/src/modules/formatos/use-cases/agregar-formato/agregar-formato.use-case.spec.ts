@@ -39,7 +39,7 @@ const entrada = {
   bytes: new Uint8Array([1]),
   actor,
 };
-const analisis = { buffer: Buffer.from("x"), etiquetas: ["NOMBRES"], reparadas: 0 };
+const analisis = { buffer: Buffer.from("x"), etiquetas: ["NOMBRES"], reparadas: 0, apellidos: [] };
 const { ok } = await import("@pis/domain");
 
 function uc() {

@@ -48,6 +48,11 @@ export const NOMBRES_LISTADO_OFICIAL: Record<string, string> = {
   ANEXO_02_DJ_P1: "Anexo 2 DJ no antecedentes — Participante 01",
   ANEXO_02_DJ_P2: "Anexo 2 DJ no antecedentes — Participante 02",
   ANEXO_32_VERACIDAD: "Declaración Jurada autenticidad — Anexo 32 (Alumno)",
+  DJ_DATOS_PERSONALES: "DJ de veracidad de datos personales — Grados y Títulos (Alumno)",
+  DJ_DATOS_PERSONALES_P1: "DJ de datos personales — Participante 01",
+  DJ_DATOS_PERSONALES_P2: "DJ de datos personales — Participante 02",
+  ACTA_LEVANTAMIENTO: "Acta de levantamiento de observaciones (Jurado)",
+  CONSTANCIA_TRAMITE: "Constancia interna de expediente en trámite (Unidad)",
   AUTORIZACION_IMPRESION: "Autorización de impresión de tesis",
   AUTORIZACION_PUBLICACION: "Autorización de publicación de tesis",
   CARATULA_FINAL: "Carátula oficial de tesis final",
@@ -60,6 +65,8 @@ export const NOMBRES_LISTADO_OFICIAL: Record<string, string> = {
   OFICIO_UGI_REPOSITORIO: "Oficio formal a UGI para repositorio institucional",
   RESOLUCION_DECANAL: "Nombramiento de jurado — Resolución Decanal (Unidad)",
   INFORME_SECRETARIA: "Aprobación de Consejo y emisión diploma (Informe Secretaría)",
+  INFORME_SA_TESIS: "Informe de Secretaría Académica a la Comisión — Tesis",
+  INFORME_SA_TRABAJO_ACADEMICO: "Informe de Secretaría Académica a la Comisión — Trabajo Académico",
 };
 
 /** Extrae y unifica los campos pendientes de la plantilla y del documento */
@@ -103,7 +110,12 @@ export function requiereFirma(tipo: string): boolean {
     "ANEXO_02_DJ_P1",
     "ANEXO_02_DJ_P2",
     "ANEXO_32_VERACIDAD",
+    "DJ_DATOS_PERSONALES",
+    "DJ_DATOS_PERSONALES_P1",
+    "DJ_DATOS_PERSONALES_P2",
     "ACTA_CONFORMIDAD",
+    "ACTA_LEVANTAMIENTO",
+    "CONSTANCIA_TRAMITE",
     "ACTA_DICTAMEN",
     "ACTA_SUSTENTACION",
     "ANEXO_08",

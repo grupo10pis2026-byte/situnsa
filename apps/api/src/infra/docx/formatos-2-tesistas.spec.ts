@@ -5,19 +5,19 @@ import {
   TOTAL_DOCUMENTOS_2_TESISTAS,
   verificarCompletitud2Tesistas,
 } from "@pis/contracts";
-import { resolverNombreArchivoDescarga } from "@pis/domain";
+import { esPorParticipante, resolverNombreArchivoDescarga } from "@pis/domain";
 import { describe, expect, it } from "vitest";
 import { obtenerPlantillaDocx, procesarDocxBuffer } from "./render-docx.js";
 
 describe("Verificación de Formatos para 2 Tesistas (Agente 2)", () => {
-  it("cumple el conteo canónico de contratos (6 en E1, 17 tipos en E2 y 4 individuales)", () => {
+  it("cumple el conteo canónico de contratos (6 en E1, 20 tipos en E2 y 6 individuales)", () => {
     expect(DOCUMENTOS_2_TESISTAS_ETAPA_01).toHaveLength(6);
-    expect(DOCUMENTOS_2_TESISTAS_ETAPA_02).toHaveLength(17);
-    expect(DOCUMENTOS_INDIVIDUALES_2_TESISTAS).toHaveLength(4);
+    expect(DOCUMENTOS_2_TESISTAS_ETAPA_02).toHaveLength(20);
+    expect(DOCUMENTOS_INDIVIDUALES_2_TESISTAS).toHaveLength(6);
     expect(TOTAL_DOCUMENTOS_2_TESISTAS.ETAPA_01).toBe(6);
-    expect(TOTAL_DOCUMENTOS_2_TESISTAS.ETAPA_02_TIPOS).toBe(17);
-    expect(TOTAL_DOCUMENTOS_2_TESISTAS.ETAPA_02_ARCHIVOS).toBe(19);
-    expect(TOTAL_DOCUMENTOS_2_TESISTAS.TOTAL_ARCHIVOS).toBe(25);
+    expect(TOTAL_DOCUMENTOS_2_TESISTAS.ETAPA_02_TIPOS).toBe(20);
+    expect(TOTAL_DOCUMENTOS_2_TESISTAS.ETAPA_02_ARCHIVOS).toBe(23);
+    expect(TOTAL_DOCUMENTOS_2_TESISTAS.TOTAL_ARCHIVOS).toBe(29);
   });
 
   it("resuelve físicamente todas las 6 plantillas de Etapa 01 para 2 tesistas", () => {
@@ -44,10 +44,8 @@ describe("Verificación de Formatos para 2 Tesistas (Agente 2)", () => {
     }
   });
 
-  it("resuelve físicamente los 15 tipos globales y las plantillas saneadas de Etapa 02 para 2 tesistas", () => {
-    const tiposGlobales = DOCUMENTOS_2_TESISTAS_ETAPA_02.filter(
-      (t) => t !== "ANEXO_01_DJ" && t !== "ANEXO_02_DJ",
-    );
+  it("resuelve físicamente los 17 tipos globales y las plantillas saneadas de Etapa 02 para 2 tesistas", () => {
+    const tiposGlobales = DOCUMENTOS_2_TESISTAS_ETAPA_02.filter((t) => !esPorParticipante(t));
 
     for (const tipo of tiposGlobales) {
       const buffer = obtenerPlantillaDocx(tipo, "E2", 2);
@@ -72,7 +70,7 @@ describe("Verificación de Formatos para 2 Tesistas (Agente 2)", () => {
     }
   });
 
-  it("resuelve físicamente y genera los 4 documentos individuales por participante en Etapa 02", () => {
+  it("resuelve físicamente y genera los 6 documentos individuales por participante en Etapa 02", () => {
     for (const tipo of DOCUMENTOS_INDIVIDUALES_2_TESISTAS) {
       const buffer = obtenerPlantillaDocx(tipo, "E2", 2);
       expect(buffer, `Plantilla individual ${tipo} debe existir físicamente`).not.toBeNull();
@@ -111,20 +109,24 @@ describe("Verificación de Formatos para 2 Tesistas (Agente 2)", () => {
     // E2 completo con claves de tipos lógicos
     const resE2Logico = verificarCompletitud2Tesistas("E2", [...DOCUMENTOS_2_TESISTAS_ETAPA_02]);
     expect(resE2Logico.completo).toBe(true);
-    expect(resE2Logico.totalTiposEsperado).toBe(17);
+    expect(resE2Logico.totalTiposEsperado).toBe(20);
     expect(resE2Logico.faltantes).toHaveLength(0);
 
     // E2 completo con claves individuales desglosadas por participante
-    const tiposGlobales = DOCUMENTOS_2_TESISTAS_ETAPA_02.filter(
-      (t) => t !== "ANEXO_01_DJ" && t !== "ANEXO_02_DJ",
-    );
+    const tiposGlobales = DOCUMENTOS_2_TESISTAS_ETAPA_02.filter((t) => !esPorParticipante(t));
     const conjuntoConParticipantes = [...tiposGlobales, ...DOCUMENTOS_INDIVIDUALES_2_TESISTAS];
     const resE2Part = verificarCompletitud2Tesistas("E2", conjuntoConParticipantes);
     expect(resE2Part.completo).toBe(true);
     expect(resE2Part.faltantes).toHaveLength(0);
 
     // E2 incompleto si falta el participante 2 en Anexo 01
-    const conjuntoSinP2 = [...tiposGlobales, "ANEXO_01_DJ_P1", "ANEXO_02_DJ_P1", "ANEXO_02_DJ_P2"];
+    const conjuntoSinP2 = [
+      ...tiposGlobales,
+      "ANEXO_01_DJ_P1",
+      "ANEXO_02_DJ_P1",
+      "ANEXO_02_DJ_P2",
+      "DJ_DATOS_PERSONALES",
+    ];
     const resE2SinP2 = verificarCompletitud2Tesistas("E2", conjuntoSinP2);
     expect(resE2SinP2.completo).toBe(false);
     expect(resE2SinP2.faltantes).toContain("ANEXO_01_DJ");

@@ -33,7 +33,15 @@ vi.mock("../../../../infra/db/unit-of-work.js", () => ({
 const { ActualizarFormatoUseCase } = await import("./actualizar-formato.use-case.js");
 
 const actor = { id: "u1", dni: "00000000" };
-const delSistema = { tipo: "ANEXO_27", variante: 2, etapa: "E2", etapaBase: "E2", agregado: false };
+const delSistema = {
+  tipo: "ANEXO_27",
+  variante: 2,
+  etapa: "E2",
+  etapaBase: "E2",
+  agregado: false,
+  nombre: "Anexo 27",
+  nombreOriginal: "Anexo 27",
+};
 const agregado = {
   tipo: "AREA_X",
   variante: 1,
@@ -41,6 +49,7 @@ const agregado = {
   etapaBase: null,
   agregado: true,
   nombre: "X",
+  nombreOriginal: null,
 };
 
 describe("ActualizarFormatoUseCase", () => {
@@ -114,16 +123,55 @@ describe("ActualizarFormatoUseCase", () => {
     expect(tx.insert).not.toHaveBeenCalled();
   });
 
-  it("no renombra formatos del sistema", async () => {
+  it("renombra un formato del sistema sin tocar su etapa", async () => {
     repo.buscarFormatoVigente.mockResolvedValue(delSistema);
     const r = await new ActualizarFormatoUseCase().execute({
       tipo: "ANEXO_27",
       variante: 2,
-      nombre: "Otro nombre",
+      nombre: "  Solicitud de título  ",
       actor,
     });
-    expect(r.ok ? null : r.error.code).toBe("VALIDACION_FALLIDA");
-    expect(tx.update).not.toHaveBeenCalled();
+    expect(r.ok).toBe(true);
+    expect(tx.values).toHaveBeenCalledWith(
+      expect.objectContaining({ etapa: "E2", nombre: "Solicitud de título", agregado: false }),
+    );
+    expect(tx.delete).not.toHaveBeenCalled();
+  });
+
+  it("volver al nombre original borra el ajuste, salvo que siga en otra etapa", async () => {
+    const renombrado = { ...delSistema, nombre: "Solicitud de título" };
+    repo.buscarFormatoVigente.mockResolvedValue(renombrado);
+    await new ActualizarFormatoUseCase().execute({
+      tipo: "ANEXO_27",
+      variante: 2,
+      nombre: "Anexo 27",
+      actor,
+    });
+    expect(tx.delete).toHaveBeenCalledTimes(1);
+
+    repo.buscarFormatoVigente.mockResolvedValue({ ...renombrado, etapa: "E1" });
+    await new ActualizarFormatoUseCase().execute({
+      tipo: "ANEXO_27",
+      variante: 2,
+      nombre: "Anexo 27",
+      actor,
+    });
+    expect(tx.delete).toHaveBeenCalledTimes(1);
+    expect(tx.values).toHaveBeenCalledWith(expect.objectContaining({ etapa: "E1", nombre: null }));
+  });
+
+  it("devolver a su etapa un formato renombrado conserva el nombre", async () => {
+    repo.buscarFormatoVigente.mockResolvedValue({ ...delSistema, etapa: "E1", nombre: "Otro" });
+    await new ActualizarFormatoUseCase().execute({
+      tipo: "ANEXO_27",
+      variante: 2,
+      etapa: "E2",
+      actor,
+    });
+    expect(tx.delete).not.toHaveBeenCalled();
+    expect(tx.values).toHaveBeenCalledWith(
+      expect.objectContaining({ etapa: "E2", nombre: "Otro" }),
+    );
   });
 
   it("mueve y renombra un formato agregado, sin repetir nombres", async () => {

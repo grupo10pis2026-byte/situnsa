@@ -34,6 +34,7 @@ const sistema = {
   agregado: false,
   archivado: true,
   nombre: "Anexo 27",
+  nombreOriginal: "Anexo 27",
 };
 
 describe("ReactivarFormatoUseCase", () => {
@@ -53,9 +54,24 @@ describe("ReactivarFormatoUseCase", () => {
     expect(tx.update).not.toHaveBeenCalled();
   });
 
+  it("un formato del sistema renombrado conserva su nombre al restaurarlo", async () => {
+    repo.catalogoVigente.mockResolvedValue([{ ...sistema, nombre: "Solicitud de título" }]);
+    const r = await new ReactivarFormatoUseCase().execute("ANEXO_27", 2);
+    expect(r.ok).toBe(true);
+    expect(tx.delete).not.toHaveBeenCalled();
+    expect(tx.set).toHaveBeenCalledWith(expect.objectContaining({ archivado: false }));
+  });
+
   it("un formato agregado vuelve a su etapa", async () => {
     repo.catalogoVigente.mockResolvedValue([
-      { ...sistema, tipo: "AREA_X", agregado: true, etapaBase: null, etapa: "E1" },
+      {
+        ...sistema,
+        tipo: "AREA_X",
+        agregado: true,
+        nombreOriginal: null,
+        etapaBase: null,
+        etapa: "E1",
+      },
     ]);
     const r = await new ReactivarFormatoUseCase().execute("AREA_X", 2);
     expect(r.ok).toBe(true);

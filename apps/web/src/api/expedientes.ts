@@ -1,5 +1,7 @@
 import {
   type ActualizarDatosInput,
+  type CamposDocumentoDTO,
+  CamposDocumentoDTOSchema,
   type DocumentoRevisionDTO,
   DocumentoRevisionDTOSchema,
   type ExpedienteDetalleDTO,
@@ -231,6 +233,29 @@ export interface FormatoGenerado {
   nombre: string;
   version: number;
   pendientes: string[];
+}
+
+/** GET /api/expedientes/:id/documentos/campos: etiquetas del formato con su valor actual. */
+export function useCamposDocumento(
+  id: string,
+  etapa: "E1" | "E2" | "E6",
+  tipo: string | undefined,
+) {
+  return useQuery({
+    // Bajo la clave del expediente: se refresca al guardar datos o generar.
+    queryKey: [...expedienteKey(id), "campos", etapa, tipo ?? ""],
+    enabled: !!tipo,
+    // El formulario no debe cambiar de valores mientras se edita.
+    refetchOnWindowFocus: false,
+    queryFn: async (): Promise<CamposDocumentoDTO> => {
+      const consulta = new URLSearchParams({ etapa, tipo: tipo ?? "" });
+      const res = await apiFetch(
+        `${apiBaseUrl}/api/expedientes/${id}/documentos/campos?${consulta}`,
+      );
+      if (!res.ok) throw await errorDeRespuesta(res, "No se pudieron cargar los datos del formato");
+      return CamposDocumentoDTOSchema.parse(await res.json());
+    },
+  });
 }
 
 /** "INSERTAR DATOS EN DOCUMENTOS": genera o regenera los formatos PDF de la etapa con soporte para overrides. */

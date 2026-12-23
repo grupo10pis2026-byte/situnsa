@@ -1,14 +1,17 @@
 import type { SubirFormatoResultadoDTO } from "@pis/contracts";
 import { type DbExecutor, db, plantillasFormato } from "@pis/db";
-import { construirDatosDocumento, DomainError, fail, ok, type Result } from "@pis/domain";
+import { DomainError, datoDeAutoridad, fail, ok, type Result } from "@pis/domain";
 import { and, eq, max, sql } from "drizzle-orm";
 import { DrizzleUnitOfWork } from "../../../../infra/db/unit-of-work.js";
 import {
   analizarPlantillaDocx,
+  completarNombres,
   etiquetasDeDocx,
+  type PlantillaCompleta,
 } from "../../../../infra/docx/analizar-plantilla.js";
 import { obtenerPlantillaDocx } from "../../../../infra/docx/render-docx.js";
 import { LocalStorageService } from "../../../../infra/storage/local-storage.service.js";
+import { etiquetasConocidas } from "../../etiquetas-formato.js";
 import {
   buscarFormatoVigente,
   formatoActual,
@@ -34,33 +37,6 @@ export interface SubirFormatoInput {
 /** 10 MB: las plantillas institucionales pesan < 1 MB (logos incluidos). */
 export const TAMANO_MAXIMO_FORMATO = 10 * 1024 * 1024;
 
-/** Etiquetas que el sistema sabe rellenar (las demás quedan resaltadas como pendientes). */
-let conocidas: Set<string> | null = null;
-export function etiquetasConocidas(): Set<string> {
-  if (conocidas) return conocidas;
-  const persona = { nombres: "X", apellidos: "X", dni: "0", cui: null, grado: null };
-  const claves = Object.keys(
-    construirDatosDocumento(
-      {
-        codigo: "SET000",
-        titulo: "X",
-        programa: "X",
-        modalidad: "TESIS",
-        participante1: persona,
-        participante2: persona,
-        asesor: persona,
-        datosAdmin: {},
-        sustentacion: { fecha: "2026-01-01", hora: "10:00", lugar: "X", actaVeredicto: null },
-        jurado: [],
-        validaciones: { similitud: null, urlRepositorio: null },
-      },
-      new Date(),
-    ),
-  );
-  conocidas = new Set([...claves.map((k) => k.toUpperCase()), "COASESOR", "CO ASESOR"]);
-  return conocidas;
-}
-
 /**
  * Advertencias (no bloquean): etiquetas que el sistema no rellena y
  * etiquetas de la plantilla base que la nueva versión ya no usa.
@@ -82,7 +58,13 @@ export function advertenciasPlantilla(
     );
   }
   const nuevas = new Set(etiquetas);
-  const omitidas = etiquetasBase.filter((e) => !nuevas.has(e));
+  // Una autoridad con <<ASESOR>> a secas sale completa: no se pierde ningún dato.
+  const persona = (e: string) =>
+    (datoDeAutoridad(e)?.autoridad ?? e).replace("CO ASESOR", "COASESOR");
+  const personas = new Set(etiquetas.map(persona));
+  const omitidas = etiquetasBase.filter(
+    (e) => !nuevas.has(e) && !(datoDeAutoridad(e) && personas.has(persona(e))),
+  );
   if (omitidas.length > 0) {
     avisos.push(
       `Etiquetas de la plantilla base que esta versión ya no usa: ${omitidas.map((e) => `<<${e}>>`).join(", ")}.`,
@@ -120,19 +102,36 @@ export function advertenciasDeFormato(
   etiquetas: readonly string[],
   etiquetasBase: readonly string[],
   reparadas: number,
+  apellidos: readonly string[] = [],
+  autoridades: readonly string[] = [],
 ): string[] {
-  return etapa === "MP"
-    ? advertenciasMesaDePartes(etiquetas, reparadas)
-    : advertenciasPlantilla(etiquetas, etiquetasConocidas(), etiquetasBase, reparadas);
+  if (etapa === "MP") return advertenciasMesaDePartes(etiquetas, reparadas);
+  const avisos = advertenciasPlantilla(etiquetas, etiquetasConocidas(), etiquetasBase, reparadas);
+  if (apellidos.length > 0) {
+    avisos.push(
+      `La plantilla solo decía <<NOMBRES>>: se agregaron a continuación las etiquetas de apellido ${apellidos.map((e) => `<<${e}>>`).join(", ")}.`,
+    );
+  }
+  if (autoridades.length > 0) {
+    avisos.push(
+      `Se separaron en grado, nombres y apellidos las etiquetas ${autoridades.map((e) => `<<${e}>>`).join(", ")}.`,
+    );
+  }
+  return avisos;
 }
 
-/** DOCX ya validado y con sus etiquetas reparadas (`analizarPlantillaDocx`). */
-export type AnalisisFormato = NonNullable<ReturnType<typeof analizarPlantillaDocx>>;
+/** DOCX ya validado, con sus etiquetas reparadas y los nombres con una etiqueta por dato. */
+export type AnalisisFormato = PlantillaCompleta;
 
-/** Valida extensión, tamaño y estructura del DOCX subido (no toca la DB). */
+/**
+ * Valida extensión, tamaño y estructura del DOCX subido (no toca la DB). Si solo
+ * dice <<NOMBRES>> o <<PRESIDENTE>> escribe una etiqueta por dato, salvo en Mesa de Partes
+ * (se entrega en blanco, sin modificar).
+ */
 export function validarDocxFormato(
   nombreArchivo: string,
   bytes: Uint8Array,
+  etapa: string,
 ): Result<AnalisisFormato, DomainError> {
   if (!nombreArchivo.toLowerCase().endsWith(".docx")) {
     return fail(
@@ -148,7 +147,9 @@ export function validarDocxFormato(
       new DomainError("DOCUMENTO_INVALIDO", "El archivo no es un documento Word (.docx) válido"),
     );
   }
-  return ok(analisis);
+  return ok(
+    etapa === "MP" ? { ...analisis, apellidos: [], autoridades: [] } : completarNombres(analisis),
+  );
 }
 
 /**
@@ -238,7 +239,7 @@ export class SubirFormatoUseCase {
   async execute(input: SubirFormatoInput): Promise<Result<SubirFormatoResultadoDTO, DomainError>> {
     const formato = await buscarFormatoVigente(input.tipo, input.variante);
     if (!formato) return fail(new DomainError("NO_ENCONTRADO", "Formato no encontrado"));
-    const validado = validarDocxFormato(input.nombreArchivo, input.bytes);
+    const validado = validarDocxFormato(input.nombreArchivo, input.bytes, formato.etapa);
     if (!validado.ok) return validado;
     const analisis = validado.value;
     const base = formato.etapaBase
@@ -249,6 +250,8 @@ export class SubirFormatoUseCase {
       analisis.etiquetas,
       base ? etiquetasDeDocx(base) : [],
       analisis.reparadas,
+      analisis.apellidos,
+      analisis.autoridades,
     );
 
     const uow = new DrizzleUnitOfWork(db);

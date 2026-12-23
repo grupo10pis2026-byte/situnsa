@@ -1,31 +1,13 @@
+import { db, documentos, documentosGenerados, expedientes, usuarios } from "@pis/db";
 import {
-  db,
-  documentos,
-  documentosGenerados,
-  expedientes,
-  jurados,
-  juradosExpediente,
-  sustentaciones,
-  usuarios,
-  validacionesInstitucionales,
-} from "@pis/db";
-import {
-  construirDatosDocumento,
+  aplicarMayusculas,
   type DocumentoRenderizado,
   DomainError,
   type EtapaPlantilla,
-  type ExpedienteDocumento,
   esDocumentoTesista,
-  esEtiquetaFecha,
-  esEtiquetaHora,
   fail,
-  fechaIso,
-  fechaLarga,
-  formatoAutoridad,
-  horaLimpia,
+  mayusculasDeFormato,
   ok,
-  PLANTILLAS,
-  type PlantillaDocumento,
   type Result,
   renderizarPlantilla,
   resolverNombreArchivo,
@@ -34,27 +16,33 @@ import {
 } from "@pis/domain";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { DrizzleUnitOfWork } from "../../../../infra/db/unit-of-work.js";
+import { etiquetasDeDocx } from "../../../../infra/docx/analizar-plantilla.js";
 import { convertirDocxAPdf } from "../../../../infra/docx/docx-to-pdf.js";
 import { procesarDocxBuffer } from "../../../../infra/docx/render-docx.js";
 import { type MetaPdf, renderizarPdf } from "../../../../infra/pdf/render-documento.js";
 import type { AlmacenamientoPort } from "../../../../infra/storage/almacenamiento.port.js";
 import { LocalStorageService } from "../../../../infra/storage/local-storage.service.js";
 import { appendAuditoria } from "../../../expedientes/expedientes.auditoria.js";
-import { type DetalleRow, getDetalleById } from "../../../expedientes/expedientes.repository.js";
+import { archivoDeNombre, tipoFormatoCanonico } from "../../../formatos/catalogo-formatos.js";
 import {
-  archivoDeNombre,
-  type EtapaExpediente,
-  esDeMesaDePartes,
-  type FormatoCatalogo,
-  tipoFormatoCanonico,
-  type Variante,
-} from "../../../formatos/catalogo-formatos.js";
-import { catalogoVigente, resolverPlantillaDocx } from "../../../formatos/formatos.repository.js";
+  mayusculasPorFormato,
+  resolverPlantillaDocx,
+} from "../../../formatos/formatos.repository.js";
 import { tiposVinculados } from "../../../numeracion/numeracion.repository.js";
+import {
+  autoridadesCompletas,
+  cambiosAGuardar,
+  datosDelFormato,
+  descartarOverridesNumeracion,
+  normalizarOverrides,
+  prepararGeneracion,
+} from "../../preparar-generacion.js";
 
 export interface Actor {
   id: string;
   dni: string;
+  /** Único que cambia los datos personales de los participantes. */
+  esAdmin?: boolean;
 }
 
 export interface FormatoGenerado {
@@ -63,224 +51,6 @@ export interface FormatoGenerado {
   nombre: string;
   version: number;
   pendientes: string[];
-}
-
-/** Detalle del expediente → datos de etiquetas (separado para pruebas). */
-export function expedienteParaDocumentos(
-  d: DetalleRow,
-  sustentacion: NonNullable<ExpedienteDocumento["sustentacion"]> | null,
-  extras: Pick<ExpedienteDocumento, "jurado" | "validaciones"> = {},
-): ExpedienteDocumento {
-  const persona = (p: DetalleRow["participante1"]) =>
-    p
-      ? {
-          nombres: p.nombres,
-          apellidos: p.apellidos,
-          dni: p.dni,
-          cui: p.cui,
-          grado: p.grado,
-          email: p.email,
-          telefono: p.telefono,
-          direccion: p.direccion,
-          ciudad: p.ciudad,
-          nacionalidad: p.nacionalidad,
-        }
-      : null;
-  return {
-    codigo: d.codigo,
-    titulo: d.titulo,
-    programa: d.programa,
-    modalidad: d.modalidad,
-    participante1: persona(d.participante1),
-    participante2: persona(d.participante2),
-    asesor: persona(d.asesor),
-    datosAdmin: d.datosAdmin,
-    sustentacion,
-    ...extras,
-  };
-}
-
-/** Etiquetas del modal que fijarían el N° de oficio circular / decreto. */
-const CLAVES_NUMERACION = {
-  OFICIO: new Set(["OFICIO", "N° OFICIO", "N°_OFICIO", "NRO_OFICIO"]),
-  DECRETO: new Set(["DECRETO", "N° DECRETO", "N°_DECRETO", "NRO_DECRETO"]),
-} as const;
-
-/**
- * Con vínculo en el registro de oficios y decretos, el número sale del
- * registro: se descartan los overrides del modal que intenten cambiarlo.
- */
-export function descartarOverridesNumeracion(
-  overrides: Record<string, string>,
-  vinculados: ReadonlySet<string>,
-): Record<string, string> {
-  if (vinculados.size === 0) return overrides;
-  const salida: Record<string, string> = {};
-  for (const [k, v] of Object.entries(overrides)) {
-    const clave = k.trim().toUpperCase().replace(/\s+/g, " ");
-    const bloqueada = (["OFICIO", "DECRETO"] as const).some(
-      (t) => vinculados.has(t) && CLAVES_NUMERACION[t].has(clave),
-    );
-    if (!bloqueada) salida[k] = v;
-  }
-  return salida;
-}
-
-/**
- * Formato a generar: una plantilla del sistema (con texto para el PDF) o un
- * formato agregado por el área (solo DOCX; el PDF sale de convertirlo).
- */
-export interface ItemGeneracion {
-  readonly tipo: string;
-  readonly nombre: string;
-  /** Etapa en la que se agrupa y guarda (la vigente en «Gestión de formatos»). */
-  readonly etapa: EtapaPlantilla;
-  /** Etapa de la plantilla base del repositorio (ubica el archivo DOCX). */
-  readonly etapaBase: EtapaPlantilla;
-  readonly plantilla: PlantillaDocumento | null;
-}
-
-/**
- * Formatos que «Insertar datos en documentos» genera en `etapa` para la
- * variante: plantillas del sistema en su etapa vigente (el área puede
- * moverlas) + formatos agregados por el área a esa etapa. Los formatos que
- * el área eliminó (`archivado`) no se generan. Puro.
- */
-export function itemsDeEtapa(
-  plantillas: readonly PlantillaDocumento[],
-  catalogo: readonly FormatoCatalogo[],
-  variante: Variante,
-  etapa: EtapaPlantilla,
-): ItemGeneracion[] {
-  // Mesa de Partes = formatos en blanco del postulante: nunca se generan.
-  const propios = catalogo.filter(
-    (f): f is FormatoCatalogo & { readonly etapa: EtapaExpediente } =>
-      f.variante === variante && !esDeMesaDePartes(f),
-  );
-  const etapaVigente = new Map(propios.map((f) => [f.tipo, f.etapa]));
-  const eliminados = new Set(propios.filter((f) => f.archivado).map((f) => f.tipo));
-  // ANEXO_18 y ANEXO_33 pertenecen a E1 aunque compartan plantilla física con tipos de E2.
-  const ETAPA_PROPIA = new Set(["ANEXO_18", "ANEXO_33"]);
-  const delSistema = plantillas
-    .filter((p) =>
-      variante === 1
-        ? !p.tipo.endsWith("_P1") && !p.tipo.endsWith("_P2")
-        : p.tipo !== "ANEXO_01_DJ" && p.tipo !== "ANEXO_02_DJ",
-    )
-    .filter((p) => !eliminados.has(tipoFormatoCanonico(p.tipo, variante)))
-    .map((p): ItemGeneracion => {
-      const canon = tipoFormatoCanonico(p.tipo, variante);
-      const etapa = ETAPA_PROPIA.has(p.tipo)
-        ? (etapaVigente.get(p.tipo) ?? p.etapa)
-        : (etapaVigente.get(canon) ?? p.etapa);
-      return {
-        tipo: p.tipo,
-        nombre: p.nombre,
-        etapa,
-        etapaBase: p.etapa,
-        plantilla: p,
-      };
-    });
-  const agregados = propios
-    .filter((f) => f.agregado && !f.archivado)
-    .map(
-      (f): ItemGeneracion => ({
-        tipo: f.tipo,
-        nombre: f.nombre,
-        etapa: f.etapa,
-        etapaBase: f.etapa,
-        plantilla: null,
-      }),
-    );
-  return [...delSistema, ...agregados].filter((i) => i.etapa === etapa);
-}
-
-/** Estados en que se emite el informe para Secretaría (E6, HU-0045). */
-const ESTADOS_E6 = new Set(["EN_APROBACION", "TITULO_EMITIDO"]);
-
-/** Primera URL http(s) del detalle de la validación REPOSITORIO. */
-export function urlDeDetalle(detalle: string | null): string | null {
-  return /https?:\/\/\S+/i.exec(detalle ?? "")?.[0] ?? null;
-}
-
-/** Mapea overrides del modal in-situ a columnas de base de datos de expedientes y usuarios. */
-export function extraerCambiosExpedienteYUsuarios(overrides: Record<string, string>): {
-  expediente: Record<string, unknown>;
-  participante1: Record<string, unknown>;
-  participante2: Record<string, unknown>;
-} {
-  const exp: Record<string, unknown> = {};
-  const p1: Record<string, unknown> = {};
-  const p2: Record<string, unknown> = {};
-
-  for (const [rawK, rawV] of Object.entries(overrides)) {
-    const k = rawK.trim().toUpperCase().replace(/\s+/g, "_");
-    const v = rawV.trim();
-    if (!v) continue;
-
-    // Expediente - Decretos, Oficios y Recomendación
-    if (k === "DECRETO" || k === "N°_DECRETO" || k === "NRO_DECRETO") exp.nroDecreto = v;
-    if (k === "OFICIO" || k === "N°_OFICIO" || k === "NRO_OFICIO") exp.nroOficio = v;
-    if (k === "RECOMENDACION" || k === "RECOMENDACIÓN") exp.recomendacion = v;
-
-    // Expediente - Autoridades
-    if (k === "COASESOR" || k === "CO_ASESOR") exp.coAsesor = formatoAutoridad(v);
-    if (k === "ASESOR") exp.asesorNombre = formatoAutoridad(v);
-    if (k === "PRESIDENTE") exp.presidente = formatoAutoridad(v);
-    if (k === "SECRETARIO") exp.secretario = formatoAutoridad(v);
-    if (k === "INTEGRANTE") exp.integrante = formatoAutoridad(v);
-    if (k === "PRESIDENTE_ETAPA_02" || k === "PRESIDENTE_E2")
-      exp.presidenteE2 = formatoAutoridad(v);
-    if (k === "SECRETARIO_ETAPA_02" || k === "SECRETARIO_E2")
-      exp.secretarioE2 = formatoAutoridad(v);
-    if (k === "SUPLENTE_ETAPA_02" || k === "SUPLENTE_E2" || k === "SUPLENTE")
-      exp.suplenteE2 = formatoAutoridad(v);
-    if (k === "DECANAL" || k === "RESOLUCION_DECANAL") exp.decanal = v;
-
-    // Expediente - Sustentación y Fechas
-    if (k === "LUGAR_SUSTENTACION" || k === "LUGAR_SUSTENTACIÓN") exp.lugarSustentacion = v;
-    if (k === "HORA" || k === "HORAS_DE_LA_SUSTENTACION" || k === "HORA_SUSTENTACION") {
-      exp.horaSustentacion = horaLimpia(v) || v;
-    }
-    if (k === "FECHA_SUSTENTACION" || (k === "FECHA" && !exp.fechaSustentacion)) {
-      const iso = fechaIso(v);
-      if (iso) exp.fechaSustentacion = iso;
-    }
-    if (k === "FECHA_APERTURA") {
-      const iso = fechaIso(v);
-      if (iso) exp.fechaApertura = iso;
-    }
-    if (k === "FECHA_PRESENTACION") {
-      const iso = fechaIso(v);
-      if (iso) exp.fechaPresentacion = iso;
-    }
-
-    // Participante 1
-    if (k === "DIRECCION" || k === "DIRECCIÓN" || k === "DIRECCION_1" || k === "DIRECCION_01")
-      p1.direccion = v;
-    if (k === "TELEFONO" || k === "TELÉFONO" || k === "TELEFONO_1" || k === "TELEFONO_01")
-      p1.telefono = v;
-    if (k === "CIUDAD" || k === "CIUDAD_1" || k === "CIUDAD_01") p1.ciudad = v;
-    if (k === "NACIONALIDAD" || k === "NACIONALIDAD_1" || k === "NACIONALIDAD_01")
-      p1.nacionalidad = v;
-    if (k === "CUI" || k === "CUI_1" || k === "CUI_01") p1.cui = v;
-    if (k === "CORREO" || k === "CORREO_1" || k === "CORREO_01" || k === "EMAIL")
-      p1.email = v.toLowerCase();
-
-    // Participante 2
-    if (k === "DIRECCION02" || k === "DIRECCION_2" || k === "DIRECCION_02" || k === "DIRECCIÓN02")
-      p2.direccion = v;
-    if (k === "TELEFONO02" || k === "TELEFONO_2" || k === "TELEFONO_02" || k === "TELÉFONO02")
-      p2.telefono = v;
-    if (k === "CIUDAD02" || k === "CIUDAD_2" || k === "CIUDAD_02") p2.ciudad = v;
-    if (k === "NACIONALIDAD02" || k === "NACIONALIDAD_2" || k === "NACIONALIDAD_02")
-      p2.nacionalidad = v;
-    if (k === "CUI02" || k === "CUI_2" || k === "CUI_02") p2.cui = v;
-    if (k === "CORREO02" || k === "CORREO_2" || k === "CORREO_02" || k === "EMAIL02")
-      p2.email = v.toLowerCase();
-  }
-
-  return { expediente: exp, participante1: p1, participante2: p2 };
 }
 
 /**
@@ -316,155 +86,50 @@ export class GenerarDocumentosUseCase {
       | undefined,
   ): Promise<Result<{ generados: FormatoGenerado[] }, DomainError>> {
     const ahora = ahoraUopciones instanceof Date ? ahoraUopciones : new Date();
-    const optsEntrada = ahoraUopciones instanceof Date ? opciones : ahoraUopciones;
-    const vinculados = optsEntrada?.overrides
-      ? await tiposVinculados(expedienteId)
-      : new Set<string>();
-    const opts = optsEntrada?.overrides
-      ? {
-          ...optsEntrada,
-          overrides: descartarOverridesNumeracion(optsEntrada.overrides, vinculados),
-        }
-      : optsEntrada;
-    const detalle = await getDetalleById(db, expedienteId, ahora);
-    if (!detalle) return fail(new DomainError("NO_ENCONTRADO", "Expediente no encontrado"));
-    if (detalle.estado === "ANULADO") {
-      return fail(new DomainError("TRANSICION_INVALIDA", "El expediente está anulado"));
-    }
-    if (etapa === "E6" && !ESTADOS_E6.has(detalle.estado)) {
-      return fail(
-        new DomainError(
-          "TRANSICION_INVALIDA",
-          `El informe para Secretaría se emite con el expediente en aprobación institucional (actual: ${detalle.estado})`,
-        ),
-      );
-    }
-    const sust = await db
-      .select({
-        fecha: sustentaciones.fecha,
-        hora: sustentaciones.hora,
-        lugar: sustentaciones.lugar,
-        actaVeredicto: sustentaciones.actaVeredicto,
-      })
-      .from(sustentaciones)
-      .where(eq(sustentaciones.expedienteId, expedienteId))
-      .limit(1);
-    const designados = await db
-      .select({
-        rol: juradosExpediente.rol,
-        grado: jurados.grado,
-        nombres: jurados.nombres,
-        apellidos: jurados.apellidos,
-      })
-      .from(juradosExpediente)
-      .innerJoin(jurados, eq(jurados.id, juradosExpediente.juradoId))
-      .where(
-        and(
-          eq(juradosExpediente.expedienteId, expedienteId),
-          eq(juradosExpediente.instancia, "JURADO"),
-        ),
-      );
-    const vals = await db
-      .select({
-        instancia: validacionesInstitucionales.instancia,
-        porcentaje: validacionesInstitucionales.porcentaje,
-        detalle: validacionesInstitucionales.detalle,
-      })
-      .from(validacionesInstitucionales)
-      .where(eq(validacionesInstitucionales.expedienteId, expedienteId));
-    const oti = vals.find((v) => v.instancia === "OTI_SIMILITUD");
-    const repositorio = vals.find((v) => v.instancia === "REPOSITORIO");
-    const datosBase = construirDatosDocumento(
-      expedienteParaDocumentos(detalle, sust[0] ?? null, {
-        jurado: designados.map((j) => ({
-          rol: j.rol,
-          nombre: [j.grado, j.nombres, j.apellidos].filter(Boolean).join(" "),
-        })),
-        validaciones: {
-          similitud: oti?.porcentaje ?? null,
-          urlRepositorio: urlDeDetalle(repositorio?.detalle ?? null),
-        },
+    const opts = ahoraUopciones instanceof Date ? opciones : ahoraUopciones;
+    const preparada = await prepararGeneracion(expedienteId, etapa, ahora, opts?.tipo);
+    if (!preparada.ok) return preparada;
+    const { detalle, numTesistas, datosBase, padron, items } = preparada.value;
+    const vinculados = opts?.overrides ? await tiposVinculados(expedienteId) : new Set<string>();
+    const pedidos = descartarOverridesNumeracion(opts?.overrides ?? {}, vinculados);
+    const escritos = normalizarOverrides(pedidos, datosBase.ANIO ?? "");
+
+    // Versión activa de «Gestión de formatos» o, si no hay, la plantilla base.
+    const conPlantilla = await Promise.all(
+      items.map(async (item) => {
+        const resuelta = await resolverPlantillaDocx(item.tipo, item.etapaBase, numTesistas);
+        return { item, resuelta, etiquetas: resuelta ? etiquetasDeDocx(resuelta.buffer) : [] };
       }),
-      ahora,
     );
-    const overridesNormalizados: Record<string, string> = {};
-    if (opts?.overrides) {
-      for (const [k, v] of Object.entries(opts.overrides)) {
-        if (!v || typeof v !== "string") continue;
-        const clave = k.trim().toUpperCase();
-        if (esEtiquetaFecha(clave)) {
-          overridesNormalizados[clave] = fechaLarga(v);
-        } else if (esEtiquetaHora(clave)) {
-          const hora = horaLimpia(v) || v.trim();
-          overridesNormalizados[clave] = hora;
-          if (clave === "HORA") overridesNormalizados["HORAS DE LA SUSTENTACION"] = hora;
-          if (clave === "HORAS DE LA SUSTENTACION") overridesNormalizados.HORA = hora;
-        } else {
-          overridesNormalizados[clave] = v.trim();
-        }
-      }
-    }
-    const datos = { ...datosBase, ...overridesNormalizados };
-    const numTesistas = detalle.participante2 ? 2 : 1;
-    const variante: Variante = numTesistas === 2 ? 2 : 1;
-    const itemsEtapa = itemsDeEtapa(
-      PLANTILLAS,
-      await catalogoVigente(undefined, { incluirArchivados: true }),
-      variante,
-      etapa,
-    );
+    // Una autoridad corregida por partes también cambia su nombre completo.
+    const etiquetasUsadas = new Set(conPlantilla.flatMap((c) => c.etiquetas));
+    const autoridades = autoridadesCompletas(escritos, datosBase, etiquetasUsadas);
+    Object.assign(escritos, autoridades);
+    // El texto del PDF de respaldo nombra a cada persona con su propia etiqueta.
+    const datosTexto = { ...datosBase, ...escritos };
 
-    const items = opts?.tipo
-      ? opts.tipo === "ANEXO_01_DJ" && numTesistas === 2
-        ? itemsEtapa.filter((p) => p.tipo.startsWith("ANEXO_01_DJ_P"))
-        : opts.tipo === "ANEXO_02_DJ" && numTesistas === 2
-          ? itemsEtapa.filter((p) => p.tipo.startsWith("ANEXO_02_DJ_P"))
-          : itemsEtapa.filter((p) => p.tipo === opts.tipo)
-      : itemsEtapa;
-
-    if (items.length === 0) {
-      return fail(
-        new DomainError(
-          "NO_ENCONTRADO",
-          `No se encontraron plantillas para la etapa ${etapa}${opts?.tipo ? ` y tipo ${opts.tipo}` : ""}`,
-        ),
-      );
-    }
+    // Presentación elegida en «Gestión de formatos» (solo mayúsculas o no, por etiqueta).
+    const mayusculas = await mayusculasPorFormato(numTesistas);
 
     // Render fuera de la transacción (CPU); la escritura va en un COMMIT.
     const renderizados = (
       await Promise.all(
-        items.map(async (p) => {
-          // Versión activa de "Gestión de formatos" o, si no hay, la plantilla base.
-          const resuelta = await resolverPlantillaDocx(p.tipo, p.etapaBase, numTesistas);
+        conPlantilla.map(async ({ item: p, resuelta, etiquetas }) => {
           const plantillaDocx = resuelta?.buffer ?? null;
+          const canon = tipoFormatoCanonico(p.tipo, numTesistas);
+          const eleccion = mayusculasDeFormato(canon, mayusculas.get(canon));
           let bytesDocx: Buffer | null = null;
           let pendientesDocx: string[] = [];
           if (plantillaDocx) {
-            const baseDatos: Record<string, string> = p.tipo.endsWith("_P2")
-              ? {
-                  ...datos,
-                  NOMBRES: datos.NOMBRES02 || datos.NOMBRES_2 || datos.NOMBRES || "",
-                  DNI: datos.DNI02 || datos.DNI_2 || datos.DNI || "",
-                  CUI: datos.CUI02 || datos.CUI_2 || datos.CUI || "",
-                  CORREO: datos.CORREO02 || datos.CORREO || "",
-                  NACIONALIDAD: datos.NACIONALIDAD02 || datos.NACIONALIDAD || "",
-                  DIRECCION: datos.DIRECCION02 || datos.DIRECCION || "",
-                  CIUDAD: datos.CIUDAD02 || datos.CIUDAD || "",
-                  TELEFONO: datos.TELEFONO02 || datos.TELEFONO || "",
-                }
-              : datos;
-
-            // En plantillas docx (como Anexo 1, Anexo 2, Anexo 27), la etiqueta <<FECHA>> corresponde a la fecha de emisión del documento.
-            // Solo en actas de sustentación y secretaría <<FECHA>> representa la fecha de sustentación del expediente.
-            const esActaSustentacion =
-              p.tipo.includes("SUSTENTACION") || p.tipo.includes("SECRETARIA");
-            const datosDocx: Record<string, string> = {
-              ...baseDatos,
-              FECHA: baseDatos.FECHA || (!esActaSustentacion ? baseDatos.FECHA_EMISION || "" : ""),
-            };
-
-            const res = procesarDocxBuffer(plantillaDocx, datosDocx);
+            const datos = datosDelFormato(
+              p.tipo,
+              etiquetas,
+              datosBase,
+              padron,
+              escritos,
+              opts?.tipo,
+            );
+            const res = procesarDocxBuffer(plantillaDocx, aplicarMayusculas(datos, eleccion));
             bytesDocx = res.buffer;
             pendientesDocx = res.pendientes;
           }
@@ -483,7 +148,10 @@ export class GenerarDocumentosUseCase {
                 err,
               );
               if (p.plantilla) {
-                const doc = renderizarPlantilla(p.plantilla, datos);
+                const doc = renderizarPlantilla(
+                  p.plantilla,
+                  aplicarMayusculas(datosTexto, eleccion),
+                );
                 const pdf = await this.renderer(doc, {
                   codigo: detalle.codigo,
                   versionPlantilla,
@@ -494,7 +162,7 @@ export class GenerarDocumentosUseCase {
               }
             }
           } else if (p.plantilla) {
-            const doc = renderizarPlantilla(p.plantilla, datos);
+            const doc = renderizarPlantilla(p.plantilla, aplicarMayusculas(datosTexto, eleccion));
             const pdf = await this.renderer(doc, {
               codigo: detalle.codigo,
               versionPlantilla,
@@ -527,11 +195,32 @@ export class GenerarDocumentosUseCase {
     };
     const r = await uow.run(async (tx) => {
       if (opts?.overrides) {
-        const cambios = extraerCambiosExpedienteYUsuarios(opts.overrides);
+        const cambios = cambiosAGuardar(
+          { ...pedidos, ...autoridades },
+          {
+            tipo: opts.tipo,
+            esAdmin: actor.esAdmin,
+            vinculados,
+          },
+        );
+        const deDocumentos = { ...cambios.numeros, ...cambios.fechas };
         if (Object.keys(cambios.expediente).length > 0) {
           await tx
             .update(expedientes)
             .set({ ...cambios.expediente, updatedAt: ahora })
+            .where(eq(expedientes.id, expedienteId));
+        }
+        if (Object.keys(deDocumentos).length > 0) {
+          const [fila] = await tx
+            .select({ metadata: expedientes.metadata })
+            .from(expedientes)
+            .where(eq(expedientes.id, expedienteId))
+            .for("update");
+          const meta = (fila?.metadata as Record<string, unknown> | null) ?? {};
+          const previos = (meta.fechasDocumentos as Record<string, unknown> | null) ?? {};
+          await tx
+            .update(expedientes)
+            .set({ metadata: { ...meta, fechasDocumentos: { ...previos, ...deDocumentos } } })
             .where(eq(expedientes.id, expedienteId));
         }
         if (Object.keys(cambios.participante1).length > 0 && detalle.participante1?.id) {

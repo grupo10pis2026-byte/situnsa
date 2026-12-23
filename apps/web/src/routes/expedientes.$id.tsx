@@ -482,6 +482,7 @@ const FORMATOS_INSTITUCIONALES_BASE_E2 = [
   { tipo: "RESOLUCION_DECANAL", nombre: "Nombramiento de jurado — Resolución Decanal (Unidad)" },
   { tipo: "ACTA_CONFORMIDAD", nombre: "Acta de conformidad (Unidad)" },
   { tipo: "ACTA_DICTAMEN", nombre: "Acta de dictamen (Unidad)" },
+  { tipo: "ACTA_LEVANTAMIENTO", nombre: "Acta de levantamiento de observaciones (Jurado)" },
   { tipo: "ACTA_SUSTENTACION", nombre: "Acta de sustentación (Unidad)" },
   { tipo: "ANEXO_08", nombre: "Acta de conformidad de asesoramiento de proyecto (Anexo 08)" },
   { tipo: "OFICIO_OTI_SIMILITUD", nombre: "Oficio formal a OTI para reporte de similitud" },
@@ -492,6 +493,7 @@ const FORMATOS_INSTITUCIONALES_BASE_E2 = [
   { tipo: "AUTORIZACION_IMPRESION", nombre: "Autorización de impresión de tesis" },
   { tipo: "AUTORIZACION_PUBLICACION", nombre: "Autorización de publicación de tesis" },
   { tipo: "CARATULA_FINAL", nombre: "Carátula oficial de tesis final" },
+  { tipo: "CONSTANCIA_TRAMITE", nombre: "Constancia interna de expediente en trámite (Unidad)" },
 ] as const;
 
 function DocumentosTab({
@@ -571,7 +573,7 @@ function DocumentosTab({
     }
     return {
       tipo: f.tipo,
-      nombre: f.nombre,
+      nombre: d.nombresFormatos?.[f.tipo] ?? f.nombre,
       documentoId: null,
       estado: "PENDIENTE",
       version: null,
@@ -758,7 +760,6 @@ function DocumentosTab({
         abierto={!!formatoAModificar}
         onCerrar={() => setFormatoAModificar(null)}
         expedienteId={d.id}
-        expediente={d}
         etapa={etapa}
         formato={formatoAModificar}
       />

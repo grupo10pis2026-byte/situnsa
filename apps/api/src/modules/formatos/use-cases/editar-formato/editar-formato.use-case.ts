@@ -145,13 +145,15 @@ export class EditarFormatoUseCase {
       const nombre = vigente.value.nombreArchivo.toLowerCase().endsWith(".docx")
         ? vigente.value.nombreArchivo
         : `${formato.tipo}.docx`;
-      const validado = validarDocxFormato(nombre, sim.value.buffer);
+      const validado = validarDocxFormato(nombre, sim.value.buffer, formato.etapa);
       if (!validado.ok) return validado;
       const advertencias = advertenciasDeFormato(
         formato.etapa,
         validado.value.etiquetas,
         etiquetasBase,
         validado.value.reparadas,
+        validado.value.apellidos,
+        validado.value.autoridades,
       );
       return ok({ ...sim.value, nombre, analisis: validado.value, advertencias });
     };
