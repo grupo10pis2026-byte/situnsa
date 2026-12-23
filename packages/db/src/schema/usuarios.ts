@@ -1,5 +1,6 @@
 import { boolean, integer, pgTable, text, timestamp, uuid, varchar } from "drizzle-orm/pg-core";
 import { rolUsuarioEnum } from "./enums.js";
+import { columnasApellidos } from "./persona.js";
 
 export const usuarios = pgTable("usuarios", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -7,7 +8,7 @@ export const usuarios = pgTable("usuarios", {
   cui: varchar("cui", { length: 16 }),
   email: varchar("email", { length: 255 }).notNull().unique(),
   nombres: text("nombres").notNull(),
-  apellidos: text("apellidos").notNull(),
+  ...columnasApellidos(),
   rol: rolUsuarioEnum("rol").notNull(),
   telefono: varchar("telefono", { length: 20 }),
   nacionalidad: varchar("nacionalidad", { length: 64 }),

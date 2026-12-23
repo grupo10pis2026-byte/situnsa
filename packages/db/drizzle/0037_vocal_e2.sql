@@ -1,0 +1,1 @@
+ALTER TABLE "expedientes" ADD COLUMN "vocal_e2" varchar(160);

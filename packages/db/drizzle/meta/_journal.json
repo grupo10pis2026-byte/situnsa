@@ -253,6 +253,41 @@
       "when": 1797284265949,
       "tag": "0035_secretaria_permisos_admin",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1797639349408,
+      "tag": "0036_sorteo_jurados",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1797643115515,
+      "tag": "0037_vocal_e2",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1797953625067,
+      "tag": "0038_formatos_etiquetas",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1797955180862,
+      "tag": "0039_apellidos_separados",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1798021972180,
+      "tag": "0040_programas_gestion",
+      "breakpoints": true
     }
   ]
 }

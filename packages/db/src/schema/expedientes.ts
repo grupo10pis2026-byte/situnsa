@@ -31,6 +31,8 @@ export const expedientes = pgTable("expedientes", {
   integrante: varchar("integrante", { length: 160 }),
   presidenteE2: varchar("presidente_e2", { length: 160 }),
   secretarioE2: varchar("secretario_e2", { length: 160 }),
+  // Vocal del jurado de E3 (el legado no lo tenía; lo llena el sorteo de jurados).
+  vocalE2: varchar("vocal_e2", { length: 160 }),
   suplenteE2: varchar("suplente_e2", { length: 160 }),
   decanal: varchar("decanal", { length: 160 }),
   fechaSustentacion: date("fecha_sustentacion"),

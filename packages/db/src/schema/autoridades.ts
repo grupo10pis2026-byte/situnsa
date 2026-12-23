@@ -1,4 +1,5 @@
 import { boolean, pgTable, text, timestamp, uniqueIndex, uuid, varchar } from "drizzle-orm/pg-core";
+import { columnasApellidos } from "./persona.js";
 
 export const tipoAutoridadEnum = ["PRESIDENTE", "SECRETARIO", "ASESOR", "CO_ASESOR"] as const;
 export type TipoAutoridad = (typeof tipoAutoridadEnum)[number];
@@ -10,7 +11,7 @@ export const autoridades = pgTable(
     tipo: varchar("tipo", { length: 32 }).notNull(), // PRESIDENTE | SECRETARIO | ASESOR | CO_ASESOR
     dni: varchar("dni", { length: 8 }).notNull(),
     nombres: text("nombres").notNull(),
-    apellidos: text("apellidos").notNull(),
+    ...columnasApellidos(),
     email: varchar("email", { length: 255 }).notNull(),
     telefono: varchar("telefono", { length: 20 }),
     grado: varchar("grado", { length: 16 }), // Dr., Dra., Mg., MSc., etc.

@@ -51,7 +51,8 @@ export type PlantillaFormato = typeof plantillasFormato.$inferSelect;
 
 /**
  * Ajustes del área al catálogo de formatos, por variante (1|2 tesistas):
- * - formato del sistema movido de etapa (`agregado = false`, solo `etapa`);
+ * - formato del sistema movido de etapa o renombrado (`agregado = false`;
+ *   `nombre = null` → conserva el nombre original);
  * - formato nuevo agregado por el área (`agregado = true`, con `nombre`).
  * Sin fila, el formato del sistema queda en su etapa original. Un formato
  * agregado no se borra: se archiva (los expedientes conservan su nombre).
@@ -74,6 +75,25 @@ export const formatosCatalogo = pgTable(
 );
 
 export type FormatoCatalogoRow = typeof formatosCatalogo.$inferSelect;
+
+/**
+ * Presentación de las etiquetas de cada formato (tipo canónico × variante):
+ * `mayusculas[CLAVE] = true` → «Solo mayúsculas»; `false` → «Mayúsculas y
+ * minúsculas». Sin clave (o sin fila) rige el valor por defecto del dominio.
+ * No depende de la versión: se conserva al subir una plantilla nueva.
+ */
+export const formatosEtiquetas = pgTable(
+  "formatos_etiquetas",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tipo: varchar("tipo", { length: 64 }).notNull(),
+    variante: smallint("variante").notNull(),
+    mayusculas: jsonb("mayusculas").$type<Record<string, boolean>>().notNull().default({}),
+    actualizadoPor: uuid("actualizado_por").references(() => usuarios.id),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [unique("formatos_etiquetas_tipo_variante").on(t.tipo, t.variante)],
+);
 
 /**
  * Registro de oficios y decretos importado del Excel maestro del área

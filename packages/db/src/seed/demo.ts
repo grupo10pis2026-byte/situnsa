@@ -128,14 +128,16 @@ export async function seedDemo(db: Db): Promise<void> {
         dni: "00000001",
         email: "angela@unsa.edu.pe",
         nombres: "Angela",
-        apellidos: "Administrativa FIPS",
+        apellidoPaterno: "Administrativa",
+        apellidoMaterno: "FIPS",
         rol: "ADMIN_FIPS",
       },
       {
         dni: "00000002",
         email: "magnolia@unsa.edu.pe",
         nombres: "Magnolia",
-        apellidos: "Secretaría FIPS",
+        apellidoPaterno: "Secretaría",
+        apellidoMaterno: "FIPS",
         rol: "SECRETARIA",
       },
       {
@@ -144,7 +146,8 @@ export async function seedDemo(db: Db): Promise<void> {
         cui: "2020123456",
         email: "tesista.prueba@unsa.edu.pe",
         nombres: "Tesista",
-        apellidos: "Prueba",
+        apellidoPaterno: "Prueba",
+        apellidoMaterno: "",
         telefono: "999888777",
         nacionalidad: "Peruana",
         ciudad: "Arequipa",
@@ -155,7 +158,8 @@ export async function seedDemo(db: Db): Promise<void> {
         dni: "87654321",
         email: "asesor.prueba@unsa.edu.pe",
         nombres: "Asesor",
-        apellidos: "Prueba",
+        apellidoPaterno: "Prueba",
+        apellidoMaterno: "",
         grado: "Dr.",
         telefono: "999111222",
         rol: "ASESOR",
@@ -166,7 +170,8 @@ export async function seedDemo(db: Db): Promise<void> {
         cui: "2021122334",
         email: "maria.torres@unsa.edu.pe",
         nombres: "María",
-        apellidos: "Torres Flores",
+        apellidoPaterno: "Torres",
+        apellidoMaterno: "Flores",
         telefono: "999333444",
         direccion: "Urb. Aurora B-12, Yanahuara",
         nacionalidad: "Peruana",
@@ -179,7 +184,8 @@ export async function seedDemo(db: Db): Promise<void> {
         cui: "2021223344",
         email: "carlos.quispe@unsa.edu.pe",
         nombres: "Carlos",
-        apellidos: "Quispe Huamán",
+        apellidoPaterno: "Quispe",
+        apellidoMaterno: "Huamán",
         telefono: "987654321",
         direccion: "Av. Independencia 1120, Cercado",
         nacionalidad: "Peruana",
@@ -192,7 +198,8 @@ export async function seedDemo(db: Db): Promise<void> {
         cui: "2021334455",
         email: "lucia.mamani@unsa.edu.pe",
         nombres: "Lucía",
-        apellidos: "Mamani Condori",
+        apellidoPaterno: "Mamani",
+        apellidoMaterno: "Condori",
         telefono: "976543210",
         direccion: "Calle Mercaderes 305, Cercado",
         nacionalidad: "Peruana",
@@ -205,7 +212,8 @@ export async function seedDemo(db: Db): Promise<void> {
         cui: "2021445566",
         email: "jorge.ramos@unsa.edu.pe",
         nombres: "Jorge",
-        apellidos: "Ramos Cutipa",
+        apellidoPaterno: "Ramos",
+        apellidoMaterno: "Cutipa",
         telefono: "965432109",
         direccion: "Urb. Manuel Prado A-5, Paucarpata",
         nacionalidad: "Peruana",
@@ -493,19 +501,74 @@ export async function seedDemo(db: Db): Promise<void> {
   console.log(`Seed demo OK. Expedientes: ${rows.map((r) => r.codigo).join(", ")}`);
 }
 
-type DefJurado = { dni: string; nombres: string; apellidos: string; grado: string };
+type DefJurado = {
+  dni: string;
+  nombres: string;
+  apellidoPaterno: string;
+  apellidoMaterno: string;
+  grado: string;
+};
 
 const TERNA_DEMO: Array<DefJurado & { rol: string }> = [
-  { dni: "29000101", nombres: "Presidente", apellidos: "Terna", grado: "DR.", rol: "PRESIDENTE" },
-  { dni: "29000102", nombres: "Secretario", apellidos: "Terna", grado: "MG.", rol: "SECRETARIO" },
-  { dni: "87654321", nombres: "Asesor", apellidos: "Prueba", grado: "DR.", rol: "VOCAL" },
+  {
+    dni: "29000101",
+    nombres: "Presidente",
+    apellidoPaterno: "Terna",
+    apellidoMaterno: "",
+    grado: "DR.",
+    rol: "PRESIDENTE",
+  },
+  {
+    dni: "29000102",
+    nombres: "Secretario",
+    apellidoPaterno: "Terna",
+    apellidoMaterno: "",
+    grado: "MG.",
+    rol: "SECRETARIO",
+  },
+  {
+    dni: "87654321",
+    nombres: "Asesor",
+    apellidoPaterno: "Prueba",
+    apellidoMaterno: "",
+    grado: "DR.",
+    rol: "VOCAL",
+  },
 ];
 
 const JURADO_DEMO: Array<DefJurado & { rol: string }> = [
-  { dni: "29000201", nombres: "Presidente", apellidos: "Jurado", grado: "DR.", rol: "PRESIDENTE" },
-  { dni: "29000202", nombres: "Secretario", apellidos: "Jurado", grado: "MG.", rol: "SECRETARIO" },
-  { dni: "29000203", nombres: "Vocal", apellidos: "Jurado", grado: "MG.", rol: "VOCAL" },
-  { dni: "29000204", nombres: "Suplente", apellidos: "Jurado", grado: "MG.", rol: "SUPLENTE" },
+  {
+    dni: "29000201",
+    nombres: "Presidente",
+    apellidoPaterno: "Jurado",
+    apellidoMaterno: "",
+    grado: "DR.",
+    rol: "PRESIDENTE",
+  },
+  {
+    dni: "29000202",
+    nombres: "Secretario",
+    apellidoPaterno: "Jurado",
+    apellidoMaterno: "",
+    grado: "MG.",
+    rol: "SECRETARIO",
+  },
+  {
+    dni: "29000203",
+    nombres: "Vocal",
+    apellidoPaterno: "Jurado",
+    apellidoMaterno: "",
+    grado: "MG.",
+    rol: "VOCAL",
+  },
+  {
+    dni: "29000204",
+    nombres: "Suplente",
+    apellidoPaterno: "Jurado",
+    apellidoMaterno: "",
+    grado: "MG.",
+    rol: "SUPLENTE",
+  },
 ];
 
 async function designar(
@@ -518,7 +581,13 @@ async function designar(
   for (const j of lista) {
     await db
       .insert(jurados)
-      .values({ dni: j.dni, nombres: j.nombres, apellidos: j.apellidos, grado: j.grado })
+      .values({
+        dni: j.dni,
+        nombres: j.nombres,
+        apellidoPaterno: j.apellidoPaterno,
+        apellidoMaterno: j.apellidoMaterno,
+        grado: j.grado,
+      })
       .onConflictDoNothing({ target: jurados.dni });
     const fila = await db.select({ id: jurados.id }).from(jurados).where(eq(jurados.dni, j.dni));
     const juradoId = fila[0]?.id;

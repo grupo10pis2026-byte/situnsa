@@ -7,10 +7,16 @@ import { seedTallerV1Catalogos } from "./taller-v1-catalogos.js";
 
 /** Seed BASE (idempotente, seguro en prod): catálogos requeridos por RN-L04/L14. */
 export async function seedBase(db: Db): Promise<void> {
-  for (const p of PROGRAMAS_OFICIALES) {
-    await db.insert(programas).values(p).onConflictDoNothing({ target: programas.codigo });
+  // Solo con la tabla vacía: este seed corre en cada arranque de producción y
+  // repondría los programas que la administración haya eliminado.
+  const conProgramas = await db.select({ codigo: programas.codigo }).from(programas).limit(1);
+  if (conProgramas.length === 0) {
+    await db
+      .insert(programas)
+      .values([...PROGRAMAS_OFICIALES])
+      .onConflictDoNothing();
+    console.log(`Programas de segunda especialidad (${PROGRAMAS_OFICIALES.length})`);
   }
-  console.log(`Programas oficiales FIPS (${PROGRAMAS_OFICIALES.length})`);
   await seedSeguridad(db);
   await asignarRolesLegacy(db);
   await seedCatalogoProceso(db);

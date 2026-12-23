@@ -17,6 +17,7 @@ import {
   viaIngresoEnum,
 } from "./enums.js";
 import { expedientes } from "./expedientes.js";
+import { columnasApellidos } from "./persona.js";
 import { proyectosTaller } from "./taller-v1.js";
 import { usuarios } from "./usuarios.js";
 
@@ -70,7 +71,7 @@ export const solicitudParticipantes = pgTable(
       .references(() => solicitudes.id, { onDelete: "cascade" }),
     orden: integer("orden").notNull().default(1), // 1 = titular, 2 = co-tesista
     nombres: text("nombres").notNull(),
-    apellidos: text("apellidos").notNull(),
+    ...columnasApellidos(),
     dni: varchar("dni", { length: 8 }).notNull(),
     cui: varchar("cui", { length: 16 }),
     email: varchar("email", { length: 255 }).notNull(),

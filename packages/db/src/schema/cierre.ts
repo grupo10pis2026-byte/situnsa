@@ -5,6 +5,7 @@ import {
   date,
   index,
   integer,
+  jsonb,
   pgTable,
   text,
   timestamp,
@@ -12,6 +13,7 @@ import {
   varchar,
 } from "drizzle-orm/pg-core";
 import { expedientes } from "./expedientes.js";
+import { columnasApellidos } from "./persona.js";
 import { usuarios } from "./usuarios.js";
 
 /**
@@ -25,10 +27,16 @@ export const jurados = pgTable("jurados", {
   id: uuid("id").primaryKey().defaultRandom(),
   dni: varchar("dni", { length: 8 }).notNull().unique(),
   nombres: text("nombres").notNull(),
-  apellidos: text("apellidos").notNull(),
+  ...columnasApellidos(),
   grado: varchar("grado", { length: 16 }),
   email: varchar("email", { length: 255 }),
+  telefono: varchar("telefono", { length: 20 }),
+  /** Línea de investigación / especialidad (informativa, para el padrón). */
+  especialidad: text("especialidad"),
+  /** Solo los activos entran al sorteo. */
   activo: boolean("activo").notNull().default(true),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
 export const juradosExpediente = pgTable("jurados_expediente", {
@@ -46,6 +54,56 @@ export const juradosExpediente = pgTable("jurados_expediente", {
   comentario: text("comentario"),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
+
+/** Persona tal como quedó registrada en el acto (copia, no referencia viva). */
+export interface PersonaSorteo {
+  juradoId: string;
+  dni: string;
+  nombre: string;
+}
+
+/**
+ * Sorteo de jurados (RF-04, RN-04.1). Solo inserción: guarda la copia del
+ * padrón elegible (orden canónico por DNI), los excluidos con motivo, la
+ * semilla y el resultado, de modo que el sorteo se puede reproducir y
+ * verificar. Anular no borra: marca `estado = ANULADO` con motivo.
+ */
+export const sorteosJurado = pgTable(
+  "sorteos_jurado",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    expedienteId: uuid("expediente_id")
+      .notNull()
+      .references(() => expedientes.id),
+    /** COMPLETO (3 titulares + suplente) | REEMPLAZO (una vacante). */
+    tipo: varchar("tipo", { length: 16 }).notNull(),
+    /** VIGENTE | ANULADO */
+    estado: varchar("estado", { length: 16 }).notNull().default("VIGENTE"),
+    /** Semilla hex de 32 bytes: con `elegibles` reproduce el resultado. */
+    semilla: varchar("semilla", { length: 64 }).notNull(),
+    opciones: jsonb("opciones")
+      .$type<{ excluirTerna: boolean; topeCarga: number | null; excluir?: string[] }>()
+      .notNull(),
+    elegibles: jsonb("elegibles").$type<PersonaSorteo[]>().notNull(),
+    excluidos: jsonb("excluidos").$type<Array<PersonaSorteo & { motivo: string }>>().notNull(),
+    resultado: jsonb("resultado")
+      .$type<Array<PersonaSorteo & { rol: string; orden: number }>>()
+      .notNull(),
+    /** Acto público: PRESENCIAL | VIRTUAL (virtual exige justificación). */
+    modalidadActo: varchar("modalidad_acto", { length: 16 }).notNull(),
+    asistenciaTesista: boolean("asistencia_tesista").notNull(),
+    justificacion: text("justificacion"),
+    grabacionUrl: text("grabacion_url"),
+    /** Motivo del reemplazo (jurado que se excusa, etc.). */
+    motivo: text("motivo"),
+    sorteadoPor: uuid("sorteado_por").references(() => usuarios.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    anuladoMotivo: text("anulado_motivo"),
+    anuladoPor: uuid("anulado_por").references(() => usuarios.id),
+    anuladoAt: timestamp("anulado_at", { withTimezone: true }),
+  },
+  (t) => [index("sorteos_jurado_expediente_idx").on(t.expedienteId, t.createdAt)],
+);
 
 export const sustentaciones = pgTable("sustentaciones", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -100,6 +158,7 @@ export const validacionesInstitucionales = pgTable("validaciones_institucionales
 
 export type Jurado = typeof jurados.$inferSelect;
 export type JuradoExpediente = typeof juradosExpediente.$inferSelect;
+export type SorteoJurado = typeof sorteosJurado.$inferSelect;
 export type Sustentacion = typeof sustentaciones.$inferSelect;
 export type PropuestaSustentacion = typeof propuestasSustentacion.$inferSelect;
 export type ValidacionInstitucional = typeof validacionesInstitucionales.$inferSelect;
