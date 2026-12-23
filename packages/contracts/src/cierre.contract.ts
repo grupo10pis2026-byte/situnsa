@@ -1,6 +1,7 @@
 import { initContract } from "@ts-rest/core";
 import { z } from "zod";
 import { ErrorEnvelopeSchema } from "./api-conventions.js";
+import { ApellidoMaternoSchema, ApellidoPaternoSchema } from "./persona.schema.js";
 
 export const InstanciaJuradoSchema = z.enum(["TERNA", "JURADO"]);
 
@@ -19,7 +20,8 @@ export const JuradoDTOSchema = z.object({
 export const DesignarJuradoSchema = z.object({
   dni: z.string().regex(/^\d{8}$/, "DNI debe tener 8 dígitos"),
   nombres: z.string().min(2).max(160),
-  apellidos: z.string().min(2).max(160),
+  apellidoPaterno: ApellidoPaternoSchema,
+  apellidoMaterno: ApellidoMaternoSchema.default(""),
   grado: z.string().max(16).optional(),
   rol: z.enum(["PRESIDENTE", "SECRETARIO", "VOCAL", "SUPLENTE"]).default("VOCAL"),
   /** Por defecto se deduce del estado: E1 → TERNA, E2/E3 → JURADO. */

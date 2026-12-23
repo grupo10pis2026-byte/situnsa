@@ -113,6 +113,14 @@ export const CHECKLIST_E2: readonly ChecklistDef[] = [
     requeridoEn: "E2_CARGA_DOCUMENTOS",
   },
   {
+    // Formato de Secretaría General (Grados y Títulos): no bloquea la subetapa.
+    tipo: "DJ_DATOS_PERSONALES",
+    nombre: "DJ de veracidad de datos personales",
+    etapa: "E2",
+    obligatorio: false,
+    requeridoEn: "E2_CARGA_DOCUMENTOS",
+  },
+  {
     tipo: "AUTORIZACION_IMPRESION",
     nombre: "Autorización de impresión de tesis",
     etapa: "E2",
@@ -159,7 +167,17 @@ export const DOCUMENTOS_CARGA_TESISTA = new Set([
   "ANEXO_02_DJ_P1",
   "ANEXO_02_DJ_P2",
   "ANEXO_32_VERACIDAD",
+  "DJ_DATOS_PERSONALES",
+  "DJ_DATOS_PERSONALES_P1",
+  "DJ_DATOS_PERSONALES_P2",
 ]);
+
+/** Documentos que con 2 tesistas se desdoblan en `_P1` y `_P2` (uno por participante). */
+const DOCUMENTOS_POR_PARTICIPANTE = new Set(["ANEXO_01_DJ", "ANEXO_02_DJ", "DJ_DATOS_PERSONALES"]);
+
+export function esPorParticipante(tipo: string): boolean {
+  return DOCUMENTOS_POR_PARTICIPANTE.has(tipo);
+}
 
 /** Comprueba si el documento debe ser entregado por el tesista */
 export function esDocumentoTesista(tipo: string): boolean {

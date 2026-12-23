@@ -37,13 +37,15 @@ export function estadoCuenta(
 export interface DatosPersonal {
   dni: string;
   nombres: string;
-  apellidos: string;
+  apellidoPaterno: string;
+  /** Vacío si registra un solo apellido. */
+  apellidoMaterno: string;
   email: string;
   rol: string;
 }
 
 export interface ErrorCampoCuenta {
-  campo: "dni" | "nombres" | "apellidos" | "email" | "rol";
+  campo: "dni" | "nombres" | "apellidoPaterno" | "apellidoMaterno" | "email" | "rol";
   mensaje: string;
 }
 
@@ -60,12 +62,14 @@ export function validarAltaPersonal(
   const errores: ErrorCampoCuenta[] = [];
   const dni = input.dni.trim();
   const nombres = normalizar(input.nombres);
-  const apellidos = normalizar(input.apellidos);
+  const apellidoPaterno = normalizar(input.apellidoPaterno);
+  const apellidoMaterno = normalizar(input.apellidoMaterno);
   const email = input.email.trim().toLowerCase();
   if (!/^\d{8}$/.test(dni)) errores.push({ campo: "dni", mensaje: "El DNI tiene 8 dígitos" });
   if (nombres.length < 2) errores.push({ campo: "nombres", mensaje: "Escribe los nombres" });
-  if (apellidos.length < 2) errores.push({ campo: "apellidos", mensaje: "Escribe los apellidos" });
-  if (nombres.length > 160 || apellidos.length > 160)
+  if (apellidoPaterno.length < 2)
+    errores.push({ campo: "apellidoPaterno", mensaje: "Escribe el apellido paterno" });
+  if (nombres.length > 160 || apellidoPaterno.length + apellidoMaterno.length > 160)
     errores.push({ campo: "nombres", mensaje: "El nombre es demasiado largo" });
   if (!CORREO_RE.test(email) || email.length > 255)
     errores.push({ campo: "email", mensaje: "Escribe un correo válido" });
@@ -78,7 +82,7 @@ export function validarAltaPersonal(
       }),
     );
   }
-  return ok({ dni, nombres, apellidos, email, rol: input.rol });
+  return ok({ dni, nombres, apellidoPaterno, apellidoMaterno, email, rol: input.rol });
 }
 
 export interface CambioCuenta {

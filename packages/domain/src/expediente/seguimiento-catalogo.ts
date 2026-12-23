@@ -279,7 +279,10 @@ export function etapaActualDe(estado: string): number {
   }
 }
 
-/** 13 programas oficiales FIPS (legacy 96_BD_ProgramasOficialesV189). */
+/**
+ * Programas FIPS con los que nace el catálogo (legacy 96_BD_ProgramasOficialesV189).
+ * Solo para la siembra inicial: los vigentes se leen de la tabla `programas`.
+ */
 export const PROGRAMAS_OFICIALES: readonly { codigo: string; nombre: string }[] = [
   {
     codigo: "SEGIND",
@@ -307,8 +310,3 @@ export const PROGRAMAS_OFICIALES: readonly { codigo: string; nombre: string }[] 
     nombre: "SEGUNDA ESPECIALIDAD EN INGENIERÍA DE REFRIGERACIÓN Y AIRE ACONDICIONADO",
   },
 ];
-
-/** RN-L04/L14: el programa debe ser uno de los 13 oficiales (nombre exacto). */
-export function esProgramaOficial(nombre: string): boolean {
-  return PROGRAMAS_OFICIALES.some((p) => p.nombre === nombre);
-}

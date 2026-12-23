@@ -50,6 +50,35 @@ export const GenerarDocumentosSchema = z.object({
   overrides: z.record(z.string()).optional(),
 });
 
+/** «Editar datos»: formato del expediente cuyos campos se consultan. */
+export const CamposDocumentoQuerySchema = z.object({
+  etapa: z.enum(["E1", "E2", "E6"]),
+  tipo: z.string().min(1).max(80),
+});
+
+/**
+ * Dónde queda lo que se escribe en un campo: en el EXPEDIENTE, solo en el
+ * DOCUMENTO que se genera, o BLOQUEADO (sale del registro de oficios y decretos).
+ */
+export const DestinoCampoSchema = z.enum(["EXPEDIENTE", "DOCUMENTO", "BLOQUEADO"]);
+export type DestinoCampo = z.infer<typeof DestinoCampoSchema>;
+
+/** Todas las etiquetas de la plantilla vigente del formato, con su valor actual. */
+export const CamposDocumentoDTOSchema = z.object({
+  tipo: z.string(),
+  campos: z.array(
+    z.object({
+      clave: z.string(),
+      valor: z.string(),
+      /** Sin dato: quedaría resaltada en el documento. */
+      pendiente: z.boolean(),
+      destino: DestinoCampoSchema,
+    }),
+  ),
+});
+export type CamposDocumentoDTO = z.infer<typeof CamposDocumentoDTOSchema>;
+export type CampoDocumentoDTO = CamposDocumentoDTO["campos"][number];
+
 export const GenerarDocumentosDTOSchema = z.object({
   generados: z.array(
     z.object({
@@ -172,6 +201,20 @@ export const documentosContract = c.router({
       404: ErrorEnvelopeSchema,
     },
     summary: "Genera los formatos de la etapa con los datos del expediente (PDF)",
+  },
+  campos: {
+    method: "GET",
+    path: "/api/expedientes/:id/documentos/campos",
+    pathParams: z.object({ id: z.string().uuid() }),
+    query: CamposDocumentoQuerySchema,
+    responses: {
+      200: CamposDocumentoDTOSchema,
+      400: ErrorEnvelopeSchema,
+      401: ErrorEnvelopeSchema,
+      403: ErrorEnvelopeSchema,
+      404: ErrorEnvelopeSchema,
+    },
+    summary: "Etiquetas de un formato con su valor actual, para «Editar datos»",
   },
   descargarGenerado: {
     method: "GET",

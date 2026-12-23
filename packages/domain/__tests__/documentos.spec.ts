@@ -5,6 +5,7 @@ import {
   formatoAsesor,
   formatoNombrePersona,
   formatoTituloFormal,
+  numeroResolucionDecanal,
 } from "../src/documentos/datos-documento.js";
 import {
   esEtiquetaFecha,
@@ -30,10 +31,29 @@ const EXP: ExpedienteDocumento = {
   titulo: "sistema de gestión de expedientes para la fips",
   programa: "SEGUNDA ESPECIALIDAD EN INGENIERÍA DE SISTEMAS",
   modalidad: "TESIS",
-  participante1: { nombres: "María", apellidos: "Pérez Quispe", dni: "70112233", cui: "20240001" },
+  participante1: {
+    nombres: "María",
+    apellidoPaterno: "Pérez",
+    apellidoMaterno: "Quispe",
+    dni: "70112233",
+    cui: "20240001",
+  },
   participante2: null,
-  asesor: { nombres: "Juan", apellidos: "Torres", dni: "29000001", grado: "Dr." },
+  asesor: {
+    nombres: "Juan",
+    apellidoPaterno: "Torres",
+    apellidoMaterno: "",
+    dni: "29000001",
+    grado: "Dr.",
+  },
   datosAdmin: { nroDecreto: "015-2026", presidente: "dr. ana ruiz", fechaApertura: "2026-09-01" },
+};
+
+const EXP_P2 = {
+  nombres: "Luis",
+  apellidoPaterno: "Soto",
+  apellidoMaterno: "Vera",
+  dni: "70112244",
 };
 
 describe("inserción de etiquetas (legacy insertarDatosEnDocumento)", () => {
@@ -115,7 +135,12 @@ describe("datos del expediente (formato formal de nombres y títulos)", () => {
   it("en expediente de 2 tesistas ambos comparten el título de tesis formal y NOM_MIN tiene saltos de línea", () => {
     const exp2: ExpedienteDocumento = {
       ...EXP,
-      participante2: { nombres: "Carlos", apellidos: "Gómez López", dni: "70223344" },
+      participante2: {
+        nombres: "Carlos",
+        apellidoPaterno: "Gómez",
+        apellidoMaterno: "López",
+        dni: "70223344",
+      },
       datosAdmin: { ...EXP.datosAdmin, titulo02: "otro titulo desfasado" },
     };
     const d2 = construirDatosDocumento(exp2, new Date("2026-10-05T15:00:00Z"));
@@ -153,7 +178,126 @@ describe("datos del expediente (formato formal de nombres y títulos)", () => {
   });
 });
 
+describe("datos que no se inventan ni se duplican", () => {
+  it("sin jurado, oficio ni similitud registrados la etiqueta queda vacía (pendiente)", () => {
+    const d = construirDatosDocumento(
+      { ...EXP, datosAdmin: {}, asesor: null },
+      new Date("2026-10-05T15:00:00Z"),
+    );
+    for (const e of [
+      "PRESIDENTE ETAPA 02",
+      "SECRETARIO ETAPA 02",
+      "SUPLENTE ETAPA 02",
+      "INTEGRANTE",
+      "OFICIO_OTI",
+      "OFICIO_UGI",
+      "PORCENTAJE DE TURNITIN",
+      "RESOLUCION_DECANAL",
+      "FECHA DECANAL",
+    ])
+      expect(d[e], e).toBe("");
+  });
+
+  it("el número de resolución sale igual sin importar cómo se registró", () => {
+    for (const r of [
+      "058-2026",
+      "058 - 2026",
+      "RESOLUCIÓN DECANAL 058-2026",
+      "N° 058-2026-FIPS",
+      "058",
+    ])
+      expect(numeroResolucionDecanal(r, "2026"), r).toBe("058-2026-FIPS");
+    expect(numeroResolucionDecanal("", "2026")).toBe("");
+  });
+
+  it("concuerda con la modalidad final: «la Tesis titulada», «el Trabajo Académico titulado»", () => {
+    const frase = (modalidad: ExpedienteDocumento["modalidad"]) => {
+      const d = construirDatosDocumento({ ...EXP, modalidad, datosAdmin: {} }, new Date());
+      return `${d.MOD_F_MIN} ${d.TITULADA} ${d.PRESENTADA}`;
+    };
+    expect(frase("TESIS")).toBe("la Tesis titulada presentada");
+    expect(frase("TRABAJO_ACADEMICO")).toBe("el Trabajo Académico titulado presentado");
+  });
+
+  it("manda la modalidad final elegida y todas sus etiquetas concuerdan con ella", () => {
+    const linea = (datosAdmin: ExpedienteDocumento["datosAdmin"]) => {
+      const d = construirDatosDocumento({ ...EXP, modalidad: "TESIS", datosAdmin }, new Date());
+      return `${d.TIPO_TRABAJO} ${d.PRESENTADA} | ${d.PRESENTADA_POR} | ${d.MOD_F}`;
+    };
+    const academico = "Trabajo Académico presentado | Presentado por | El Trabajo Académico";
+    expect(linea({})).toBe("Tesis presentada | Presentada por | La Tesis");
+    expect(linea({ modalidadFinal: "El Trabajo Académico" })).toBe(academico);
+    // Registro antiguo: solo se usa si no se eligió una modalidad final.
+    expect(linea({ modalidadVirtual: "El Trabajo Académico" })).toBe(academico);
+    expect(linea({ modalidadFinal: "La Tesis", modalidadVirtual: "El Trabajo Académico" })).toBe(
+      "Tesis presentada | Presentada por | La Tesis",
+    );
+  });
+});
+
+describe("fechas y números registrados en el expediente", () => {
+  const datosDe = (datosAdmin: ExpedienteDocumento["datosAdmin"]) =>
+    construirDatosDocumento({ ...EXP, datosAdmin }, new Date("2026-12-23T12:00:00-05:00"));
+
+  it("cada fecha del menú «Fechas de Documentos» llega a su documento", () => {
+    const d = datosDe({
+      fechaDecreto: "2026-01-01",
+      fechaObservacion: "2026-01-02",
+      fechaDecanal: "2026-01-03",
+      fechaObservacionesBorrador: "2026-01-04",
+      fechaInvitacionPublica: "2026-01-05",
+    });
+    expect(d["FECHA DE DECRETO"]).toBe("1 de enero de 2026");
+    expect(d["FECHA DE OBSERVACIONES"]).toBe("2 de enero de 2026");
+    expect(d["FECHA DECANAL"]).toBe("3 de enero de 2026");
+    expect(d["FECHA DE NOMBRAMIENTO DE JURADOS"]).toBe("3 de enero de 2026");
+    expect(d["FECHA DE OBSERVACIONES 02"]).toBe("4 de enero de 2026");
+    expect(d["FECHA DE INVITACIÓN PÚBLICA"]).toBe("5 de enero de 2026");
+  });
+
+  it("la fecha del menú manda sobre la de registros antiguos", () => {
+    const d = datosDe({ fechaInvitacion: "2026-01-05", fechaInvitacionPublica: "2026-02-06" });
+    expect(d.FECHA_INVITACION).toBe("6 de febrero de 2026");
+  });
+
+  it("sin N° de acta queda pendiente: nunca se inventa «001»", () => {
+    expect(datosDe({}).NUMERO_ACTA).toBe("");
+    expect(datosDe({ numeroActa: "047" })["N° DE ACTA"]).toBe("047");
+  });
+});
+
+describe("apellidos con partícula («Del Campo»)", () => {
+  const datos = { NOMBRES: "Lucero", APELLIDOP: "del Campo", APELLIDOM: "Paz" };
+  it("mayúscula inicial si encabezan y minúscula tras el nombre", () => {
+    expect(insertarEtiquetas("<<APELLIDOP>> <<APELLIDOM>>, <<NOMBRES>>", datos).texto).toBe(
+      "Del Campo Paz, Lucero",
+    );
+    expect(insertarEtiquetas("de <<NOMBRES>> <<APELLIDOP>>", datos).texto).toBe(
+      "de Lucero del Campo",
+    );
+  });
+});
+
 describe("plantillas", () => {
+  it("los formatos de solo texto nombran a los dos tesistas", () => {
+    const datos = construirDatosDocumento(
+      { ...EXP, participante2: { ...EXP_P2 } },
+      new Date("2026-12-23T12:00:00-05:00"),
+    );
+    for (const tipo of ["ACEPTACION_ASESORIA", "DJ_CONFIDENCIALIDAD", "INFORME_SECRETARIA"]) {
+      const p = plantillaDe(tipo);
+      if (!p) throw new Error(`Falta ${tipo}`);
+      const doc = renderizarPlantilla(p, datos);
+      const texto = [...doc.parrafos, ...doc.firmas]
+        .flat()
+        .map((s) => s.texto)
+        .join(" ");
+      expect(texto, tipo).toMatch(/María Pérez Quispe[\s\S]*Luis Soto Vera/);
+      expect(texto, tipo).toMatch(/70112233[\s\S]*70112244/);
+      if (tipo === "DJ_CONFIDENCIALIDAD") expect(doc.firmas).toHaveLength(2);
+    }
+  });
+
   it("cada plantilla de tipo checklist corresponde a un documento del catálogo", () => {
     const tipos = new Set(CHECKLIST_COMPLETO.map((d) => d.tipo));
     const extras = new Set([
@@ -174,6 +318,12 @@ describe("plantillas", () => {
       "OFICIO_UGI_REPOSITORIO",
       "RESOLUCION_DECANAL",
       "INFORME_SECRETARIA",
+      "INFORME_SA_TESIS",
+      "INFORME_SA_TRABAJO_ACADEMICO",
+      "ACTA_LEVANTAMIENTO",
+      "CONSTANCIA_TRAMITE",
+      "DJ_DATOS_PERSONALES_P1",
+      "DJ_DATOS_PERSONALES_P2",
       "ETIQUETAS",
     ]);
     for (const p of PLANTILLAS) expect(tipos.has(p.tipo) || extras.has(p.tipo)).toBe(true);
@@ -221,12 +371,13 @@ describe("plantillas", () => {
     );
     expect(texto).toContain("similitud del reporte Turnitin es de 12 %");
     expect(texto).toContain("APROBADO POR UNANIMIDAD");
+    expect(texto).toContain("resolución decanal 042-2026-FIPS");
 
     const incompleto = renderizarPlantilla(plantilla, construirDatosDocumento(EXP, new Date()));
     expect(incompleto.pendientes).toEqual([
-      "DECANAL",
       "FECHA",
       "JURADO",
+      "RESOLUCION_DECANAL",
       "SIMILITUD",
       "URL REPOSITORIO",
       "VEREDICTO",

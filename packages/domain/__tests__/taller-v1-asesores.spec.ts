@@ -8,7 +8,8 @@ import {
 const base = {
   dni: "12345678",
   nombres: "  Rosa  María ",
-  apellidos: "Quispe   Mamani",
+  apellidoPaterno: "Quispe  ",
+  apellidoMaterno: " Mamani",
   email: " Rosa.Quispe@UNSA.edu.pe ",
   telefono: "959 123 456",
   grado: "Dr.",
@@ -20,7 +21,8 @@ describe("validarDatosAsesor (P15)", () => {
     expect(r.ok && r.value).toEqual({
       dni: "12345678",
       nombres: "Rosa María",
-      apellidos: "Quispe Mamani",
+      apellidoPaterno: "Quispe",
+      apellidoMaterno: "Mamani",
       email: "rosa.quispe@unsa.edu.pe",
       telefono: null,
       grado: null,

@@ -10,11 +10,19 @@ import {
   modalidadAEtiqueta,
   normalizarAdministrativo,
 } from "../expediente/modalidades.js";
-import { fechaLarga } from "./etiquetas.js";
+import { fechaLarga, fechaIso as fechaNormalizada, partesFecha } from "./etiquetas.js";
+import { gradoCanonico } from "./grados.js";
+import {
+  type PersonaRegistrada,
+  separarAutoridad,
+  separarNombreCompleto,
+  unirApellidos,
+} from "./nombres-persona.js";
 
 export interface PersonaDocumento {
   readonly nombres: string;
-  readonly apellidos: string;
+  readonly apellidoPaterno: string;
+  readonly apellidoMaterno: string;
   readonly dni: string;
   readonly cui?: string | null;
   readonly grado?: string | null;
@@ -33,6 +41,8 @@ export interface ExpedienteDocumento {
   readonly participante1: PersonaDocumento | null;
   readonly participante2: PersonaDocumento | null;
   readonly asesor: PersonaDocumento | null;
+  /** Personas registradas: separan los apellidos de las autoridades, que se guardan como texto. */
+  readonly padron?: readonly PersonaRegistrada[];
   readonly datosAdmin: Readonly<Record<string, string | null>>;
   readonly sustentacion?: {
     readonly fecha: string;
@@ -62,8 +72,34 @@ const VEREDICTO: Readonly<Record<string, string>> = {
   DESAPROBACION: "DESAPROBADO",
 };
 
+/** Veredicto en medio de una oración («concluyó con la aprobación por unanimidad»). */
+const RESULTADO_SUSTENTACION: Readonly<Record<string, string>> = {
+  FELICITACION: "la aprobación con felicitación pública",
+  UNANIMIDAD: "la aprobación por unanimidad",
+  MAYORIA: "la aprobación por mayoría",
+  DESAPROBACION: "la desaprobación",
+};
+
+const DIAS_SEMANA = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+
+/** «jueves 30 de julio de 2026»; vacío si no hay una fecha reconocible. */
+function fechaConDia(fecha: string | null | undefined): string {
+  const iso = fechaNormalizada(fecha);
+  if (!iso) return "";
+  const dia = DIAS_SEMANA[new Date(`${iso}T12:00:00Z`).getUTCDay()];
+  return dia ? `${dia} ${fechaLarga(iso)}` : "";
+}
+
+/** «de manera virtual» o «de manera presencial» según el lugar registrado. */
+function formaSustentacion(lugar: string): string {
+  if (!lugar) return "";
+  return /virtual|meet|zoom|teams|https?:|en l[ií]nea/i.test(lugar)
+    ? "de manera virtual"
+    : "de manera presencial";
+}
+
 function nombreCompleto(p: PersonaDocumento | null): string {
-  return p ? `${p.nombres} ${p.apellidos}`.replace(/\s+/g, " ").trim() : "";
+  return p ? `${p.nombres} ${unirApellidos(p)}`.replace(/\s+/g, " ").trim() : "";
 }
 
 export function toTitleCase(s: string): string {
@@ -73,31 +109,6 @@ export function toTitleCase(s: string): string {
 
 /** Preposiciones y artículos que van en minúscula intermedia en nombres en español. */
 const PREPOSICIONES_NOMBRES = new Set(["de", "del", "la", "las", "los", "y", "e"]);
-
-/** Grados y títulos académicos con su capitalización formal canónica. */
-const ABREVIATURAS_GRADO: Record<string, string> = {
-  dr: "Dr.",
-  "dr.": "Dr.",
-  dra: "Dra.",
-  "dra.": "Dra.",
-  mg: "Mg.",
-  "mg.": "Mg.",
-  msc: "MSc.",
-  "msc.": "MSc.",
-  ing: "Ing.",
-  "ing.": "Ing.",
-  lic: "Lic.",
-  "lic.": "Lic.",
-  "ph.d": "Ph.D.",
-  "ph.d.": "Ph.D.",
-  phd: "Ph.D.",
-  abg: "Abg.",
-  "abg.": "Abg.",
-  prof: "Prof.",
-  "prof.": "Prof.",
-  bach: "Bach.",
-  "bach.": "Bach.",
-};
 
 /**
  * Formatea nombres de personas con mayúsculas iniciales (Title Case formal),
@@ -120,8 +131,9 @@ export function formatoNombrePersona(textoEntrada: string | null | undefined): s
     const puntuacionFinal = palabra.slice(normalizada.length);
 
     // Grado académico (Dr., Dra., Mg., etc.)
-    if (ABREVIATURAS_GRADO[normalizada]) {
-      resultado.push(`${ABREVIATURAS_GRADO[normalizada]}${puntuacionFinal}`);
+    const grado = gradoCanonico(normalizada);
+    if (grado) {
+      resultado.push(`${grado}${puntuacionFinal}`);
       continue;
     }
 
@@ -327,9 +339,77 @@ function textoJurado(exp: ExpedienteDocumento): string {
   const legacy: Array<[string, string]> = [
     ["presidente", formatoNombrePersona(texto(a.presidenteE2))],
     ["secretario", formatoNombrePersona(texto(a.secretarioE2))],
+    ["vocal", formatoNombrePersona(texto(a.vocalE2))],
     ["suplente", formatoNombrePersona(texto(a.suplenteE2))],
   ];
   return unirLista(legacy.filter(([, n]) => n).map(([rol, n]) => `${n} (${rol})`));
+}
+
+/** Nombres y apellidos por separado, con los mismos sufijos que <<NOMBRES>>. */
+function etiquetasNombreSeparado(
+  completo: string,
+  persona: PersonaDocumento | null,
+  sufijos: readonly string[],
+): Record<string, string> {
+  const s = separarNombreCompleto(completo, persona ?? { nombres: "", apellidoPaterno: "" });
+  const salida: Record<string, string> = {};
+  for (const suf of sufijos) {
+    salida[`SOLO_NOMBRES${suf}`] = s.nombres;
+    salida[`APELLIDOP${suf}`] = s.paterno;
+    salida[`APELLIDOM${suf}`] = s.materno;
+  }
+  return salida;
+}
+
+/**
+ * Autoridades del expediente. Cada una tiene una etiqueta por dato: <<GRADO X>>,
+ * <<NOMBRES X>>, <<APELLIDOP X>> y <<APELLIDOM X>>. <<X>> a secas (versiones
+ * anteriores) escribe el nombre completo.
+ */
+export const ETIQUETAS_AUTORIDAD = [
+  "PRESIDENTE",
+  "SECRETARIO",
+  "ASESOR",
+  "COASESOR",
+  "CO ASESOR",
+  "INTEGRANTE",
+  "SUPLENTE",
+  "PRESIDENTE ETAPA 02",
+  "SECRETARIO ETAPA 02",
+  "VOCAL ETAPA 02",
+  "SUPLENTE ETAPA 02",
+] as const;
+
+export type EtiquetaAutoridad = (typeof ETIQUETAS_AUTORIDAD)[number];
+
+const PATRON_DATO_AUTORIDAD = new RegExp(
+  `^(GRADO|NOMBRES|APELLIDOP|APELLIDOM) (${ETIQUETAS_AUTORIDAD.join("|")})$`,
+);
+
+/** «APELLIDOP ASESOR» → dato «APELLIDOP» de la autoridad «ASESOR»; `null` si no es de una. */
+export function datoDeAutoridad(
+  clave: string,
+): { readonly dato: string; readonly autoridad: EtiquetaAutoridad } | null {
+  const m = PATRON_DATO_AUTORIDAD.exec(clave);
+  return m?.[1] && m[2] ? { dato: m[1], autoridad: m[2] as EtiquetaAutoridad } : null;
+}
+
+/**
+ * Número completo de la resolución decanal («058-2026-FIPS») a partir de lo que
+ * se haya registrado: «447», «058-2026», «RESOLUCIÓN DECANAL 058-2026»…
+ */
+export function numeroResolucionDecanal(registrado: string, anio: string): string {
+  const numero = registrado.trim().replace(/^\D+/, "");
+  if (!numero) return registrado.trim();
+  if (/^\d+$/.test(numero)) return `${numero}-${anio}-FIPS`;
+  return /^\d+\s*-\s*\d{4}$/.test(numero) ? `${numero.replace(/\s+/g, "")}-FIPS` : numero;
+}
+
+/** El asesor vinculado al expediente va primero: es quien mejor identifica al nombre escrito. */
+export function padronDeExpediente(
+  exp: Pick<ExpedienteDocumento, "asesor" | "padron">,
+): PersonaRegistrada[] {
+  return [...(exp.asesor ? [exp.asesor] : []), ...(exp.padron ?? [])];
 }
 
 /** Mapa etiqueta → valor (claves en mayúsculas, como las normaliza segmentar). */
@@ -347,7 +427,8 @@ export function construirDatosDocumento(
   const asesor = formatoNombrePersona(texto(a.asesorNombre)) || formatoAsesor(exp.asesor);
   const coasesor = formatoNombrePersona(texto(a.coAsesor));
   const modFinal =
-    texto(a.modalidadVirtual) || texto(a.modalidadFinal) || MODALIDAD_FINAL[exp.modalidad];
+    // La que se elige en el expediente; `modalidadVirtual` solo existe en registros antiguos.
+    texto(a.modalidadFinal) || texto(a.modalidadVirtual) || MODALIDAD_FINAL[exp.modalidad];
   // Fecha civil de Arequipa (UTC-5), no la del servidor.
   const fechaIso = hoy.toLocaleDateString("en-CA", { timeZone: "America/Lima" });
   const sust = exp.sustentacion ?? null;
@@ -355,7 +436,16 @@ export function construirDatosDocumento(
   const veredictoVal =
     (sust?.actaVeredicto ? (VEREDICTO[sust.actaVeredicto] ?? sust.actaVeredicto) : null) ||
     (texto(a.veredicto) ? (VEREDICTO[texto(a.veredicto)] ?? texto(a.veredicto)) : "");
-  const numeroActa = texto(a.numeroActa) || texto(a.actaNumero) || "001";
+  const numeroActa = texto(a.numeroActa) || texto(a.actaNumero);
+
+  const finalMasculino = /^el\s/i.test(modFinal);
+  // Primero las claves del menú «Fechas de Documentos»; después, las de registros antiguos.
+  const fechaDecanal =
+    texto(a.fechaDecanal) || texto(a.fechaNombramientoJurados) || texto(a.fechaJurados);
+  const fechaJurados =
+    texto(a.fechaNombramientoJurados) || texto(a.fechaDecanal) || texto(a.fechaJurados);
+  const fechaInvitacion =
+    fechaLarga(texto(a.fechaInvitacionPublica) || texto(a.fechaInvitacion)) || fechaLarga(fechaIso);
 
   const datos: Record<string, string> = {
     CODIGO: exp.codigo,
@@ -370,6 +460,9 @@ export function construirDatosDocumento(
     NOMBRES01: p1Nombre,
     NOMBRES02: p2Nombre,
     NOMBRES_CONJUNTOS: nombresConjuntos,
+    // <<NOMBRES>> se reduce a los nombres de pila en `resolverEtiquetasNombre`.
+    ...etiquetasNombreSeparado(p1Nombre, p1, ["", "01", "_1", " 01"]),
+    ...etiquetasNombreSeparado(p2Nombre, p2, ["02", "_2", " 02"]),
     DNI: p2 ? (p1?.dni ?? "") : dnisConjuntos,
     DNI_1: p1?.dni ?? "",
     DNI_2: p2?.dni ?? "",
@@ -390,6 +483,17 @@ export function construirDatosDocumento(
     MODALIDAD: modalidadAEtiqueta(exp.modalidad),
     MOD_F: modFinal,
     "MODALIDAD FINAL": modFinal,
+    // Concordancia con la modalidad final en medio de una oración («la Tesis titulada»).
+    MOD_F_MIN: modFinal.replace(/^(La|El)(?=\s)/, (articulo) => articulo.toLowerCase()),
+    // Contracción: «de la Tesis» / «del Trabajo Académico».
+    DEL_MOD_F: modFinal.replace(/^La(?=\s)/, "de la").replace(/^El(?=\s)/, "del"),
+    // Modalidad final sin artículo: «Tesis», «Trabajo Académico». Sale de la misma que
+    // <<TITULADA>> y <<PRESENTADA>>: nunca «Tesis presentado».
+    TIPO_TRABAJO: modFinal.replace(/^(La|El)\s+/, ""),
+    TITULADA: finalMasculino ? "titulado" : "titulada",
+    PRESENTADA: finalMasculino ? "presentado" : "presentada",
+    // Al inicio de una línea.
+    PRESENTADA_POR: finalMasculino ? "Presentado por" : "Presentada por",
     ASESOR: asesor,
     COASESOR: coasesor,
     "CO ASESOR": coasesor,
@@ -399,18 +503,20 @@ export function construirDatosDocumento(
     RECOMENDACION: texto(a.recomendacion),
     PRESIDENTE: formatoNombrePersona(texto(a.presidente)),
     SECRETARIO: formatoNombrePersona(texto(a.secretario)),
-    INTEGRANTE: formatoNombrePersona(texto(a.integrante)) || asesor || "Dr. Asesor Prueba",
-    "PRESIDENTE ETAPA 02": formatoNombrePersona(
-      texto(a.presidenteE2) || texto(a.presidente) || "Dr. Cecilio Mauro Villavicencio Melgarejo",
-    ),
-    "SECRETARIO ETAPA 02": formatoNombrePersona(
-      texto(a.secretarioE2) || texto(a.secretario) || "Dr. Edwin Carlos Leoncio Gama Quispe",
-    ),
-    "SUPLENTE ETAPA 02": formatoNombrePersona(
-      texto(a.suplenteE2) || "Mg. Hugo Rufino Llamosas Barriga",
-    ),
-    SUPLENTE: formatoNombrePersona(texto(a.suplenteE2) || "Mg. Hugo Rufino Llamosas Barriga"),
+    INTEGRANTE: formatoNombrePersona(texto(a.integrante)) || asesor,
+    // Sin jurado registrado la etiqueta queda pendiente: nunca se imprime a otra persona.
+    "PRESIDENTE ETAPA 02": formatoNombrePersona(texto(a.presidenteE2) || texto(a.presidente)),
+    "SECRETARIO ETAPA 02": formatoNombrePersona(texto(a.secretarioE2) || texto(a.secretario)),
+    "VOCAL ETAPA 02": formatoNombrePersona(texto(a.vocalE2)),
+    "SUPLENTE ETAPA 02": formatoNombrePersona(texto(a.suplenteE2)),
+    SUPLENTE: formatoNombrePersona(texto(a.suplenteE2)),
     DECANAL: normalizarAdministrativo("decanal", texto(a.decanal)),
+    RESOLUCION_DECANAL: numeroResolucionDecanal(
+      normalizarAdministrativo("decanal", texto(a.decanal)),
+      (fechaNormalizada(fechaDecanal) || fechaIso).slice(0, 4),
+    ),
+    // Fecha de la resolución: sin dato queda pendiente, no se asume la de hoy.
+    "FECHA DECANAL": fechaLarga(fechaDecanal),
     "FECHA APERTURA": fechaLarga(a.fechaApertura),
     "FECHA PRESENTACION": fechaLarga(a.fechaPresentacion),
     FECHA: fechaLarga(sust?.fecha ?? a.fechaSustentacion),
@@ -453,6 +559,16 @@ export function construirDatosDocumento(
     "URL REPOSITORIO": texto(exp.validaciones?.urlRepositorio),
     FECHA_EMISION: fechaLarga(fechaIso),
     ANIO: fechaIso.slice(0, 4),
+    ...partesFecha(fechaIso),
+    ANIO_PRESENTACION: (fechaNormalizada(a.fechaPresentacion) || fechaIso).slice(0, 4),
+    // Constancia interna: sin sustentación registrada quedan pendientes.
+    DIA_SUSTENTACION: fechaConDia(sust?.fecha ?? a.fechaSustentacion),
+    FORMA_SUSTENTACION: formaSustentacion(texto(sust?.lugar ?? a.lugarSustentacion)),
+    RESULTADO_SUSTENTACION:
+      RESULTADO_SUSTENTACION[texto(sust?.actaVeredicto) || texto(a.veredicto)] ?? "",
+    // Números que asigna cada oficina: se guardan en el expediente (pestaña Datos).
+    CONSTANCIA_NUM: texto(a.constanciaNum),
+    INFORME_SA_NUM: texto(a.informeSaNum),
     // Etiquetas de formato y compatibilidad con ETIQUETAS.docx
     NOM_MIN: p2
       ? `${toTitleCase(p1Nombre)}\n${toTitleCase(p2Nombre)}`
@@ -460,7 +576,7 @@ export function construirDatosDocumento(
     NOM_MIN02: toTitleCase(p2Nombre),
     NOM_MIN_1: toTitleCase(p1Nombre),
     NOM_MIN_2: toTitleCase(p2Nombre),
-    PROGR_MIN: toTitleCase(exp.programa),
+    PROGR_MIN: formatoTituloFormal(exp.programa),
     CORREO: texto(p1?.email ?? a.correo),
     CORREO_MIN: texto(p1?.email ?? a.correo).toLowerCase(),
     CORREO02: texto(p2?.email ?? a.correo02),
@@ -487,7 +603,7 @@ export function construirDatosDocumento(
     FECHA_PRESENTACION: fechaLarga(a.fechaPresentacion) || fechaLarga(fechaIso),
     "FECHA DE PRESENTACIÓN": fechaLarga(a.fechaPresentacion) || fechaLarga(fechaIso),
     PROGRAMAS02: exp.programa,
-    PROGR_MIN02: toTitleCase(exp.programa),
+    PROGR_MIN02: formatoTituloFormal(exp.programa),
     MODALIDAD02: modalidadAEtiqueta(exp.modalidad),
     ADMIN: formatoNombrePersona(texto(a.admin)),
     CORREO_ADMIN: texto(a.correoAdmin),
@@ -513,27 +629,37 @@ export function construirDatosDocumento(
     "FECHA DE SUSTENTACION": fechaLarga(sust?.fecha ?? a.fechaSustentacion ?? fechaIso),
     "FECHA DE SUSTENTACIÓN": fechaLarga(sust?.fecha ?? a.fechaSustentacion ?? fechaIso),
     "FECHA DE OBSERVACIONES 02":
-      fechaLarga(a.fechaObservaciones02 ?? a.fechaObservacion) || fechaLarga(fechaIso),
+      fechaLarga(
+        texto(a.fechaObservacionesBorrador) ||
+          texto(a.fechaObservaciones02) ||
+          texto(a.fechaObservacion),
+      ) || fechaLarga(fechaIso),
     "FECHA DE SIMILITUD": fechaLarga(a.fechaSimilitud) || fechaLarga(fechaIso),
     "EXPEDIENTE DE SIMILITUD": texto(a.expedienteSimilitud) || exp.codigo,
     "PORCENTAJE DE TURNITIN":
       exp.validaciones?.similitud !== null && exp.validaciones?.similitud !== undefined
         ? `${exp.validaciones.similitud} %`
-        : texto(a.porcentajeTurnitin) || "0 %",
-    FECHA_INVITACION: fechaLarga(a.fechaInvitacion) || fechaLarga(fechaIso),
-    "FECHA DE INVITACIÓN PÚBLICA": fechaLarga(a.fechaInvitacion) || fechaLarga(fechaIso),
-    "FECHA DE INVITACION PUBLICA": fechaLarga(a.fechaInvitacion) || fechaLarga(fechaIso),
+        : texto(a.porcentajeTurnitin),
+    FECHA_INVITACION: fechaInvitacion,
+    "FECHA DE INVITACIÓN PÚBLICA": fechaInvitacion,
+    "FECHA DE INVITACION PUBLICA": fechaInvitacion,
     FECHA_OFICIO_OTI: fechaLarga(a.fechaOficioOti) || fechaLarga(fechaIso),
     FECHA_OFICIO_UGI: fechaLarga(a.fechaOficioUgi) || fechaLarga(fechaIso),
-    "FECHA JURADOS":
-      fechaLarga(a.fechaJurados ?? a.fechaNombramientoJurados) || fechaLarga(fechaIso),
-    "FECHA DE NOMBRAMIENTO DE JURADOS":
-      fechaLarga(a.fechaJurados ?? a.fechaNombramientoJurados) || fechaLarga(fechaIso),
-    OFICIO_OTI: texto(a.oficioOti) || "322-2026",
-    OFICIO_UGI: texto(a.oficioUgi) || "XXX-2026",
-    INFORME_SIMILITUD_NUM: texto(a.informeSimilitudNum) || "001",
+    "FECHA JURADOS": fechaLarga(fechaJurados) || fechaLarga(fechaIso),
+    "FECHA DE NOMBRAMIENTO DE JURADOS": fechaLarga(fechaJurados) || fechaLarga(fechaIso),
+    OFICIO_OTI: texto(a.oficioOti),
+    OFICIO_UGI: texto(a.oficioUgi),
+    INFORME_SIMILITUD_NUM: texto(a.informeSimilitudNum),
     RECOMENDACIONES_TESIS:
       texto(a.recomendacionesTesis) || texto(a.recomendacion) || "Ninguna observación registrada.",
   };
+  const padron = padronDeExpediente(exp);
+  for (const autoridad of ETIQUETAS_AUTORIDAD) {
+    const s = separarAutoridad(datos[autoridad] ?? "", padron);
+    datos[`GRADO ${autoridad}`] = s.grado;
+    datos[`NOMBRES ${autoridad}`] = s.nombres;
+    datos[`APELLIDOP ${autoridad}`] = s.paterno;
+    datos[`APELLIDOM ${autoridad}`] = s.materno;
+  }
   return datos;
 }

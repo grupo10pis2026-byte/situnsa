@@ -2,6 +2,7 @@ import { initContract } from "@ts-rest/core";
 import { z } from "zod";
 import { ErrorEnvelopeSchema } from "./api-conventions.js";
 import { RolUsuarioSchema } from "./enums.js";
+import { ApellidosDTO } from "./persona.schema.js";
 
 /**
  * Gestión de cuentas (página Usuarios, solo administración: `seguridad.*`).
@@ -17,7 +18,7 @@ export const UsuarioDTOSchema = z.object({
   id: z.string().uuid(),
   dni: z.string(),
   nombres: z.string(),
-  apellidos: z.string(),
+  ...ApellidosDTO,
   email: z.string(),
   rol: RolUsuarioSchema,
   activo: z.boolean(),
@@ -33,7 +34,8 @@ export const UsuarioDTOSchema = z.object({
 export const CrearUsuarioSchema = z.object({
   dni: z.string().max(20),
   nombres: z.string().max(200),
-  apellidos: z.string().max(200),
+  apellidoPaterno: z.string().max(200),
+  apellidoMaterno: z.string().max(200).default(""),
   email: z.string().max(255),
   rol: RolPersonalSchema,
 });

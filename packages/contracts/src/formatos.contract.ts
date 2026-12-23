@@ -90,7 +90,10 @@ export const FormatoDTOSchema = z.object({
   agregado: z.boolean(),
   /** true = eliminado del catálogo (no se genera); se puede restaurar. */
   archivado: z.boolean(),
+  /** Nombre vigente (el original o el que eligió el área). */
   nombre: z.string(),
+  /** Nombre con el que viene del sistema; `null` si lo agregó el área. */
+  nombreOriginal: z.string().nullable(),
   archivoBase: z.string(),
   origen: z.enum(["BASE", "PERSONALIZADO"]),
   versionActiva: FormatoVersionDTOSchema.nullable(),
@@ -120,6 +123,31 @@ export const SubirFormatoResultadoDTOSchema = z.object({
   version: FormatoVersionDTOSchema,
   /** Etiquetas que Word había partido y el sistema unió. */
   reparadas: z.number().int(),
+});
+
+/** Etiqueta `<<CAMPO>>` de la plantilla vigente y cómo se imprime su dato. */
+export const EtiquetaFormatoDTOSchema = z.object({
+  clave: z.string(),
+  /** true = «Solo mayúsculas»; false = «Mayúsculas y minúsculas». */
+  mayusculas: z.boolean(),
+  /** false = el sistema no sabe rellenarla (queda resaltada como pendiente). */
+  reconocida: z.boolean(),
+  /** Dato de ejemplo en cada presentación; vacío si no hay ejemplo. */
+  ejemplo: z.string(),
+  ejemploMayusculas: z.string(),
+});
+
+export const EtiquetasFormatoDTOSchema = z.object({
+  etiquetas: z.array(EtiquetaFormatoDTOSchema),
+  /** false = Mesa de Partes: se entrega en blanco y sus etiquetas no se rellenan. */
+  configurable: z.boolean(),
+});
+
+export const ConfigurarEtiquetasBodySchema = z.object({
+  etiquetas: z
+    .array(z.object({ clave: z.string().min(1).max(200), mayusculas: z.boolean() }))
+    .min(1)
+    .max(300),
 });
 
 export const ActualizarFormatoBodySchema = z
@@ -182,6 +210,9 @@ export type SubirFormatoResultadoDTO = z.infer<typeof SubirFormatoResultadoDTOSc
 export type EtapaFormato = z.infer<typeof EtapaFormatoSchema>;
 export type ActualizarFormatoBody = z.infer<typeof ActualizarFormatoBodySchema>;
 export type ReemplazoFormato = z.infer<typeof ReemplazoFormatoSchema>;
+export type EtiquetaFormatoDTO = z.infer<typeof EtiquetaFormatoDTOSchema>;
+export type EtiquetasFormatoDTO = z.infer<typeof EtiquetasFormatoDTOSchema>;
+export type ConfigurarEtiquetasBody = z.infer<typeof ConfigurarEtiquetasBodySchema>;
 export type EditarFormatoBody = z.infer<typeof EditarFormatoBodySchema>;
 export type EditarFormatoResultadoDTO = z.infer<typeof EditarFormatoResultadoDTOSchema>;
 
@@ -218,7 +249,7 @@ export const formatosContract = c.router({
     body: ActualizarFormatoBodySchema,
     responses: { 200: FormatoDTOSchema, ...errores },
     summary:
-      "Mueve el formato a otra etapa (no hacia/desde Mesa de Partes) o renombra uno agregado",
+      "Renombra el formato (el nombre original quita el cambio) o lo mueve a otra etapa (no hacia/desde Mesa de Partes)",
   },
   eliminarFormato: {
     method: "DELETE",
@@ -243,6 +274,21 @@ export const formatosContract = c.router({
     body: EditarFormatoBodySchema,
     responses: { 200: EditarFormatoResultadoDTOSchema, ...errores },
     summary: "Buscar y reemplazar texto en la plantilla vigente (simula o crea una versión)",
+  },
+  etiquetasFormato: {
+    method: "GET",
+    path: "/api/formatos/:variante/:tipo/etiquetas",
+    pathParams: paramsFormato,
+    responses: { 200: EtiquetasFormatoDTOSchema, ...errores },
+    summary: "Etiquetas de la plantilla vigente y su presentación (mayúsculas)",
+  },
+  configurarEtiquetas: {
+    method: "PUT",
+    path: "/api/formatos/:variante/:tipo/etiquetas",
+    pathParams: paramsFormato,
+    body: ConfigurarEtiquetasBodySchema,
+    responses: { 200: EtiquetasFormatoDTOSchema, ...errores },
+    summary: "Define qué etiquetas del formato se imprimen solo en mayúsculas",
   },
   activarVersionFormato: {
     method: "POST",

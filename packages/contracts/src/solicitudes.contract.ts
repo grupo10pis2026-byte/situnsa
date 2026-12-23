@@ -11,6 +11,7 @@ import {
   ModalidadSchema,
   ViaIngresoSchema,
 } from "./enums.js";
+import { ApellidoMaternoSchema, ApellidoPaternoSchema, ApellidosDTO } from "./persona.schema.js";
 
 const c = initContract();
 
@@ -20,7 +21,8 @@ const c = initContract();
 
 export const ParticipanteSolicitudInputSchema = z.object({
   nombres: z.string().trim().min(2, "Nombres mínimos 2 caracteres").max(160),
-  apellidos: z.string().trim().min(2, "Apellidos mínimos 2 caracteres").max(160),
+  apellidoPaterno: ApellidoPaternoSchema,
+  apellidoMaterno: ApellidoMaternoSchema.default(""),
   dni: z
     .string()
     .trim()
@@ -147,7 +149,8 @@ export const ActualizarDatosMenoresSchema = z.object({
       z.object({
         id: z.string().uuid(),
         nombres: z.string().trim().min(2, "Nombres mínimos 2 caracteres").max(160).optional(),
-        apellidos: z.string().trim().min(2, "Apellidos mínimos 2 caracteres").max(160).optional(),
+        apellidoPaterno: ApellidoPaternoSchema.optional(),
+        apellidoMaterno: ApellidoMaternoSchema.optional(),
         // Omitirlo conserva el valor; no se admite vaciarlo (el CUI es obligatorio).
         cui: z
           .string()
@@ -228,7 +231,7 @@ export const SolicitudParticipanteDTOSchema = z.object({
   id: z.string().uuid(),
   orden: z.number().int(),
   nombres: z.string(),
-  apellidos: z.string(),
+  ...ApellidosDTO,
   dni: z.string(),
   cui: z.string().nullable(),
   email: z.string(),

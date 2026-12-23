@@ -5,6 +5,8 @@
  * amarillo; aquí el renderer las resalta). Puro, sin I/O.
  */
 
+import { gradoCanonico } from "./grados.js";
+
 export interface Segmento {
   readonly texto: string;
   /** true = etiqueta sin dato (se resalta en el documento generado). */
@@ -28,6 +30,16 @@ export function extraerEtiquetas(texto: string): string[] {
 }
 
 /**
+ * Valor de una etiqueta según lo que tiene delante: un apellido con partícula va
+ * en minúscula tras el nombre («Lucero del Campo») y con mayúscula inicial si
+ * encabeza («Del Campo Imaginario, Lucero»). `previo` = texto de la plantilla.
+ */
+export function valorEnContexto(clave: string, valor: string, previo: string): string {
+  if (!clave.startsWith("APELLIDOP") || /NOMBRES[^<>]*>>\s*$/i.test(previo)) return valor;
+  return valor.charAt(0).toLocaleUpperCase("es") + valor.slice(1);
+}
+
+/**
  * Divide el texto en segmentos: los datos insertados y las etiquetas
  * pendientes (sin dato o vacías) por separado, en orden.
  */
@@ -40,11 +52,23 @@ export function segmentar(
   let ultimo = 0;
   for (const m of texto.matchAll(PATRON)) {
     const inicio = m.index ?? 0;
-    if (inicio > ultimo) segmentos.push({ texto: texto.slice(ultimo, inicio), pendiente: false });
     const clave = claveEtiqueta(m[1] ?? "");
     const valor = (datos[clave] ?? "").trim();
+    // Persona con un solo apellido: <<APELLIDOM>> se omite con su espacio, no queda pendiente.
+    const paterno = clave.startsWith("APELLIDOM") ? clave.replace("APELLIDOM", "APELLIDOP") : "";
+    const omitir = !valor && Boolean(paterno && (datos[paterno] ?? "").trim());
+    const previo = texto.slice(ultimo, inicio);
+    const fijo = omitir ? previo.replace(/ $/, "") : previo;
+    if (fijo) segmentos.push({ texto: fijo, pendiente: false });
+    if (omitir) {
+      ultimo = inicio + m[0].length;
+      continue;
+    }
     if (valor) {
-      segmentos.push({ texto: valor, pendiente: false });
+      segmentos.push({
+        texto: valorEnContexto(clave, valor, texto.slice(0, inicio)),
+        pendiente: false,
+      });
     } else {
       segmentos.push({ texto: `<<${clave}>>`, pendiente: true });
       pendientes.add(clave);
@@ -161,6 +185,17 @@ export function fechaLatina(texto: string | null | undefined): string {
 }
 
 /**
+ * Fecha de emisión por partes, para «a los 5 días del mes de junio de 2026».
+ * Vacío si la fecha no es reconocible (las etiquetas quedan como estaban).
+ */
+export function partesFecha(fecha: string | null | undefined): Record<string, string> {
+  const [anio, mes, dia] = fechaIso(fecha).split("-");
+  const nombreMes = MESES[Number(mes) - 1];
+  if (!anio || !dia || !nombreMes) return {};
+  return { DIA_EMISION: String(Number(dia)), MES_EMISION: nombreMes, ANIO_EMISION: anio };
+}
+
+/**
  * Normaliza horas a formato estricto 24h "HH:mm", requerido por `<input type="time">`.
  * Acepta: "9:00", "09:00", "09:00:00", "09:00 hrs", "14:30".
  */
@@ -188,28 +223,6 @@ export function esEtiquetaHora(clave: string): boolean {
   return k.startsWith("HORA") || k.includes("HORA");
 }
 
-const PREFIJOS_GRADO: Record<string, string> = {
-  dr: "Dr.",
-  "dr.": "Dr.",
-  dra: "Dra.",
-  "dra.": "Dra.",
-  mg: "Mg.",
-  "mg.": "Mg.",
-  mgtr: "Mgtr.",
-  "mgtr.": "Mgtr.",
-  msc: "MSc.",
-  "msc.": "MSc.",
-  "m.sc.": "MSc.",
-  ing: "Ing.",
-  "ing.": "Ing.",
-  lic: "Lic.",
-  "lic.": "Lic.",
-  abg: "Abg.",
-  "abg.": "Abg.",
-  bach: "Bach.",
-  "bach.": "Bach.",
-};
-
 const CONECTORES_NOMBRE = new Set(["de", "del", "la", "las", "los", "y", "e"]);
 
 /**
@@ -226,8 +239,7 @@ export function formatoAutoridad(texto: string | null | undefined): string {
   const resultado: string[] = [];
   let inicio = 0;
 
-  const primera = primeraRaw.toLowerCase();
-  const prefijo = PREFIJOS_GRADO[primera];
+  const prefijo = gradoCanonico(primeraRaw);
   if (prefijo) {
     resultado.push(prefijo);
     inicio = 1;

@@ -1,3 +1,4 @@
+import { normalizarGrado } from "../documentos/grados.js";
 import { DomainError } from "../shared/domain-error.base.js";
 import { fail, ok, type Result } from "../shared/result.js";
 import { normalizarTextoTaller } from "./configuracion.js";
@@ -9,22 +10,21 @@ import { normalizarTextoTaller } from "./configuracion.js";
 
 export const DOMINIO_CORREO_INSTITUCIONAL = "unsa.edu.pe";
 
-/** Grados que ofrece el formulario (spec P15: "Grado (Dr./Mg.)"). */
-export const GRADOS_ASESOR = ["Dr.", "Mg."] as const;
-
 /** Archivos del perfil (CV y otros): solo PDF. */
 export const FORMATOS_ARCHIVO_ASESOR = ["application/pdf"] as const;
 export const MAX_MB_ARCHIVO_ASESOR = 10;
 
 export interface ErrorCampoAsesor {
-  campo: "dni" | "nombres" | "apellidos" | "email" | "telefono" | "grado";
+  campo: "dni" | "nombres" | "apellidoPaterno" | "apellidoMaterno" | "email" | "telefono" | "grado";
   mensaje: string;
 }
 
 export interface DatosAsesor {
   dni: string;
   nombres: string;
-  apellidos: string;
+  apellidoPaterno: string;
+  /** Vacío si registra un solo apellido. */
+  apellidoMaterno: string;
   email: string;
   telefono: string | null;
   grado: string | null;
@@ -40,15 +40,17 @@ export function validarDatosAsesor(
   const errores: ErrorCampoAsesor[] = [];
   const dni = input.dni.trim();
   const nombres = normalizarTextoTaller(input.nombres);
-  const apellidos = normalizarTextoTaller(input.apellidos);
+  const apellidoPaterno = normalizarTextoTaller(input.apellidoPaterno);
+  const apellidoMaterno = normalizarTextoTaller(input.apellidoMaterno);
   const email = input.email.trim().toLowerCase();
   const telefono = input.telefono === null ? "" : normalizarTextoTaller(input.telefono);
-  const grado = input.grado === null ? "" : normalizarTextoTaller(input.grado);
+  const grado = normalizarGrado(input.grado) ?? "";
 
   if (!/^\d{8}$/.test(dni)) errores.push({ campo: "dni", mensaje: "El DNI tiene 8 dígitos" });
   if (nombres.length < 2) errores.push({ campo: "nombres", mensaje: "Escribe los nombres" });
-  if (apellidos.length < 2) errores.push({ campo: "apellidos", mensaje: "Escribe los apellidos" });
-  if (nombres.length > 160 || apellidos.length > 160)
+  if (apellidoPaterno.length < 2)
+    errores.push({ campo: "apellidoPaterno", mensaje: "Escribe el apellido paterno" });
+  if (nombres.length > 160 || apellidoPaterno.length + apellidoMaterno.length > 160)
     errores.push({ campo: "nombres", mensaje: "El nombre es demasiado largo" });
   if (!CORREO_RE.test(email)) errores.push({ campo: "email", mensaje: "Escribe un correo válido" });
   else if (!email.endsWith(`@${DOMINIO_CORREO_INSTITUCIONAL}`))
@@ -69,7 +71,8 @@ export function validarDatosAsesor(
   return ok({
     dni,
     nombres,
-    apellidos,
+    apellidoPaterno,
+    apellidoMaterno,
     email,
     telefono: telefono === "" ? null : telefono,
     grado: grado === "" ? null : grado,

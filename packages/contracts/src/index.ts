@@ -13,10 +13,11 @@ import { fichaCierreContract } from "./ficha-cierre.contract.js";
 import { formatosContract } from "./formatos.contract.js";
 import { gruposDocumentosContract } from "./grupos-documentos.contract.js";
 import { hitosContract } from "./hitos.contract.js";
+import { juradosContract } from "./jurados.contract.js";
 import { miTallerContract } from "./mi-taller.contract.js";
 import { numeracionContract } from "./numeracion.contract.js";
 import { pagosTallerContract } from "./pagos-taller.contract.js";
-import { programasContract } from "./programas.contract.js";
+import { programasContract, programasGestionContract } from "./programas.contract.js";
 import { proyectosContract } from "./proyectos.contract.js";
 import { seguimientoContract } from "./seguimiento.contract.js";
 import { seguridadContract } from "./seguridad.contract.js";
@@ -63,9 +64,11 @@ export interface AppContract {
   seguridad: typeof seguridadContract;
   seguimiento: typeof seguimientoContract;
   cierre: typeof cierreContract;
+  jurados: typeof juradosContract;
   configuracion: typeof configuracionContract;
   tallerConfiguracion: typeof tallerConfiguracionContract;
   programas: typeof programasContract;
+  programasGestion: typeof programasGestionContract;
   formatos: typeof formatosContract;
   numeracion: typeof numeracionContract;
   gruposDocumentos: typeof gruposDocumentosContract;
@@ -93,9 +96,11 @@ export const appContract: AppContract = c.router({
   seguridad: seguridadContract,
   seguimiento: seguimientoContract,
   cierre: cierreContract,
+  jurados: juradosContract,
   configuracion: configuracionContract,
   tallerConfiguracion: tallerConfiguracionContract,
   programas: programasContract,
+  programasGestion: programasGestionContract,
   formatos: formatosContract,
   numeracion: numeracionContract,
   gruposDocumentos: gruposDocumentosContract,
@@ -120,6 +125,7 @@ export * from "./ficha-cierre.contract.js";
 export * from "./formatos.contract.js";
 export * from "./grupos-documentos.contract.js";
 export * from "./hitos.contract.js";
+export * from "./jurados.contract.js";
 export * from "./mi-taller.contract.js";
 export * from "./notificaciones.contract.js";
 export * from "./numeracion.contract.js";

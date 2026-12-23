@@ -36,7 +36,8 @@ describe("validarAltaPersonal", () => {
     const r = validarAltaPersonal({
       dni: " 70000001 ",
       nombres: "  Ana   María ",
-      apellidos: "Pérez",
+      apellidoPaterno: "Pérez",
+      apellidoMaterno: "",
       email: " Ana.Perez@UNSA.edu.pe ",
       rol: "SECRETARIA",
     });
@@ -45,7 +46,8 @@ describe("validarAltaPersonal", () => {
       value: {
         dni: "70000001",
         nombres: "Ana María",
-        apellidos: "Pérez",
+        apellidoPaterno: "Pérez",
+        apellidoMaterno: "",
         email: "ana.perez@unsa.edu.pe",
         rol: "SECRETARIA",
       },
@@ -55,7 +57,8 @@ describe("validarAltaPersonal", () => {
     const r = validarAltaPersonal({
       dni: "12",
       nombres: "",
-      apellidos: "P",
+      apellidoPaterno: "P",
+      apellidoMaterno: "",
       email: "x",
       rol: "TESISTA",
     });
@@ -64,7 +67,7 @@ describe("validarAltaPersonal", () => {
       expect(r.error.errores.map((e) => e.campo)).toEqual([
         "dni",
         "nombres",
-        "apellidos",
+        "apellidoPaterno",
         "email",
         "rol",
       ]);

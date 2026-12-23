@@ -1,6 +1,7 @@
 import { initContract } from "@ts-rest/core";
 import { z } from "zod";
 import { ErrorEnvelopeSchema } from "./api-conventions.js";
+import { ApellidosDTO } from "./persona.schema.js";
 
 /**
  * Asesores del Taller de Tesis (spec v1.0 §9 P15 lista y P10 perfil).
@@ -22,7 +23,7 @@ export const AsesorDTOSchema = z.object({
   id: z.string().uuid(),
   dni: z.string(),
   nombres: z.string(),
-  apellidos: z.string(),
+  ...ApellidosDTO,
   email: z.string(),
   telefono: z.string().nullable(),
   grado: z.string().nullable(),
@@ -68,7 +69,8 @@ const grado = z.string().max(40).nullable();
 export const CrearAsesorSchema = z.object({
   dni: z.string().max(20),
   nombres: z.string().max(200),
-  apellidos: z.string().max(200),
+  apellidoPaterno: z.string().max(200),
+  apellidoMaterno: z.string().max(200).default(""),
   email: z.string().max(255),
   telefono: telefono.optional(),
   grado: grado.optional(),
@@ -78,7 +80,8 @@ export const CrearAsesorSchema = z.object({
 
 export const EditarAsesorSchema = z.object({
   nombres: z.string().max(200).optional(),
-  apellidos: z.string().max(200).optional(),
+  apellidoPaterno: z.string().max(200).optional(),
+  apellidoMaterno: z.string().max(200).optional(),
   email: z.string().max(255).optional(),
   telefono: telefono.optional(),
   grado: grado.optional(),

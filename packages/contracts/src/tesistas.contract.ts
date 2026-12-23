@@ -1,6 +1,7 @@
 import { initContract } from "@ts-rest/core";
 import { z } from "zod";
 import { ErrorEnvelopeSchema } from "./api-conventions.js";
+import { ApellidoMaternoSchema, ApellidoPaternoSchema, ApellidosDTO } from "./persona.schema.js";
 
 const c = initContract();
 
@@ -9,7 +10,7 @@ export const TesistaDTOSchema = z.object({
   dni: z.string(),
   cui: z.string().nullable(),
   nombres: z.string(),
-  apellidos: z.string(),
+  ...ApellidosDTO,
   email: z.string(),
   telefono: z.string().nullable(),
   nacionalidad: z.string().nullable(),
@@ -29,7 +30,8 @@ export const CrearTesistaSchema = z.object({
   dni: z.string().regex(/^\d{8}$/, "DNI debe tener 8 dígitos"),
   cui: z.string().max(16).nullable().optional(),
   nombres: z.string().min(2).max(160),
-  apellidos: z.string().min(2).max(160),
+  apellidoPaterno: ApellidoPaternoSchema,
+  apellidoMaterno: ApellidoMaternoSchema.default(""),
   email: z.string().email(),
   telefono: z.string().max(20).nullable().optional(),
   nacionalidad: z.string().max(64).nullable().optional(),
@@ -46,7 +48,8 @@ export const ActualizarTesistaSchema = z.object({
     .optional(),
   cui: z.string().max(16).nullable().optional(),
   nombres: z.string().min(2).max(160).optional(),
-  apellidos: z.string().min(2).max(160).optional(),
+  apellidoPaterno: ApellidoPaternoSchema.optional(),
+  apellidoMaterno: ApellidoMaternoSchema.optional(),
   email: z.string().email().optional(),
   telefono: z.string().max(20).nullable().optional(),
   nacionalidad: z.string().max(64).nullable().optional(),

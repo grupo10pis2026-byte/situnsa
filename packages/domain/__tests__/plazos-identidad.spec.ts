@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { cargaHabilitadaTesista } from "../src/expediente/checklist-catalogo.js";
 import { compararNombre, normalizarNombre } from "../src/expediente/identidad.js";
 import { evaluarPlazo, plazoMaximoDiasHabiles } from "../src/expediente/plazos.js";
-import { esProgramaOficial } from "../src/expediente/seguimiento-catalogo.js";
 
 describe("plazos del catálogo (RN-PLZ)", () => {
   it.each([
@@ -61,11 +60,6 @@ describe("identidad nombre–DNI (HU-0019)", () => {
 });
 
 describe("catálogos", () => {
-  it("solo acepta programas oficiales exactos (INC-01)", () => {
-    expect(esProgramaOficial("SEGUNDA ESPECIALIDAD EN INGENIERÍA DE SISTEMAS")).toBe(true);
-    expect(esProgramaOficial("Seleccione")).toBe(false);
-  });
-
   it("RN-06: el tesista carga lo de su subetapa activa y lo observado", () => {
     const plan = {
       tipo: "PLAN_ESTRUCTURADO",

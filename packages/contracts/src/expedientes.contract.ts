@@ -6,11 +6,13 @@ import {
   PaginacionQuerySchema,
 } from "./api-conventions.js";
 import { EstadoExpedienteSchema, ModalidadSchema } from "./enums.js";
+import { ApellidoMaternoSchema, ApellidoPaternoSchema, ApellidosDTO } from "./persona.schema.js";
 
 /** Registro de Nuevo Expediente §10: 1–2 participantes + validaciones RN-01.1. */
 export const ParticipanteInputSchema = z.object({
   nombres: z.string().min(2).max(160),
-  apellidos: z.string().min(2).max(160),
+  apellidoPaterno: ApellidoPaternoSchema,
+  apellidoMaterno: ApellidoMaternoSchema.default(""),
   dni: z.string().regex(/^\d{8}$/, "DNI debe tener 8 dígitos"),
   cui: z.string().max(16).optional(),
   email: z.string().email("Correo inválido"),
@@ -55,7 +57,7 @@ export const PersonaDTOSchema = z.object({
   dni: z.string(),
   cui: z.string().nullable(),
   nombres: z.string(),
-  apellidos: z.string(),
+  ...ApellidosDTO,
   email: z.string(),
   telefono: z.string().nullable(),
   nacionalidad: z.string().nullable(),
@@ -97,6 +99,7 @@ export const DatosAdminDTOSchema = z.object({
   integrante: z.string().nullable(),
   presidenteE2: z.string().nullable(),
   secretarioE2: z.string().nullable(),
+  vocalE2: z.string().nullable(),
   suplenteE2: z.string().nullable(),
   decanal: z.string().nullable(),
   fechaSustentacion: z.string().nullable(),
@@ -117,6 +120,15 @@ export const DatosAdminDTOSchema = z.object({
   fechaOficioOti: z.string().nullable().optional(),
   fechaOficioUgi: z.string().nullable().optional(),
   fechaNombramientoJurados: z.string().nullable().optional(),
+  fechaDecreto: z.string().nullable().optional(),
+  fechaObservacion: z.string().nullable().optional(),
+  // Números que asigna cada oficina a sus documentos
+  numeroActa: z.string().nullable().optional(),
+  constanciaNum: z.string().nullable().optional(),
+  informeSaNum: z.string().nullable().optional(),
+  informeSimilitudNum: z.string().nullable().optional(),
+  oficioOti: z.string().nullable().optional(),
+  oficioUgi: z.string().nullable().optional(),
 });
 
 /** Documento del checklist (tarjeta documental §7–§8 INTERFACES). */
@@ -205,6 +217,8 @@ export const ExpedienteDetalleDTOSchema = ExpedienteDTOSchema.extend({
   datosAdmin: DatosAdminDTOSchema,
   checklist: z.array(ChecklistItemDTOSchema),
   generados: z.array(DocumentoGeneradoDTOSchema),
+  /** Nombres que el área eligió en «Gestión de formatos», por tipo documental. */
+  nombresFormatos: z.record(z.string(), z.string()).optional(),
   subetapas: z.array(SubetapaDTOSchema),
   subetapaActiva: z
     .object({
@@ -245,17 +259,20 @@ const patchBase = {
   /** RN-L10: etiqueta del ComboBox; el backend deriva el enum canónico. */
   modalidad: EtiquetaModalidadSchema.optional(),
   modalidad02: EtiquetaModalidadSchema.optional(),
-  modalidadFinal: EtiquetaModalidadFinalSchema.optional(),
+  /** Vacío = se deduce de la modalidad del expediente. */
+  modalidadFinal: z.union([EtiquetaModalidadFinalSchema, z.literal("")]).optional(),
   asesorNombre: z.string().max(160).optional(),
   /** Datos personales de los participantes: solo un administrador (ADMIN_SISTEMA). */
   participante1Nombres: z.string().trim().min(2).max(160).optional(),
-  participante1Apellidos: z.string().trim().min(2).max(160).optional(),
+  participante1ApellidoPaterno: ApellidoPaternoSchema.optional(),
+  participante1ApellidoMaterno: ApellidoMaternoSchema.optional(),
   participante1Dni: z
     .string()
     .regex(/^\d{8}$/, "DNI debe tener 8 dígitos")
     .optional(),
   participante2Nombres: z.string().trim().min(2).max(160).optional(),
-  participante2Apellidos: z.string().trim().min(2).max(160).optional(),
+  participante2ApellidoPaterno: ApellidoPaternoSchema.optional(),
+  participante2ApellidoMaterno: ApellidoMaternoSchema.optional(),
   participante2Dni: z
     .string()
     .regex(/^\d{8}$/, "DNI debe tener 8 dígitos")
@@ -283,6 +300,7 @@ const patchBase = {
   integrante: z.string().max(160).optional(),
   presidenteE2: z.string().max(160).optional(),
   secretarioE2: z.string().max(160).optional(),
+  vocalE2: z.string().max(160).optional(),
   suplenteE2: z.string().max(160).optional(),
   decanal: z.string().max(160).optional(),
   fechaSustentacion: z.string().max(32).optional(),
@@ -303,6 +321,15 @@ const patchBase = {
   fechaOficioOti: z.string().max(32).optional(),
   fechaOficioUgi: z.string().max(32).optional(),
   fechaNombramientoJurados: z.string().max(32).optional(),
+  fechaDecreto: z.string().max(32).optional(),
+  fechaObservacion: z.string().max(32).optional(),
+  // Números que asigna cada oficina a sus documentos
+  numeroActa: z.string().max(64).optional(),
+  constanciaNum: z.string().max(64).optional(),
+  informeSaNum: z.string().max(64).optional(),
+  informeSimilitudNum: z.string().max(64).optional(),
+  oficioOti: z.string().max(64).optional(),
+  oficioUgi: z.string().max(64).optional(),
   expectedUpdatedAt: z.string().optional(),
 };
 

@@ -1,50 +1,71 @@
 import { initContract } from "@ts-rest/core";
 import { z } from "zod";
 import { ErrorEnvelopeSchema } from "./api-conventions.js";
+import {
+  ApellidoMaternoSchema,
+  ApellidoPaternoSchema,
+  ApellidosDTO,
+  GradoAutoridadSchema,
+} from "./persona.schema.js";
 
 const c = initContract();
 
 export const AutoridadTipoSchema = z.enum(["PRESIDENTE", "SECRETARIO", "ASESOR", "CO_ASESOR"]);
 export type AutoridadTipo = z.infer<typeof AutoridadTipoSchema>;
 
+/** Cargos que se registran en el padrón. Los asesores tienen su propio módulo (cuenta y taller). */
+export const CargoPadronSchema = z.enum(["PRESIDENTE", "SECRETARIO", "CO_ASESOR"]);
+export type CargoPadron = z.infer<typeof CargoPadronSchema>;
+
 export const AutoridadDTOSchema = z.object({
   id: z.string().uuid(),
   tipo: AutoridadTipoSchema,
   dni: z.string(),
   nombres: z.string(),
-  apellidos: z.string(),
+  ...ApellidosDTO,
   email: z.string(),
   telefono: z.string().nullable(),
   grado: z.string().nullable(),
   activo: z.boolean(),
+  /** Expedientes en los que figura (con cualquier cargo): si hay, no se puede eliminar. */
+  expedientes: z.number().int(),
   createdAt: z.string(),
 });
 export type AutoridadDTO = z.infer<typeof AutoridadDTOSchema>;
 
+const datosPersona = {
+  dni: z.string().regex(/^\d{8}$/, "El DNI tiene 8 dígitos"),
+  nombres: z.string().trim().min(2, "Escriba los nombres").max(160, "Es demasiado largo"),
+  apellidoPaterno: ApellidoPaternoSchema,
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .email("Escriba un correo válido")
+    .max(255, "Es demasiado largo"),
+  telefono: z
+    .string()
+    .trim()
+    .regex(/^(\+?[0-9 ]{6,20})?$/, "Escriba solo números (6 a 20)")
+    .nullable()
+    .optional(),
+  grado: GradoAutoridadSchema,
+};
+
 export const CrearAutoridadSchema = z.object({
-  tipo: AutoridadTipoSchema,
-  dni: z.string().regex(/^\d{8}$/, "DNI debe tener 8 dígitos"),
-  nombres: z.string().min(2).max(160),
-  apellidos: z.string().min(2).max(160),
-  email: z.string().email(),
-  telefono: z.string().max(20).nullable().optional(),
-  grado: z.string().max(16).nullable().optional(),
+  ...datosPersona,
+  tipo: CargoPadronSchema,
+  apellidoMaterno: ApellidoMaternoSchema.default(""),
 });
 export type CrearAutoridadInput = z.infer<typeof CrearAutoridadSchema>;
 
-export const ActualizarAutoridadSchema = z.object({
-  tipo: AutoridadTipoSchema.optional(),
-  dni: z
-    .string()
-    .regex(/^\d{8}$/, "DNI debe tener 8 dígitos")
-    .optional(),
-  nombres: z.string().min(2).max(160).optional(),
-  apellidos: z.string().min(2).max(160).optional(),
-  email: z.string().email().optional(),
-  telefono: z.string().max(20).nullable().optional(),
-  grado: z.string().max(16).nullable().optional(),
-  activo: z.boolean().optional(),
-});
+export const ActualizarAutoridadSchema = z
+  .object({
+    ...datosPersona,
+    apellidoMaterno: ApellidoMaternoSchema,
+    activo: z.boolean(),
+  })
+  .partial();
 export type ActualizarAutoridadInput = z.infer<typeof ActualizarAutoridadSchema>;
 
 export const autoridadesContract = c.router({
@@ -71,6 +92,8 @@ export const autoridadesContract = c.router({
       400: ErrorEnvelopeSchema,
       401: ErrorEnvelopeSchema,
       403: ErrorEnvelopeSchema,
+      404: ErrorEnvelopeSchema,
+      409: ErrorEnvelopeSchema,
     },
     summary: "Crear autoridad",
   },
@@ -85,6 +108,7 @@ export const autoridadesContract = c.router({
       401: ErrorEnvelopeSchema,
       403: ErrorEnvelopeSchema,
       404: ErrorEnvelopeSchema,
+      409: ErrorEnvelopeSchema,
     },
     summary: "Modificar autoridad",
   },
@@ -99,6 +123,7 @@ export const autoridadesContract = c.router({
       401: ErrorEnvelopeSchema,
       403: ErrorEnvelopeSchema,
       404: ErrorEnvelopeSchema,
+      409: ErrorEnvelopeSchema,
     },
     summary: "Eliminar autoridad",
   },

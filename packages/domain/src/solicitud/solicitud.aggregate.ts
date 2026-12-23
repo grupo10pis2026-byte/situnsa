@@ -46,7 +46,8 @@ export function assertTransitionSolicitud(
 
 export interface SolicitudParticipanteData {
   nombres: string;
-  apellidos: string;
+  apellidoPaterno: string;
+  apellidoMaterno: string;
   dni: string;
   email: string;
   telefono?: string;
@@ -56,7 +57,7 @@ export interface SolicitudParticipanteData {
 /**
  * Reglas de validación pura para participantes de la solicitud:
  * - DNI exactamente de 8 dígitos numéricos.
- * - Nombres y apellidos obligatorios.
+ * - Nombres y apellido paterno obligatorios.
  * - Emails sintácticamente válidos.
  * - Si hay dos participantes, DNI y correo deben ser distintos.
  */
@@ -70,9 +71,12 @@ export function validarParticipantesSolicitud(
       new DomainError("VALIDACION_FALLIDA", "El DNI del Tesista 01 debe tener 8 dígitos numéricos"),
     );
   }
-  if (!p1.nombres.trim() || !p1.apellidos.trim()) {
+  if (!p1.nombres.trim() || !p1.apellidoPaterno.trim()) {
     return fail(
-      new DomainError("VALIDACION_FALLIDA", "Nombres y apellidos del Tesista 01 son obligatorios"),
+      new DomainError(
+        "VALIDACION_FALLIDA",
+        "Nombres y apellido paterno del Tesista 01 son obligatorios",
+      ),
     );
   }
   if (!p1.email.trim() || !p1.email.includes("@")) {
@@ -96,11 +100,11 @@ export function validarParticipantesSolicitud(
         ),
       );
     }
-    if (!p2.nombres.trim() || !p2.apellidos.trim()) {
+    if (!p2.nombres.trim() || !p2.apellidoPaterno.trim()) {
       return fail(
         new DomainError(
           "VALIDACION_FALLIDA",
-          "Nombres y apellidos del Tesista 02 son obligatorios",
+          "Nombres y apellido paterno del Tesista 02 son obligatorios",
         ),
       );
     }

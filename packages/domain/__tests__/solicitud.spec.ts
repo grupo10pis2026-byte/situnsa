@@ -37,7 +37,8 @@ describe("Validación de participantes en Solicitud", () => {
   it("acepta participante titular válido con DNI de 8 dígitos", () => {
     const res = validarParticipantesSolicitud({
       nombres: "Juan Carlos",
-      apellidos: "Pérez Quispe",
+      apellidoPaterno: "Pérez",
+      apellidoMaterno: "Quispe",
       dni: "71234567",
       email: "jperez@unsa.edu.pe",
     });
@@ -47,7 +48,8 @@ describe("Validación de participantes en Solicitud", () => {
   it("rechaza DNI con longitud inválida", () => {
     const res = validarParticipantesSolicitud({
       nombres: "Juan Carlos",
-      apellidos: "Pérez Quispe",
+      apellidoPaterno: "Pérez",
+      apellidoMaterno: "Quispe",
       dni: "12345",
       email: "jperez@unsa.edu.pe",
     });
@@ -60,7 +62,8 @@ describe("Validación de participantes en Solicitud", () => {
   it("rechaza correo no institucional en participante", () => {
     const res = validarParticipantesSolicitud({
       nombres: "Juan Carlos",
-      apellidos: "Pérez Quispe",
+      apellidoPaterno: "Pérez",
+      apellidoMaterno: "Quispe",
       dni: "71234567",
       email: "jperez@gmail.com",
     });
@@ -73,13 +76,15 @@ describe("Validación de participantes en Solicitud", () => {
   it("rechaza dos participantes con el mismo DNI", () => {
     const p1 = {
       nombres: "Juan Carlos",
-      apellidos: "Pérez Quispe",
+      apellidoPaterno: "Pérez",
+      apellidoMaterno: "Quispe",
       dni: "71234567",
       email: "jperez@unsa.edu.pe",
     };
     const p2 = {
       nombres: "Maria Elena",
-      apellidos: "Torres Flores",
+      apellidoPaterno: "Torres",
+      apellidoMaterno: "Flores",
       dni: "71234567",
       email: "mtorres@unsa.edu.pe",
     };
@@ -93,13 +98,15 @@ describe("Validación de participantes en Solicitud", () => {
   it("rechaza dos participantes con el mismo correo electrónico", () => {
     const p1 = {
       nombres: "Juan Carlos",
-      apellidos: "Pérez Quispe",
+      apellidoPaterno: "Pérez",
+      apellidoMaterno: "Quispe",
       dni: "71234567",
       email: "compartido@unsa.edu.pe",
     };
     const p2 = {
       nombres: "Maria Elena",
-      apellidos: "Torres Flores",
+      apellidoPaterno: "Torres",
+      apellidoMaterno: "Flores",
       dni: "87654321",
       email: "COMPARTIDO@unsa.edu.pe",
     };
