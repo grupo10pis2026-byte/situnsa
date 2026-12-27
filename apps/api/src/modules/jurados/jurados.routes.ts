@@ -2,7 +2,7 @@ import { juradosContract } from "@pis/contracts";
 import { db } from "@pis/db";
 import { initServer } from "@ts-rest/fastify";
 import type { FastifyInstance } from "fastify";
-import { autorizar, denegado } from "../../infra/auth/autorizacion.js";
+import { autorizar, denegado, esPersonal } from "../../infra/auth/autorizacion.js";
 import { errorEnvelope, respuestaErrorConConflicto } from "../../infra/http/errores.js";
 import { OPCIONES_TS_REST } from "../../infra/http/manejador-errores.js";
 import { requireAuth } from "../../middleware/require-auth.js";
@@ -32,12 +32,19 @@ const noEncontrado = (mensaje: string) => ({
   body: errorEnvelope("NO_ENCONTRADO", mensaje),
 });
 
+const soloPersonal = (mensaje: string) => ({
+  status: 403 as const,
+  body: errorEnvelope("SIN_PERMISO", mensaje),
+});
+
 /** Padrón de jurados y sorteo por expediente (RF-04, RN-04.1). */
 export function registerJuradosRoutes(app: FastifyInstance): void {
   const router = s.router(juradosContract, {
     listarPadron: async ({ query, request }) => {
       const a = await autorizar(request.actor, { permiso: ["sustentacion", "ver"] });
       if (!a.ok) return denegado(a);
+      // `sustentacion.ver` lo tienen TESISTA, ASESOR y JURADO; el padrón lleva DNI y carga.
+      if (!esPersonal(a.perfil.roles)) return soloPersonal("El padrón de jurados es del personal");
       const activo = query.activo === undefined ? undefined : query.activo === "true";
       return { status: 200 as const, body: { items: await listarPadron(db, activo) } };
     },

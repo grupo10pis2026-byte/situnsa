@@ -302,6 +302,6 @@ export const documentosContract = c.router({
       403: ErrorEnvelopeSchema,
       404: ErrorEnvelopeSchema,
     },
-    summary: "Tesista o revisor marca una observación como resuelta",
+    summary: "Personal o revisor marca una observación como resuelta",
   },
 });

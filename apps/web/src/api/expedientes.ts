@@ -495,7 +495,7 @@ export function useCrearObservacionDocumento(expedienteId: string, tipo: string)
   });
 }
 
-/** Marca una observación como resuelta por el tesista o revisor. */
+/** Marca una observación como resuelta (personal o revisor; el tesista no puede). */
 export function useResolverObservacionDocumento(expedienteId: string, tipo: string) {
   const qc = useQueryClient();
   return useMutation({

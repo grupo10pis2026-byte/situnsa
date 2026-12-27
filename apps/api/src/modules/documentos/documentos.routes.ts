@@ -22,7 +22,12 @@ import {
 import { resolverNombreArchivoDescarga } from "@pis/domain";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { autorizar, esPersonal, ROL_ADMIN } from "../../infra/auth/autorizacion.js";
+import {
+  autorizar,
+  esPersonal,
+  puedeRevisarDocumentos,
+  ROL_ADMIN,
+} from "../../infra/auth/autorizacion.js";
 import { convertirDocxAPdf } from "../../infra/docx/docx-to-pdf.js";
 import { entregarArchivo } from "../../infra/http/entrega-archivo.js";
 import { errorEnvelope, estadoHttp, PATRON_UUID } from "../../infra/http/errores.js";
@@ -668,15 +673,7 @@ export function registerDocumentosRoutes(app: FastifyInstance): void {
         return;
       }
 
-      const rolesUsuario = a.perfil.roles;
-      const puedeObservar =
-        esPersonal(rolesUsuario) ||
-        rolesUsuario.includes("ADMIN_SISTEMA") ||
-        rolesUsuario.includes("ADMIN_FIPS") ||
-        rolesUsuario.includes("SECRETARIA") ||
-        rolesUsuario.includes("ASESOR") ||
-        rolesUsuario.includes("JURADO");
-      if (!puedeObservar) {
+      if (!puedeRevisarDocumentos(a.perfil.roles)) {
         await reply
           .status(403)
           .send(
@@ -827,13 +824,24 @@ Puedes revisar el detalle de la observación y subsanarla cargando una nueva ver
         await reply.status(404).send(errorEnvelope("NO_ENCONTRADO", "Recurso no encontrado"));
         return;
       }
-      // Autorizado tanto si es el tesista del expediente como si es personal
       const a = await autorizar(req.actor, {
         permiso: ["expedientes", "ver"],
         expedienteId,
       });
       if (!a.ok) {
         await reply.status(a.status).send(a.body);
+        return;
+      }
+      // `expedientes.ver` lo tiene TESISTA: resolver es de quien revisa.
+      if (!puedeRevisarDocumentos(a.perfil.roles)) {
+        await reply
+          .status(403)
+          .send(
+            errorEnvelope(
+              "SIN_PERMISO",
+              "Solo el personal administrativo o los revisores dan por resuelta una observación",
+            ),
+          );
         return;
       }
       await asegurarTablaObservaciones();
@@ -890,7 +898,7 @@ Puedes revisar el detalle de la observación y subsanarla cargando una nueva ver
 
         const resueltoPorNombre = actorUsuario
           ? `${actorUsuario.nombres} ${actorUsuario.apellidos}`
-          : "Tesista";
+          : "Administración";
 
         const now = new Date();
         const [updated] = await db

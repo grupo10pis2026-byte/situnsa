@@ -5,7 +5,7 @@
 import { numeracionContract } from "@pis/contracts";
 import { initServer } from "@ts-rest/fastify";
 import type { FastifyInstance } from "fastify";
-import { autorizar, denegado } from "../../infra/auth/autorizacion.js";
+import { autorizar, denegado, esPersonal } from "../../infra/auth/autorizacion.js";
 import { errorEnvelope, estadoHttp, respuestaErrorConConflicto } from "../../infra/http/errores.js";
 import { OPCIONES_TS_REST } from "../../infra/http/manejador-errores.js";
 import { requireAuth } from "../../middleware/require-auth.js";
@@ -31,6 +31,13 @@ export function registerNumeracionRoutes(app: FastifyInstance): void {
     listarRegistros: async ({ query, request }) => {
       const a = await autorizar(request.actor, { permiso: ["expedientes", "ver"] });
       if (!a.ok) return denegado(a);
+      // `expedientes.ver` lo tiene TESISTA y el registro nombra a personas de otros trámites.
+      if (!esPersonal(a.perfil.roles)) {
+        return {
+          status: 403 as const,
+          body: errorEnvelope("SIN_PERMISO", "El registro de oficios es del personal"),
+        };
+      }
       const [lista, ultima] = await Promise.all([listarRegistros(query), ultimaImportacion()]);
       return { status: 200 as const, body: { ...lista, ultimaImportacion: ultima } };
     },

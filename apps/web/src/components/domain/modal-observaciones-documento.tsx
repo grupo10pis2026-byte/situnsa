@@ -72,6 +72,8 @@ export function ModalObservacionesDocumento({
 
   const [nuevoTexto, setNuevoTexto] = useState("");
   const esAdmin = !!sesion && ROLES_ADMIN.includes(sesion.rol);
+  // El tesista corrige subiendo otra versión; la da por resuelta quien revisa.
+  const puedeResolver = !!sesion && sesion.rol !== "TESISTA";
 
   const {
     data: observaciones = [],
@@ -306,18 +308,19 @@ export function ModalObservacionesDocumento({
                           <span>Pendiente de corrección por el tesista</span>
                         </div>
 
-                        {/* Botón formal para el Tesista (o quien subsana) */}
-                        <Button
-                          variante="exito"
-                          tamano="sm"
-                          disabled={resolverMutation.isPending}
-                          onClick={() => void handleResolver(obs.id)}
-                          type="button"
-                          title="Marcar esta observación como resuelta tras haber realizado la corrección"
-                        >
-                          <CheckCircle2 size={14} />
-                          {resolverMutation.isPending ? "Guardando…" : "Marcar como resuelto"}
-                        </Button>
+                        {puedeResolver && (
+                          <Button
+                            variante="exito"
+                            tamano="sm"
+                            disabled={resolverMutation.isPending}
+                            onClick={() => void handleResolver(obs.id)}
+                            type="button"
+                            title="Marcar esta observación como resuelta tras revisar la corrección"
+                          >
+                            <CheckCircle2 size={14} />
+                            {resolverMutation.isPending ? "Guardando…" : "Marcar como resuelto"}
+                          </Button>
+                        )}
                       </>
                     )}
                   </div>

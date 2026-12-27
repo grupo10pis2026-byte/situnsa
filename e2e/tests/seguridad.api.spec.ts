@@ -141,6 +141,29 @@ test.describe("autorización (RBAC + alcance)", () => {
     expect([400, 403]).toContain(r.status());
   });
 
+  test("TESISTA no marca la conformidad de documentos de una solicitud", async () => {
+    const r = await api.patch(
+      `/api/v1/solicitudes/${UUID_INEXISTENTE}/documentos/${UUID_INEXISTENTE}/conformidad`,
+      { ...con(tokenTesista), data: { estadoConformidad: "CONFORME" } },
+    );
+    expect(r.status()).toBe(403);
+  });
+
+  test("TESISTA no da por resuelta una observación de su expediente", async () => {
+    const r = await api.patch(
+      `/api/expedientes/${EXP_PROPIO}/documentos/PLAN_TESIS/observaciones/${UUID_INEXISTENTE}/resolver`,
+      { ...con(tokenTesista), data: {} },
+    );
+    expect(r.status()).toBe(403);
+  });
+
+  for (const ruta of ["/api/jurados", "/api/numeracion/registros?tipo=DECRETO"]) {
+    test(`listado solo del personal: ${ruta}`, async () => {
+      expect((await api.get(ruta, con(tokenTesista))).status()).toBe(403);
+      expect((await api.get(ruta, con(tokenAdmin))).status()).toBe(200);
+    });
+  }
+
   test("ADMIN sí accede a configuración", async () => {
     const r = await api.get("/api/configuracion/proceso", con(tokenAdmin));
     expect(r.status()).toBe(200);

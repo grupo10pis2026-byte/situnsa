@@ -129,7 +129,8 @@ export function registerSolicitudesAdminRoutes(app: FastifyInstance): void {
         permiso: ["solicitudes", "editar"],
         alternativas: [
           ["inscripciones", "editar"],
-          ["documentos", "ver"],
+          // No `documentos.ver`: lo tiene TESISTA y un permiso de lectura no
+          // debe habilitar una escritura.
           ["expedientes", "editar"],
         ],
       });

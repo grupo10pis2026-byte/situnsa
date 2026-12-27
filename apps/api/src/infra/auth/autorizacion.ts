@@ -28,6 +28,14 @@ export function esPersonal(nombresRol: readonly string[]): boolean {
   return nombresRol.some((r) => ROLES_STAFF.has(r));
 }
 
+/**
+ * ¿Puede observar un documento y dar por resuelta una observación? Personal y
+ * revisores. El tesista corrige subiendo otra versión; no se aprueba a sí mismo.
+ */
+export function puedeRevisarDocumentos(nombresRol: readonly string[]): boolean {
+  return esPersonal(nombresRol) || nombresRol.includes("ASESOR") || nombresRol.includes("JURADO");
+}
+
 export interface Perfil {
   roles: string[];
   permisos: Set<string>;
