@@ -35,6 +35,8 @@ services:
       context: ..
       dockerfile: deploy/Dockerfile.render
     restart: unless-stopped
+    # Ningún proceso del contenedor puede ganar privilegios (la API no es root).
+    security_opt: ["no-new-privileges:true"]
     ports:
       - "${PROD_PORT:-80}:80"
     environment:

@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 300" width="900" height="300" font-family="Liberation Sans, Arial, Helvetica, sans-serif" role="img" aria-label="Carpetas que crea el sistema en Google Drive">
+<title>Carpetas que crea el sistema en Google Drive</title>
+<defs><marker id="f" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1d4f91"/></marker></defs>
+<rect width="900" height="300" fill="#fff"/>
+<rect x="20" y="20" width="860" height="262" rx="8" fill="#fff" stroke="#9fb3c8" stroke-width="1.2"/>
+<rect x="20" y="20" width="860" height="34" rx="8" fill="#e8eef5" stroke="#9fb3c8" stroke-width="1.2"/>
+<text x="36" y="42" font-size="12.5" fill="#0f2a4a" text-anchor="start" font-weight="bold" xml:space="preserve">Mi unidad  ›  SITUNSA_EXPEDIENTES</text>
+<path d="M50,75 h8 l3,3 h11 v13 h-22 z" fill="#5f7d9c"/>
+<text x="82" y="88" font-size="13.5" fill="#0f2a4a" text-anchor="start" font-weight="bold" xml:space="preserve">SET005 - PRUEBA TESISTA</text>
+<text x="420" y="88" font-size="12.5" fill="#52606d" text-anchor="start" font-style="italic" xml:space="preserve">una carpeta por expediente: código y tesistas</text>
+<path d="M90,111 h8 l3,3 h11 v13 h-22 z" fill="#5f7d9c"/>
+<text x="122" y="124" font-size="13.5" fill="#0f2a4a" text-anchor="start" font-weight="bold" xml:space="preserve">01. Plan de Tesis</text>
+<text x="420" y="124" font-size="12.5" fill="#52606d" text-anchor="start" font-style="italic" xml:space="preserve">formatos generados, por etapa</text>
+<path d="M130,144 h11 l5,5 v14 h-16 z" fill="#fff" stroke="#b3261e" stroke-width="1.4"/>
+<text x="162" y="160" font-size="13.5" fill="#0f2a4a" text-anchor="start" xml:space="preserve">CARATULA_PLAN DE TESIS.docx</text>
+<text x="420" y="160" font-size="12.5" fill="#52606d" text-anchor="start" font-style="italic" xml:space="preserve">si se vuelve a generar, se actualiza el mismo archivo</text>
+<path d="M90,180 h11 l5,5 v14 h-16 z" fill="#fff" stroke="#b3261e" stroke-width="1.4"/>
+<text x="122" y="196" font-size="13.5" fill="#0f2a4a" text-anchor="start" xml:space="preserve">v1_PLAN_TESIS_….pdf</text>
+<text x="420" y="196" font-size="12.5" fill="#52606d" text-anchor="start" font-style="italic" xml:space="preserve">documentos subidos: una copia por versión</text>
+<path d="M90,212 h11 l5,5 v14 h-16 z" fill="#fff" stroke="#b3261e" stroke-width="1.4"/>
+<text x="122" y="228" font-size="13.5" fill="#0f2a4a" text-anchor="start" xml:space="preserve">v2_PLAN_TESIS_….pdf</text>
+<text x="420" y="228" font-size="12.5" fill="#52606d" text-anchor="start" font-style="italic" xml:space="preserve"></text>
+<path d="M50,251 h8 l3,3 h11 v13 h-22 z" fill="#5f7d9c"/>
+<text x="82" y="264" font-size="13.5" fill="#0f2a4a" text-anchor="start" font-weight="bold" xml:space="preserve">SET007 - …</text>
+<text x="420" y="264" font-size="12.5" fill="#52606d" text-anchor="start" font-style="italic" xml:space="preserve"></text>
+</svg>

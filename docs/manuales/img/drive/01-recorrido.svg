@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 270" width="900" height="270" font-family="Liberation Sans, Arial, Helvetica, sans-serif" role="img" aria-label="Recorrido de un documento hasta Google Drive">
+<title>Recorrido de un documento hasta Google Drive</title>
+<defs><marker id="f" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1d4f91"/></marker></defs>
+<rect width="900" height="270" fill="#fff"/>
+<rect x="20" y="70" width="170" height="96" rx="6" fill="#e8eef5" stroke="#9fb3c8" stroke-width="1.2"/>
+<text x="105.0" y="102" font-size="15" fill="#0f2a4a" text-anchor="middle" font-weight="bold" xml:space="preserve">Documento</text>
+<text x="105.0" y="126" font-size="12" fill="#3e4c59" text-anchor="middle" xml:space="preserve">subido por el tesista</text>
+<text x="105.0" y="144" font-size="12" fill="#3e4c59" text-anchor="middle" xml:space="preserve">o generado por el sistema</text>
+<rect x="250" y="70" width="180" height="96" rx="6" fill="#0f2a4a" stroke="#9fb3c8" stroke-width="1.2"/>
+<text x="340.0" y="102" font-size="15" fill="#fff" text-anchor="middle" font-weight="bold" xml:space="preserve">Disco del servidor</text>
+<text x="340.0" y="126" font-size="12" fill="#c7d3e3" text-anchor="middle" xml:space="preserve">copia principal:</text>
+<text x="340.0" y="144" font-size="12" fill="#c7d3e3" text-anchor="middle" xml:space="preserve">de aquí se descarga</text>
+<rect x="490" y="70" width="170" height="96" rx="6" fill="#e8eef5" stroke="#9fb3c8" stroke-width="1.2"/>
+<text x="575.0" y="102" font-size="15" fill="#0f2a4a" text-anchor="middle" font-weight="bold" xml:space="preserve">Cola de envío</text>
+<text x="575.0" y="126" font-size="12" fill="#3e4c59" text-anchor="middle" xml:space="preserve">en segundo plano;</text>
+<text x="575.0" y="144" font-size="12" fill="#3e4c59" text-anchor="middle" xml:space="preserve">5 reintentos si falla</text>
+<rect x="720" y="70" width="160" height="96" rx="6" fill="#e8eef5" stroke="#9fb3c8" stroke-width="1.2"/>
+<text x="800.0" y="102" font-size="15" fill="#0f2a4a" text-anchor="middle" font-weight="bold" xml:space="preserve">Google Drive</text>
+<text x="800.0" y="126" font-size="12" fill="#3e4c59" text-anchor="middle" xml:space="preserve">copia adicional,</text>
+<text x="800.0" y="144" font-size="12" fill="#3e4c59" text-anchor="middle" xml:space="preserve">carpeta por expediente</text>
+<path d="M190,118 L246,118" stroke="#1d4f91" stroke-width="2" fill="none" marker-end="url(#f)"/>
+<path d="M430,118 L486,118" stroke="#1d4f91" stroke-width="2" fill="none" marker-end="url(#f)"/>
+<path d="M660,118 L716,118" stroke="#1d4f91" stroke-width="2" fill="none" marker-end="url(#f)"/>
+<text x="20" y="36" font-size="16" fill="#0f2a4a" text-anchor="start" font-weight="bold" xml:space="preserve">Qué ocurre con cada documento de un expediente</text>
+<rect x="20" y="196" width="860" height="50" rx="6" fill="#f6f8fb" stroke="#9fb3c8" stroke-width="1.2"/>
+<text x="36" y="218" font-size="13" fill="#243b53" text-anchor="start" xml:space="preserve">Si Drive no responde, el trámite continúa: el documento ya está guardado en el servidor.</text>
+<text x="36" y="236" font-size="13" fill="#243b53" text-anchor="start" xml:space="preserve">No se copian los archivos de la Mesa de Partes ni los documentos anteriores a la activación.</text>
+</svg>

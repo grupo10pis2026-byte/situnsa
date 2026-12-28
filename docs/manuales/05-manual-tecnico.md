@@ -1,8 +1,8 @@
 ---
 titulo: Manual técnico
 sistema: SITUNSA · Sistema de Titulación de Segunda Especialidad (FIPS – UNSA)
-version: 1.4
-fecha: 2026-12-27
+version: 1.5
+fecha: 2026-12-28
 ---
 
 # Manual técnico
@@ -336,9 +336,152 @@ servidor con `deploy/servidor/crear-cuenta.sh` (ver 12.1).
   (`packages/domain/src/documentos/etiquetas.ts` y `plantillas.ts`). Las
   etiquetas sin dato se conservan y se informan como pendientes. La conversión a
   PDF la hace Gotenberg (`infra/docx/docx-to-pdf.ts`, `GOTENBERG_URL`).
-- **Respaldo opcional en Google Drive** (`GOOGLE_DRIVE_ENABLED`): un worker
+- **Copia en Google Drive** (`GOOGLE_DRIVE_ENABLED`, opcional): un worker
   sincroniza en segundo plano una carpeta por expediente. El sistema funciona
-  igual sin Drive.
+  igual sin Drive. Configuración en 6.1.
+
+### 6.1 Configurar la copia en Google Drive
+
+El sistema puede dejar en Google Drive una copia de los documentos de cada
+expediente. La copia principal sigue siendo la del servidor, y Drive **no
+sustituye** al respaldo diario (13.1), que además incluye la base de datos.
+
+![Figura 2. Recorrido de un documento hasta Google Drive](img/drive/01-recorrido.svg)
+
+> Las figuras 3 a 5 son **esquemas** de las páginas de Google, no capturas: Google
+> cambia a veces el aspecto o el nombre de los botones.
+
+**Antes de empezar.** Elija la cuenta de Google que guardará las copias.
+Conviene una cuenta institucional del área y no una personal: el permiso alcanza
+a todo el Drive de esa cuenta, y los archivos ocupan su espacio.
+
+#### Paso 1. Crear el proyecto y activar la API de Drive
+
+1. Entre a [console.cloud.google.com](https://console.cloud.google.com) con esa
+   cuenta y cree un proyecto (p. ej. `SITUNSA`). Si ya existe uno para el botón
+   «Acceder con Google», use el mismo.
+2. En **APIs y servicios → Biblioteca**, busque **Google Drive API** y pulse
+   **Habilitar**.
+
+#### Paso 2. Indicar quién puede autorizar la aplicación
+
+En **Google Auth Platform**, pulse **Comenzar** si es la primera vez y complete
+el nombre de la aplicación y el correo de contacto. Luego, en **Público**:
+
+![Figura 3. Esquema: tipo de usuario y estado de publicación](img/drive/02-publico.svg)
+
+- Con una cuenta `@unsa.edu.pe`, elija **Interno**. Esta opción solo aparece si el
+  proyecto pertenece a la organización de la universidad.
+- Con una cuenta `@gmail.com`, elija **Externo** y pulse **Publicar app**. Si queda
+  en estado *Prueba*, **el token vence a los 7 días** y las copias se detienen.
+
+#### Paso 3. Crear el cliente de OAuth
+
+En **Google Auth Platform → Clientes → Crear cliente**:
+
+![Figura 4. Esquema: datos del cliente de OAuth](img/drive/03-cliente.svg)
+
+El sistema usa **un solo cliente** para Drive y para el botón «Acceder con
+Google». Si el botón ya funciona, no cree otro: abra el cliente existente y
+agregue solo la URI de redireccionamiento (4).
+
+#### Paso 4. Crear la carpeta de destino
+
+En el Drive de esa cuenta, cree una carpeta (p. ej. `SITUNSA_EXPEDIENTES`), ábrala
+y copie su ID de la barra de direcciones:
+
+![Figura 5. Dónde está el ID de la carpeta](img/drive/04-carpeta.svg)
+
+#### Paso 5. Obtener el token
+
+Se hace en una computadora con el proyecto instalado (sección 9) y un navegador,
+no en el servidor. En su `.env` escriba:
+
+```dotenv
+GOOGLE_CLIENT_ID=…apps.googleusercontent.com
+GOOGLE_CLIENT_SECRET=…
+GOOGLE_DRIVE_SHARED_DRIVE_ID=…   # el ID del paso 4, sea carpeta o unidad compartida
+```
+
+Cada variable debe aparecer **una sola vez** en el archivo. Después ejecute:
+
+![Figura 6. Programa que obtiene el token](img/drive/05-terminal.svg)
+
+1. Escriba los dos comandos desde la carpeta del proyecto.
+2. Abra el enlace, elija la cuenta que guardará las copias y acepte. Si Google
+   avisa que no verificó la aplicación, entre en **Configuración avanzada** y
+   continúe: es la aplicación que usted acaba de crear.
+3. El token queda guardado en el `.env`, en `GOOGLE_DRIVE_REFRESH_TOKEN`. No se
+   muestra en pantalla.
+
+#### Paso 6. Activarlo en el servidor
+
+En el `.env` del servidor ponga estas cinco variables, con los valores que quedaron
+en el de su computadora:
+
+```dotenv
+GOOGLE_DRIVE_ENABLED=true
+GOOGLE_DRIVE_SHARED_DRIVE_ID=…
+GOOGLE_DRIVE_REFRESH_TOKEN=…
+GOOGLE_CLIENT_ID=…
+GOOGLE_CLIENT_SECRET=…
+```
+
+Aplique el cambio (`restart` no basta: no vuelve a leer el `.env`):
+
+```bash
+cd ~/situnsa
+docker compose --env-file .env -f deploy/docker-compose.prod.yml up -d web
+```
+
+`GOOGLE_CLIENT_ID` también hace aparecer el botón «Acceder con Google». Para que
+funcione, la dirección del sistema debe estar en los orígenes de JavaScript del
+cliente (3 en la figura 4).
+
+#### Paso 7. Comprobar
+
+Genere o suba un documento en un expediente. En menos de un minuto debe aparecer
+en Drive:
+
+![Figura 7. Carpetas que crea el sistema en Google Drive](img/drive/06-resultado.svg)
+
+Para ver el estado de los envíos en el servidor (`completed` = copiado, `retry` =
+se reintentará, `failed` = no se copió):
+
+```bash
+docker compose --env-file .env -f deploy/docker-compose.prod.yml exec postgres \
+  sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "
+    SELECT state, count(*), max(left(output::text, 120)) AS motivo
+    FROM pgboss.job WHERE name = '\''sync-drive-institucional'\'' GROUP BY state;"'
+```
+
+#### Si algo falla
+
+| Mensaje o síntoma | Causa y solución |
+|---|---|
+| `redirect_uri_mismatch` al abrir el enlace | La URI del paso 3 no es idéntica a `http://localhost:3333/oauth2callback`. |
+| `org_internal` | La aplicación es **Interna** y se eligió una cuenta de fuera de la organización. |
+| `admin_policy_enforced` | El administrador de Google de la universidad restringe el acceso a Drive: debe autorizar la aplicación. |
+| `invalid_grant` en los envíos | El token venció o fue revocado: 7 días en estado *Prueba*, 6 meses sin uso, o acceso retirado en la cuenta. Repita los pasos 5 y 6. |
+| `File not found` | El ID de la carpeta es incorrecto o la cuenta no tiene acceso a ella. |
+| `Google Drive API has not been used…` | Falta habilitar la API (paso 1). |
+
+Cada envío se intenta hasta seis veces. Si falla siempre, el documento sigue en el
+servidor, pero **no se vuelve a enviar solo** al corregir la causa: hay que
+generarlo de nuevo o subir otra versión.
+
+#### Cuidado del token
+
+- El token permite leer, cambiar y borrar **todo el Drive** de la cuenta. Trátelo
+  como una contraseña: solo en el `.env`, nunca en Git, correos o capturas.
+- Para cambiarlo, retire el acceso de la aplicación en
+  [myaccount.google.com/connections](https://myaccount.google.com/connections) y
+  repita los pasos 5 y 6. Entre un paso y otro no se copia nada a Drive; los
+  archivos que ya están allí no se borran.
+- Cambiar `GOOGLE_CLIENT_ID` también invalida el token: hay que obtener otro.
+- Con una **unidad compartida** puede usarse una cuenta de servicio
+  (`GOOGLE_SERVICE_ACCOUNT_KEY_FILE`) en lugar del token, pero
+  `docker-compose.prod.yml` no monta ese archivo: habría que añadirlo.
 
 ## 7. Colas y tareas en segundo plano
 
@@ -375,7 +518,7 @@ producción las inyecta el orquestador (Render o Compose).
 | `AUTH_STUB` | `1` solo en dev/curl. **Siempre `0` en producción** |
 | `DEMO_PASSWORD` | Clave de los usuarios del seed demo. Solo dev |
 | `SEED_MODE` | En el contenedor: `demo` (por defecto) o `base`. **En producción debe ser `base`** |
-| `GOOGLE_DRIVE_ENABLED`, `GOOGLE_DRIVE_SHARED_DRIVE_ID`, `GOOGLE_SERVICE_ACCOUNT_KEY_FILE` | Respaldo opcional en Drive |
+| `GOOGLE_DRIVE_ENABLED`, `GOOGLE_DRIVE_SHARED_DRIVE_ID`, `GOOGLE_DRIVE_REFRESH_TOKEN`, `GOOGLE_CLIENT_SECRET` | Copia opcional en Drive (6.1). También admite `GOOGLE_SERVICE_ACCOUNT_KEY_FILE` |
 | `INBOUND_EMAIL_ENABLED`, `IMAP_*` | Correo entrante opcional |
 | `ANALISIS_DOCUMENTAL_ENABLED`, `PDF_EXTRACTOR_MODE`, `PDF_SANDBOX_QUEUE`, `GEMINI_*` | Análisis documental experimental |
 | `RATE_LIMIT_MAX` | Límite de peticiones por minuto e IP (500 por defecto) |
@@ -503,6 +646,19 @@ docker compose -f deploy/docker-compose.prod.yml --profile backup up -d backup
 Los datos quedan en `DOCKER_VOLUMES_PATH` (por defecto
 `../docker-volumes/grupo10-proyecto/`): `postgres-local/`, `documentos/` y
 `backups/`.
+
+**Usuarios dentro del contenedor `web`.** La API, las migraciones y el seed corren
+con el usuario `node` (uid 1000), sin privilegios: no pueden modificar el código ni
+la configuración. Solo son root el arranque y el proceso principal de Nginx.
+
+- En cada arranque, los archivos de `documentos/` que sean de otro usuario pasan a
+  `node`. Por eso no hay que hacer nada al actualizar ni al restaurar un respaldo.
+- Si `node` no puede escribir en esa carpeta, el contenedor se detiene **antes de
+  tocar la base** y el log dice `no puede escribir en …`. Revise que el disco no
+  esté lleno ni montado en solo lectura.
+- `docker compose exec web …` entra como root. Para ejecutar algo que **escriba
+  archivos**, añada `-u node`; si no, la API no podrá modificarlos hasta el
+  siguiente arranque.
 
 **Lista de verificación antes de abrir el sistema a usuarios:**
 

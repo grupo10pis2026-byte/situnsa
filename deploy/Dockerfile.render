@@ -34,8 +34,8 @@ FROM ${NODE_IMAGE} AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 
-# Instalar Nginx
-RUN apk add --no-cache nginx
+# Nginx, y su-exec para que la API corra sin root (ver entrypoint.sh)
+RUN apk add --no-cache nginx su-exec
 
 # Copiar artefactos de la app compilada y dependencias
 COPY pnpm-workspace.yaml package.json turbo.json ./

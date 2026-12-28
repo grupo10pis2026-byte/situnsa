@@ -347,7 +347,7 @@ primer despliegue.
 | I4 | El modo aislado del análisis de PDF **no es desplegable dentro del contenedor** (el `runner` no copia `scripts/`), pese a que la documentación dice que producción lo exige |
 | I5 | El supervisor de PDF solo tiene scripts de arranque para Windows |
 | I6 | CORS refleja cualquier origen con credenciales |
-| I7 | El contenedor de producción **corre como root** |
+| I7 | ~~El contenedor de producción corre como root~~ Resuelta: la API corre con el usuario `node` (ver `deploy/entrypoint.sh`) |
 | I8 | Sin monitorización ni alertas |
 | I9 | No existía manual de despliegue (este documento cubre la brecha) |
 | I10 | El `.env` de producción no tiene plantilla propia; faltan variables en el ejemplo |

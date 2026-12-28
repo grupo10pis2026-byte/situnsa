@@ -86,8 +86,13 @@ case "$publicado" in
   *) if systemctl is-active --quiet situnsa-puerto 2>/dev/null; then bien "puerto ${publicado##*:} restringido (situnsa-puerto)"
      else aviso "el puerto ${publicado##*:} admite conexiones directas de la red (ver 04-cerrar-puerto.sh)"; fi ;;
 esac
-if [ "$("${DC[@]}" exec -T web id -u </dev/null | tr -d '\r')" = 0 ]; then
-  aviso "el contenedor web corre como root"; fi
+# `exec` entra como root aunque la API no lo sea: se mira el dueño del proceso.
+usuario_api=$("${DC[@]}" exec -T web ps -o user,args </dev/null | awk '/node .*server\.js/ { print $1; exit }')
+case "$usuario_api" in
+  node) bien "la API corre sin root (usuario node)" ;;
+  "") aviso "no se pudo comprobar con qué usuario corre la API" ;;
+  *) aviso "la API corre como $usuario_api" ;;
+esac
 if [ -n "$("${DC[@]}" --profile backup ps -q backup)" ]; then bien "contenedor de respaldo en marcha"
 else mal "el respaldo diario no está en marcha"; fi
 ultimo=$("${DC[@]}" --profile backup exec -T backup sh -c 'find /backups -name "situnsa-db-*.dump" -mtime -2 | wc -l' </dev/null 2>/dev/null | tr -d '\r' || true)

@@ -11,6 +11,7 @@ set -euo pipefail
 DIR="${DIR:-$HOME/situnsa}"
 DC="docker compose --env-file $DIR/.env -f $DIR/deploy/docker-compose.prod.yml"
 SCRIPT=apps/api/dist/scripts/sanear-formatos.js
+# -u node: escribe archivos, y deben ser del mismo usuario que la API.
 cd "$DIR"
 
 MODO="${1:-}"
@@ -21,7 +22,7 @@ $DC exec -T web test -f "$SCRIPT" ||
 
 echo "== Informe (no cambia nada) =="
 estado=0
-$DC exec -T web node "$SCRIPT" || estado=$?
+$DC exec -T -u node web node "$SCRIPT" || estado=$?
 case "$estado" in
   0) echo "Nada que corregir."; exit 0 ;;
   3) ;; # hay formatos por sanear
@@ -41,11 +42,11 @@ $DC --profile backup run --rm backup /bin/sh /opt/backup/respaldo.sh ||
 
 echo "== Aplicando =="
 aplicado=0
-$DC exec -T web node "$SCRIPT" --aplicar || aplicado=$?
+$DC exec -T -u node web node "$SCRIPT" --aplicar || aplicado=$?
 
 echo "== Comprobación =="
 final=0
-$DC exec -T web node "$SCRIPT" || final=$?
+$DC exec -T -u node web node "$SCRIPT" || final=$?
 [ "$aplicado" = 0 ] && [ "$final" = 0 ] && { echo "Listo: todos los formatos subidos cumplen las normas."; exit 0; }
 echo "ATENCIÓN: quedan formatos por revisar (ver arriba)." >&2
 exit 1

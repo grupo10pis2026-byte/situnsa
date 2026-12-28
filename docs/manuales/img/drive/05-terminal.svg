@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 374" width="900" height="374" font-family="Liberation Sans, Arial, Helvetica, sans-serif" role="img" aria-label="Salida del programa que obtiene el token">
+<title>Salida del programa que obtiene el token</title>
+<defs><marker id="f" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1d4f91"/></marker></defs>
+<rect width="900" height="374" fill="#fff"/>
+<rect x="20" y="16" width="860" height="342" rx="8" fill="#102a43" stroke="#102a43" stroke-width="1.2"/>
+<text x="66" y="48" font-size="13.5" fill="#ffd479" text-anchor="start" font-family="Liberation Mono, Menlo, monospace" xml:space="preserve">$ cd apps/api</text>
+<text x="66" y="69" font-size="13.5" fill="#ffd479" text-anchor="start" font-family="Liberation Mono, Menlo, monospace" xml:space="preserve">$ node_modules/.bin/tsx src/scripts/obtener-drive-token.ts</text>
+<text x="66" y="90" font-size="13.5" fill="#e4ebf2" text-anchor="start" font-family="Liberation Mono, Menlo, monospace" xml:space="preserve">=================================================================</text>
+<text x="66" y="111" font-size="13.5" fill="#e4ebf2" text-anchor="start" font-family="Liberation Mono, Menlo, monospace" xml:space="preserve">   VINCULACIÓN DE GOOGLE DRIVE PERSONAL (OAUTH 2.0)</text>
+<text x="66" y="132" font-size="13.5" fill="#e4ebf2" text-anchor="start" font-family="Liberation Mono, Menlo, monospace" xml:space="preserve">=================================================================</text>
+<text x="66" y="153" font-size="13.5" fill="#e4ebf2" text-anchor="start" font-family="Liberation Mono, Menlo, monospace" xml:space="preserve"></text>
+<text x="66" y="174" font-size="13.5" fill="#e4ebf2" text-anchor="start" font-family="Liberation Mono, Menlo, monospace" xml:space="preserve">Abre este enlace en tu navegador para autorizar a SITUNSA en tu Drive personal:</text>
+<text x="66" y="195" font-size="13.5" fill="#e4ebf2" text-anchor="start" font-family="Liberation Mono, Menlo, monospace" xml:space="preserve"></text>
+<text x="66" y="216" font-size="13.5" fill="#9ecbff" text-anchor="start" font-family="Liberation Mono, Menlo, monospace" xml:space="preserve">https://accounts.google.com/o/oauth2/v2/auth?access_type=offline&amp;prompt=consent&amp;…</text>
+<text x="66" y="237" font-size="13.5" fill="#e4ebf2" text-anchor="start" font-family="Liberation Mono, Menlo, monospace" xml:space="preserve"></text>
+<text x="66" y="258" font-size="13.5" fill="#e4ebf2" text-anchor="start" font-family="Liberation Mono, Menlo, monospace" xml:space="preserve">Esperando autorización en http://localhost:3333/oauth2callback ...</text>
+<text x="66" y="279" font-size="13.5" fill="#e4ebf2" text-anchor="start" font-family="Liberation Mono, Menlo, monospace" xml:space="preserve"></text>
+<text x="66" y="300" font-size="13.5" fill="#9be7b4" text-anchor="start" font-family="Liberation Mono, Menlo, monospace" xml:space="preserve">✓ GOOGLE_DRIVE_REFRESH_TOKEN guardado exitosamente en situnsa/.env!</text>
+<text x="66" y="321" font-size="13.5" fill="#9be7b4" text-anchor="start" font-family="Liberation Mono, Menlo, monospace" xml:space="preserve">✓ Todo listo para sincronizar archivos en tu Google Drive personal.</text>
+<circle cx="43" cy="64" r="13" fill="#b3261e"/>
+<text x="43" y="69" font-size="14" fill="#fff" text-anchor="middle" font-weight="bold" xml:space="preserve">1</text>
+<circle cx="43" cy="211" r="13" fill="#b3261e"/>
+<text x="43" y="216" font-size="14" fill="#fff" text-anchor="middle" font-weight="bold" xml:space="preserve">2</text>
+<circle cx="43" cy="295" r="13" fill="#b3261e"/>
+<text x="43" y="300" font-size="14" fill="#fff" text-anchor="middle" font-weight="bold" xml:space="preserve">3</text>
+</svg>

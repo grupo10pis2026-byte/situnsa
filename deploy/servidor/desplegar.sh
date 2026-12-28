@@ -204,7 +204,7 @@ asegurar SMTP_SECURE false
 asegurar MAIL_FROM no-reply@fips.unsa.edu.pe
 asegurar BACKUP_RETENCION_DIAS 30
 echo "Resumen (secretos ocultos):"
-grep -vE '^(JWT_SECRET|POSTGRES_PASSWORD|SMTP_PASS|DEMO_PASSWORD|GEMINI_API_KEY)=' "$ENVF" | sort | sed 's/^/  /'
+grep -vE '^[A-Z0-9_]*(SECRET|PASSWORD|PASS|TOKEN|API_KEY|DATABASE_URL)=' "$ENVF" | sort | sed 's/^/  /'
 
 # ---------------------------------------------------------------------------
 paso "5/8  DIRECTORIOS DE DATOS ($DATOS)"

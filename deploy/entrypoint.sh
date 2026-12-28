@@ -8,13 +8,40 @@ PORT=${PORT:-10000}
 echo "Configurando Nginx en puerto $PORT..."
 # En Alpine, conf.d/*.conf se incluye en contexto root (server es ilegal ahí);
 # los virtual hosts van en http.d/ (dentro del bloque http).
-mkdir -p /etc/nginx/http.d /run/nginx /var/data/titulacion-docs
+mkdir -p /etc/nginx/http.d /run/nginx
 sed "s/__PORT__/$PORT/g" /etc/nginx/nginx.render.conf > /etc/nginx/http.d/default.conf
+
+# La API corre con el usuario sin privilegios `node`; solo este arranque y el
+# proceso principal de Nginx son root. Los archivos creados por versiones
+# anteriores (o por una restauración) son de root: pasan a `node`. Se comprueba
+# antes de tocar la base, para poder volver atrás sin más si algo falla.
+USUARIO=node
+DOCS="${DOCS_VOLUME_PATH:-/var/data/titulacion-docs}"
+sin_permiso() {
+  echo "ERROR: el usuario '$USUARIO' no puede escribir en $1. No se arranca: los archivos no se podrían guardar." >&2
+  exit 1
+}
+# Escribe de verdad: `test -w` da por buena una carpeta montada en solo lectura.
+puede_escribir() {
+  su-exec "$USUARIO" sh -c 'f=$(mktemp "$1/.prueba-XXXXXX") && rm "$f"' _ "$1" 2>/dev/null
+}
+# -cuarentena: donde la API recibe cada subida antes de publicarla.
+for dir in "$DOCS" "$DOCS-cuarentena"; do
+  mkdir -p "$dir"
+  # -h y sin seguir enlaces: nunca cambia algo de fuera de la carpeta.
+  find "$dir" ! -user "$USUARIO" -exec chown -h "$USUARIO:$USUARIO" {} + 2>/dev/null || sin_permiso "$dir"
+  puede_escribir "$dir" || sin_permiso "$dir"
+done
+# Cola del análisis de PDF: la comparte el supervisor del servidor, así que solo
+# se toca la carpeta y solo si hace falta.
+if [ -d "${PDF_SANDBOX_QUEUE:-}" ] && ! puede_escribir "$PDF_SANDBOX_QUEUE"; then
+  chown "$USUARIO" "$PDF_SANDBOX_QUEUE" || true
+fi
 
 # 2. Esperar conexión a Postgres si DATABASE_URL está definida
 if [ -n "$DATABASE_URL" ]; then
   echo "Esperando conexión a la base de datos..."
-  node -e '
+  su-exec "$USUARIO" node -e '
     // Resolver pg vía el workspace @pis/db: el layout aislado de pnpm no lo
     // expone en /app/node_modules y require("pg") pelado falla (MODULE_NOT_FOUND).
     const { createRequire } = require("module");
@@ -48,14 +75,14 @@ if [ -n "$DATABASE_URL" ]; then
   # poner SEED_MODE=base (solo catálogos+roles, sin usuarios demo) y crear
   # el admin a mano por SQL.
   echo "Aplicando migraciones versionadas..."
-  node packages/db/dist/migrate.js
+  su-exec "$USUARIO" node packages/db/dist/migrate.js
 
   if [ "${SEED_MODE:-demo}" = "base" ]; then
     echo "Ejecutando seed base (sin usuarios demo)..."
-    node packages/db/dist/seed-base.js
+    su-exec "$USUARIO" node packages/db/dist/seed-base.js
   else
     echo "Ejecutando seed de datos demo..."
-    node packages/db/dist/seed.js
+    su-exec "$USUARIO" node packages/db/dist/seed.js
   fi
 else
   echo "ERROR: DATABASE_URL es obligatoria."
@@ -64,7 +91,7 @@ fi
 
 # 4. Arrancar Fastify API en background
 echo "Arrancando Fastify API en 127.0.0.1:3001..."
-PORT=3001 HOST=127.0.0.1 node apps/api/dist/server.js &
+PORT=3001 HOST=127.0.0.1 su-exec "$USUARIO" node apps/api/dist/server.js &
 API_PID=$!
 
 # 5. Arrancar Nginx en background
