@@ -12,6 +12,39 @@ import { createHash } from "node:crypto";
 
 export type MimeSolicitud = "application/pdf" | "image/jpeg";
 
+/** Nombres antiguos de los requisitos → el vigente. */
+const ALIAS: Readonly<Record<string, string>> = {
+  FUT: "ANEXO_17",
+  EXPEDIENTE_17: "ANEXO_17",
+  FOTO: "FOTO_ESTUDIANTE",
+  FOTO_ESTUDIANTE_2: "FOTO_PARTICIPANTE_2",
+  ARTICULO: "ARTICULO_INDEXADO",
+};
+
+/** Requisitos fijos del formulario; el área puede agregar otros en «Gestión de formatos». */
+const REQUISITOS: ReadonlySet<string> = new Set([
+  "ANEXO_17",
+  "ANEXO_18",
+  "PAGO_TRAMITE",
+  "FOTO_ESTUDIANTE",
+  "FOTO_PARTICIPANTE_2",
+  "PLAN_TESIS",
+  "PLAN_TRABAJO_ACADEMICO",
+  "CONSTANCIA_TRABAJO",
+  "CERTIFICADO_SUNARP",
+  "ARTICULO_INDEXADO",
+  "AUTORIZACION_EMPRESA",
+]);
+
+export function requisitoDeTipo(tipo: string): string {
+  const t = tipo.toUpperCase();
+  return ALIAS[t] ?? t;
+}
+
+export function esRequisitoFijo(tipo: string): boolean {
+  return REQUISITOS.has(requisitoDeTipo(tipo));
+}
+
 /** Requisito de fotografía (FOTO_ESTUDIANTE, FOTO_PARTICIPANTE_2 y alias legados). */
 export function esTipoFoto(tipo: string): boolean {
   return tipo.toUpperCase().includes("FOTO");
@@ -60,7 +93,8 @@ export function validarArchivoSolicitud(
 export function nombreEnDisco(tipo: string, filename: string, version = 1): string {
   const base = (filename.split(/[\\/]/).pop() ?? "documento")
     .replace(/[^A-Za-z0-9._-]/g, "_")
-    .replace(/^\.+/, "");
+    .replace(/^\.+/, "")
+    .slice(-120); // conserva la extensión y cabe en el sistema de archivos
   const prefijo = tipo.replace(/[^A-Za-z0-9_-]/g, "_");
   return version > 1 ? `${prefijo}-v${version}-${base}` : `${prefijo}-${base}`;
 }

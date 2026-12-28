@@ -11,12 +11,14 @@ import { evaluarPlazo } from "@pis/domain";
 import { and, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { AnalizarDocumentoUseCase } from "../../modules/documentos/use-cases/analizar-documento/analizar-documento.use-case.js";
 import { procesoDiarioTaller } from "../../modules/talleres/use-cases/estados-taller.job.js";
+import { purgarAccesosFallidos } from "../../modules/usuarios/usuarios.repository.js";
 import { enviarCorreo, urlPortal } from "../mail/correo.service.js";
 import { renderizarCorreo } from "../mail/plantilla-correo.js";
 import {
   COLA_CORREOS,
   COLA_ESTADOS_TALLER,
   COLA_INBOUND_EMAIL,
+  COLA_LIMPIEZA_ACCESOS,
   COLA_RECORDATORIOS,
   COLA_REVISION_DOCUMENTOS,
   COLA_SYNC_DRIVE,
@@ -50,6 +52,7 @@ export async function iniciarWorkers(): Promise<void> {
   await boss.createQueue(COLA_REVISION_DOCUMENTOS);
   await boss.createQueue(COLA_SYNC_DRIVE);
   await boss.createQueue(COLA_ESTADOS_TALLER);
+  await boss.createQueue(COLA_LIMPIEZA_ACCESOS);
   // 4 workers de un correo cada uno, cada segundo (pg-boss 10 no tiene
   // concurrencia local: se registra work() varias veces). Con un solo worker
   // cada 2 s, una ráfaga de avisos retrasaba los enlaces de acceso. Un correo
@@ -76,6 +79,14 @@ export async function iniciarWorkers(): Promise<void> {
     await procesoDiarioTaller({ avisosPrevios: false });
   } catch (err) {
     console.error("[workers] no se pudo programar los estados del taller", err);
+  }
+  await boss.work(COLA_LIMPIEZA_ACCESOS, async () => {
+    await purgarAccesosFallidos();
+  });
+  try {
+    await boss.schedule(COLA_LIMPIEZA_ACCESOS, "30 0 * * *", undefined, { tz: "America/Lima" });
+  } catch (err) {
+    console.error("[workers] no se pudo programar la limpieza de accesos", err);
   }
   if (process.env.INBOUND_EMAIL_ENABLED === "true") {
     await boss.createQueue(COLA_INBOUND_EMAIL);

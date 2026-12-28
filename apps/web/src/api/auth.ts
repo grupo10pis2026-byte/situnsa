@@ -24,18 +24,10 @@ export async function loginRequest(identificador: string, password: string): Pro
   });
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as {
-      error?: { codigo?: string; mensaje?: string };
+      error?: { mensaje?: string };
     } | null;
-    const codigo = body?.error?.codigo;
-    if (codigo === "CUENTA_BLOQUEADA") {
-      throw new Error(body?.error?.mensaje ?? "Cuenta bloqueada temporalmente");
-    }
-    if (codigo === "SIN_CLAVE") {
-      throw new Error(
-        "Tu cuenta aún no tiene clave: usa el enlace del correo de activación o solicita uno nuevo en «¿Primera vez u olvidaste tu clave?».",
-      );
-    }
-    throw new Error("Credenciales inválidas o usuario inactivo");
+    // El servidor da un único mensaje para todo rechazo (no revela el estado de la cuenta).
+    throw new Error(body?.error?.mensaje ?? "No se pudo iniciar sesión. Intenta nuevamente.");
   }
   return ParSesionSchema.parse(await res.json());
 }

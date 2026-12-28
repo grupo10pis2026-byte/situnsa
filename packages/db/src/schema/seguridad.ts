@@ -1,4 +1,13 @@
-import { boolean, pgTable, primaryKey, text, timestamp, uuid, varchar } from "drizzle-orm/pg-core";
+import {
+  boolean,
+  index,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  uuid,
+  varchar,
+} from "drizzle-orm/pg-core";
 import { usuarios } from "./usuarios.js";
 
 /**
@@ -63,6 +72,25 @@ export const sesiones = pgTable("sesiones", {
   agente: text("agente"),
 });
 
+/**
+ * Ingresos rechazados. Nunca guarda lo que se tecleó: hay quien escribe su
+ * clave en la casilla del DNI. Se borran a los `RETENCION_INTENTOS_DIAS`.
+ */
+export const intentosAcceso = pgTable(
+  "intentos_acceso",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    ocurridoAt: timestamp("ocurrido_at", { withTimezone: true }).defaultNow().notNull(),
+    /** Cuenta a la que se intentó entrar; null si no existe ninguna. */
+    usuarioId: uuid("usuario_id").references(() => usuarios.id, { onDelete: "set null" }),
+    via: varchar("via", { length: 8 }).notNull(),
+    motivo: varchar("motivo", { length: 24 }).notNull(),
+    ip: varchar("ip", { length: 64 }),
+    agente: text("agente"),
+  },
+  (t) => [index("intentos_acceso_ocurrido_at_idx").on(t.ocurridoAt)],
+);
+
 export type Rol = typeof roles.$inferSelect;
 export type Permiso = typeof permisos.$inferSelect;
 export type Sesion = typeof sesiones.$inferSelect;
@@ -72,3 +100,4 @@ export const MAX_INTENTOS = 5;
 export const BLOQUEO_MINUTOS = 15;
 export const ACCESO_MINUTOS = 480; // 8 horas (480 min): sesión continua durante la jornada laboral
 export const REFRESH_HORAS = 8;
+export const RETENCION_INTENTOS_DIAS = 90;

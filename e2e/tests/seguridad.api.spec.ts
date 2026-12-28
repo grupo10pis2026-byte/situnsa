@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { type APIRequestContext, expect, test } from "@playwright/test";
 
 /**
@@ -227,5 +228,63 @@ test.describe("cabeceras de seguridad", () => {
     expect(h["x-content-type-options"]).toBe("nosniff");
     expect(h["x-frame-options"]).toBeDefined();
     expect(h["x-powered-by"]).toBeUndefined();
+  });
+});
+
+test.describe("accesos fallidos", () => {
+  test("se registran sin lo tecleado y solo los ve la administración", async () => {
+    const tecleado = `clave-escrita-por-error-${Date.now()}`;
+    const r = await api.post("/api/auth/login", {
+      data: { identificador: tecleado, password: tecleado },
+    });
+    expect(r.status()).toBe(401);
+    const malaClave = await api.post("/api/auth/login", {
+      data: { identificador: TESISTA, password: "incorrecta" },
+    });
+    // Misma respuesta exista o no la cuenta (salvo el id de correlación).
+    const error = async (x: typeof r) =>
+      ((await x.json()) as { error: { codigo: string; mensaje: string } }).error;
+    const [a, b] = [await error(r), await error(malaClave)];
+    expect([a.codigo, a.mensaje]).toEqual([b.codigo, b.mensaje]);
+
+    const lista = await api.get("/api/usuarios/accesos-fallidos?dias=1", con(tokenAdmin));
+    expect(lista.status()).toBe(200);
+    const texto = await lista.text();
+    expect(texto).not.toContain(tecleado);
+    const { items } = JSON.parse(texto) as {
+      items: Array<{ motivo: string; usuario: { dni: string } | null }>;
+    };
+    expect(items.some((i) => i.motivo === "SIN_CUENTA" && i.usuario === null)).toBe(true);
+    expect(items.some((i) => i.motivo === "CLAVE_INCORRECTA" && i.usuario?.dni === TESISTA)).toBe(
+      true,
+    );
+    expect((await api.get("/api/usuarios/accesos-fallidos", con(tokenTesista))).status()).toBe(403);
+    expect((await api.get("/api/usuarios/accesos-fallidos")).status()).toBe(401);
+  });
+});
+
+test.describe("formulario público", () => {
+  const RUTA = "/api/v1/public/solicitudes";
+  const codigo = async (r: { json(): Promise<unknown> }) =>
+    ((await r.json()) as { error: { codigo: string } }).error.codigo;
+
+  test("exige la comprobación anti-robots, y cada una sirve una sola vez", async () => {
+    const multipart = { nada: "x" };
+    expect(await codigo(await api.post(RUTA, { multipart }))).toBe("RETO_INVALIDO");
+
+    const { reto, dificultad } = (await (await api.get("/api/v1/public/reto")).json()) as {
+      reto: string;
+      dificultad: number;
+    };
+    let n = 0;
+    while (
+      createHash("sha256").update(`${reto}:${n}`).digest().readUInt32BE(0) >>>
+      (32 - dificultad)
+    )
+      n++;
+    const headers = { "x-reto": reto, "x-reto-solucion": String(n) };
+    // Supera la comprobación y llega a la validación de los datos.
+    expect(await codigo(await api.post(RUTA, { multipart, headers }))).toBe("VALIDACION_FALLIDA");
+    expect(await codigo(await api.post(RUTA, { multipart, headers }))).toBe("RETO_INVALIDO");
   });
 });

@@ -1,8 +1,8 @@
 ---
 titulo: Manual de uso — Docente asesor y jurado
 sistema: SITUNSA · Sistema de Titulación de Segunda Especialidad (FIPS – UNSA)
-version: 1.1
-fecha: 2026-12-16
+version: 1.2
+fecha: 2026-12-27
 ---
 
 # Manual de uso — Docente asesor y jurado
@@ -27,7 +27,8 @@ tesistas, dirigir el taller y dar el visto bueno a los documentos.
 - ¿Olvidó la clave o venció el enlace? Use **«¿Primera vez u olvidaste tu
   clave?»** en la pantalla de ingreso, o pida a la Secretaría que le reenvíe el
   enlace.
-- Tras **5 intentos fallidos** la cuenta se bloquea **15 minutos**.
+- Tras **5 intentos fallidos** la cuenta puede bloquearse **15 minutos**. El
+  mensaje de error no lo indica.
 - Para **cambiar su clave** use **Mi clave**, abajo en el menú. Se cierran sus
   sesiones en otros equipos. **Salir** cierra la sesión.
 
@@ -176,4 +177,4 @@ vencidas.
 | **No veo el botón Dar V°B°.** | El sistema solo muestra las acciones que su rol puede hacer sobre ese documento y en esa etapa. |
 | **Me equivoqué al aprobar el plan.** | No se puede deshacer desde su pantalla. Comuníquese con la Secretaría. |
 | **No me llegó el enlace para crear la clave.** | Revise *Spam*. La Secretaría puede reenviarlo desde **Usuarios**, o pida uno nuevo con «¿Primera vez u olvidaste tu clave?». |
-| **Mi cuenta está bloqueada.** | Espere 15 minutos o pida a la Secretaría que la desbloquee. |
+| **Mi clave es correcta y no me deja entrar.** | Puede estar bloqueada por intentos fallidos: espere 15 minutos o pida a la Secretaría que la desbloquee. |

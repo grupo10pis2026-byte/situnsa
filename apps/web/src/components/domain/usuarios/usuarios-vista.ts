@@ -1,4 +1,4 @@
-import type { UsuarioDTO } from "@pis/contracts";
+import type { MotivoAccesoFallido, UsuarioDTO } from "@pis/contracts";
 import { esRolPersonal as esPersonal } from "@pis/domain/dist/seguridad/cuentas.js";
 
 export { esPersonal };
@@ -20,6 +20,16 @@ export const ETIQUETA_ESTADO: Record<UsuarioDTO["estado"], string> = {
   SIN_ACTIVAR: "Sin activar",
   BLOQUEADA: "Bloqueada",
   DESACTIVADA: "Desactivada",
+};
+
+export const ETIQUETA_MOTIVO: Record<MotivoAccesoFallido, string> = {
+  SIN_CUENTA: "No existe la cuenta",
+  CLAVE_INCORRECTA: "Clave incorrecta",
+  CUENTA_BLOQUEADA: "Cuenta bloqueada",
+  CUENTA_INACTIVA: "Cuenta desactivada",
+  SIN_CLAVE: "Aún no creó su clave",
+  GOOGLE_INVALIDO: "Google no confirmó la identidad",
+  DOMINIO_NO_PERMITIDO: "Correo que no es institucional",
 };
 
 export interface FiltroUsuarios {

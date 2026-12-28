@@ -1,4 +1,5 @@
 import type { FormatoPublicoDTO } from "@pis/contracts";
+import { LIMITES_SOLICITUD } from "@pis/contracts";
 import { Link } from "@tanstack/react-router";
 import {
   AlertCircle,
@@ -21,6 +22,11 @@ import { useId, useState } from "react";
 import { useProgramas } from "../api/catalogos.js";
 import { formatoMesaDePartesUrl, useFormatosMesaDePartes } from "../api/formatos.js";
 import { crearSolicitudPublica } from "../api/solicitudes.js";
+import {
+  errorPesoArchivo,
+  errorPesoEnvio,
+  TEXTO_PESO_MAXIMO,
+} from "../components/domain/solicitudes/peso-archivos.js";
 import { Button } from "../components/ui/button.js";
 import { Card } from "../components/ui/card.js";
 import { Dropzone } from "../components/ui/dropzone.js";
@@ -420,7 +426,11 @@ export function MesaDePartesPage() {
   function validarPaso3(): boolean {
     setErrorGlobal(null);
     const faltantes = docsRequeridos.filter((doc) => doc.requerido && !archivos[doc.clave]);
-    if (faltantes.length === 0) return true;
+    if (faltantes.length === 0) {
+      const exceso = errorPesoEnvio(Object.values(archivos));
+      if (exceso) setErrorGlobal(exceso);
+      return exceso === null;
+    }
     setErroresArchivo((prev) => {
       const copia = { ...prev };
       for (const doc of faltantes) copia[doc.clave] ??= "Este documento es obligatorio.";
@@ -1074,7 +1084,7 @@ export function MesaDePartesPage() {
               {[
                 {
                   titulo: "Documentos del trámite",
-                  ayuda: "Formato PDF, máximo 20 MB por archivo.",
+                  ayuda: `Formato PDF, máximo ${LIMITES_SOLICITUD.mbPorArchivo} MB por archivo y ${LIMITES_SOLICITUD.mbPorEnvio} MB en total.`,
                   icono: <FileText size={16} />,
                   docs: docsRequeridos.filter((d) => !d.esFoto),
                 },
@@ -1083,8 +1093,7 @@ export function MesaDePartesPage() {
                     cantidadTesistas === 2
                       ? "Fotografías de los participantes"
                       : "Fotografía del estudiante",
-                  ayuda:
-                    "Fondo blanco, de frente, a color y con vestimenta formal. Solo formato JPG, máximo 20 MB.",
+                  ayuda: `Fondo blanco, de frente, a color y con vestimenta formal. Solo formato JPG, máximo ${LIMITES_SOLICITUD.mbPorArchivo} MB.`,
                   icono: <ImageIcon size={16} />,
                   docs: docsRequeridos.filter((d) => d.esFoto),
                 },
@@ -1111,7 +1120,7 @@ export function MesaDePartesPage() {
                       key={doc.clave}
                       onArchivo={(file) => handleFileChange(doc.clave, file, doc.esFoto)}
                       requerido={doc.requerido}
-                      restricciones={doc.esFoto ? "Solo JPG · máx. 20 MB" : "PDF · máx. 20 MB"}
+                      restricciones={`${doc.esFoto ? "Solo JPG" : "PDF"} · ${TEXTO_PESO_MAXIMO}`}
                       tipo={doc.esFoto ? "foto" : "documento"}
                     />
                   ))}
@@ -1236,8 +1245,6 @@ export function MesaDePartesPage() {
   );
 }
 
-const PESO_MAXIMO_BYTES = 20 * 1024 * 1024;
-
 /** Valida formato y peso de un archivo del Paso 3 (el servidor vuelve a validar). */
 function validarArchivo(file: File, esFoto: boolean): string | null {
   if (esFoto) {
@@ -1248,8 +1255,7 @@ function validarArchivo(file: File, esFoto: boolean): string | null {
   } else if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
     return `"${file.name}" no es un PDF. Solo se aceptan archivos PDF.`;
   }
-  if (file.size > PESO_MAXIMO_BYTES) return `"${file.name}" supera el límite de 20 MB.`;
-  return null;
+  return errorPesoArchivo(file);
 }
 
 function tieneGuia(doc: RequisitoDoc): boolean {

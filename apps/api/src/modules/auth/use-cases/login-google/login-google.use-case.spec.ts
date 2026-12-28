@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import type { CuentaAuth, RepositorioCuentas, RepositorioSesiones } from "../repositorios.js";
+import type {
+  CuentaAuth,
+  IntentoFallido,
+  RepositorioCuentas,
+  RepositorioSesiones,
+} from "../repositorios.js";
 import { type IdentidadGoogle, LoginGoogleUseCase } from "./login-google.use-case.js";
 
 const base: CuentaAuth = {
@@ -47,14 +52,17 @@ const identidad = (p: Partial<IdentidadGoogle> = {}): IdentidadGoogle => ({
 
 function uc(cuenta: CuentaAuth | null, id: IdentidadGoogle) {
   const repo = cuentasFake(cuenta);
+  const intentos: IntentoFallido[] = [];
   return {
     repo,
+    intentos,
     caso: new LoginGoogleUseCase(
       repo,
       sesionesFake(),
       async () => id,
       () => new Date("2026-11-26T12:00:00Z"),
       "unsa.edu.pe",
+      { registrar: async (i) => void intentos.push(i) },
     ),
   };
 }
@@ -101,5 +109,23 @@ describe("LoginGoogleUseCase", () => {
     const r = await uc(base, identidad({ verificado: false })).caso.execute("t", ctx);
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.error.code).toBe("GOOGLE_INVALIDO");
+  });
+
+  it("registra el motivo de cada rechazo y nada cuando entra", async () => {
+    const casos: Array<[CuentaAuth | null, Partial<IdentidadGoogle>, string, string | null]> = [
+      [null, {}, "SIN_CUENTA", null],
+      [{ ...base, activo: false }, {}, "CUENTA_INACTIVA", "u1"],
+      [{ ...base, googleSub: "g-otro" }, {}, "GOOGLE_INVALIDO", "u1"],
+      [base, { verificado: false }, "GOOGLE_INVALIDO", null],
+      [base, { email: "ana@gmail.com", dominio: null }, "DOMINIO_NO_PERMITIDO", null],
+    ];
+    for (const [cuenta, p, motivo, usuarioId] of casos) {
+      const { caso, intentos } = uc(cuenta, identidad(p));
+      await caso.execute("t", ctx);
+      expect(intentos).toMatchObject([{ via: "GOOGLE", motivo, usuarioId }]);
+    }
+    const bien = uc(base, identidad());
+    await bien.caso.execute("t", ctx);
+    expect(bien.intentos).toEqual([]);
   });
 });

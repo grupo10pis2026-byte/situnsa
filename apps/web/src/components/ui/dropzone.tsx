@@ -93,7 +93,7 @@ export interface DropzoneProps {
   requerido?: boolean;
   /** Atributo `accept` del input (MIME o extensiones). */
   aceptar: string;
-  /** Texto corto de restricciones, p. ej. "PDF · máx. 20 MB". */
+  /** Texto corto de restricciones, p. ej. "PDF · máx. 40 MB". */
   restricciones: string;
   archivo: File | null;
   onArchivo: (archivo: File | null) => void;

@@ -12,7 +12,7 @@ import {
   EditarUsuarioUseCase,
   EnviarAccesoUsuarioUseCase,
 } from "./use-cases/usuarios.use-cases.js";
-import { listarUsuarios } from "./usuarios.repository.js";
+import { listarAccesosFallidos, listarUsuarios } from "./usuarios.repository.js";
 
 const s = initServer();
 
@@ -52,6 +52,11 @@ export function registerUsuariosRoutes(app: FastifyInstance): void {
       const negado = await autorizarSeguridad(request.actor, "ver");
       if (negado) return denegado(negado);
       return { status: 200 as const, body: { items: await listarUsuarios() } };
+    },
+    accesosFallidos: async ({ query, request }) => {
+      const negado = await autorizarSeguridad(request.actor, "ver");
+      if (negado) return denegado(negado);
+      return { status: 200 as const, body: await listarAccesosFallidos(query.dias) };
     },
     crear: async ({ body, request }) => {
       const negado = await autorizarSeguridad(request.actor, "crear");

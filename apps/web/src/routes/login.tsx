@@ -35,8 +35,7 @@ export function LoginPage() {
       const s = await entrar(identificador.trim(), password);
       void navigate({ to: destinoPorRol(s.rol) });
     } catch (err) {
-      // Mensaje del servidor solo para bloqueo/cuenta sin clave; el resto es genérico.
-      setError(err instanceof Error ? err.message : "Credenciales inválidas o usuario inactivo");
+      setError(err instanceof Error ? err.message : "No se pudo iniciar sesión");
     } finally {
       setCargando(false);
     }

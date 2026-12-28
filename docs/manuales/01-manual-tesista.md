@@ -1,8 +1,8 @@
 ---
 titulo: Manual de uso — Tesista
 sistema: SITUNSA · Sistema de Titulación de Segunda Especialidad (FIPS – UNSA)
-version: 1.1
-fecha: 2026-12-16
+version: 1.2
+fecha: 2026-12-27
 ---
 
 # Manual de uso — Tesista
@@ -22,7 +22,8 @@ Taller de Tesis, los pagos y la encuesta.
   avisos del trámite, incluido el enlace para crear su clave, llegan ahí.
 - Su **DNI** (8 dígitos) y, si lo tiene, su **CUI** (8 dígitos).
 - Los documentos de su modalidad, en **PDF**. La fotografía va en **JPG**, a
-  color y con fondo blanco. Cada archivo puede pesar como máximo **20 MB**.
+  color y con fondo blanco. Cada archivo puede pesar como máximo **40 MB**
+  y todos juntos, **60 MB**.
 - Una computadora con un navegador actualizado (Chrome, Edge o Firefox). El
   portal también funciona en el celular.
 
@@ -121,7 +122,8 @@ En **Iniciar sesión** escriba su **DNI, CUI o correo** y su clave, y pulse
 
 ![Figura 9. Pantalla de inicio de sesión](img/tesista/07-inicio-de-sesion.png)
 
-Después de **5 intentos fallidos** la cuenta se bloquea **15 minutos**. La
+Después de **5 intentos fallidos** la cuenta puede bloquearse **15 minutos**. Por
+seguridad, el mensaje de error es siempre el mismo y no dice si está bloqueada. La
 sesión dura hasta 8 horas; después el sistema le pide ingresar de nuevo.
 
 ### 4.3 El menú del tesista
@@ -148,7 +150,7 @@ Abajo en el menú están su nombre y dos botones:
    con el detalle que escribió la Secretaría.
 2. En **Corregir documentos**, use **Ver** para revisar lo que envió.
 3. Pulse **Reemplazar** en cada documento que deba corregir. Solo reemplace los
-   que le observaron (fotografía en JPG, el resto en PDF, máximo 20 MB).
+   que le observaron (fotografía en JPG, el resto en PDF, máximo 40 MB).
 4. Pulse **Reenviar a revisión**. Le avisarán por correo cuando la revisen.
 
 ![Figura 10. Mi Trámite con una solicitud observada](img/tesista/10-solicitud-observada.png)
@@ -264,7 +266,8 @@ desacuerdo) al 5 (muy de acuerdo) y, si quiere, deje un comentario. Es
 | **No me llegó el correo para crear la clave.** | Revise *Spam* o *Correo no deseado*. Si no está, pida uno nuevo con «¿Primera vez u olvidaste tu clave?». |
 | **El enlace dice que venció o que ya se usó.** | Los enlaces duran 72 horas y sirven una vez. Pida uno nuevo con «¿Primera vez u olvidaste tu clave?». |
 | **Olvidé mi clave.** | En la pantalla de ingreso, «¿Primera vez u olvidaste tu clave?». Le llega un enlace para crear una nueva. |
-| **Mi cuenta está bloqueada.** | Tras 5 intentos fallidos se bloquea 15 minutos. Espere o pida a la Secretaría que la desbloquee. |
+| **Mi clave es correcta y no me deja entrar.** | Tras 5 intentos fallidos la cuenta puede bloquearse 15 minutos, sin avisarlo en pantalla. Espere o pida a la Secretaría que la desbloquee. |
+| **Dice que se recibieron demasiadas solicitudes desde esta conexión.** | La Mesa de Partes limita los envíos por hora desde una misma red. Espere una hora o envíe desde otra red (por ejemplo, los datos del celular). |
 | **Dice «Sin expediente asociado».** | Su solicitud aún no fue aceptada o su inscripción al taller no fue validada. Si fue observada, la verá en **Mi Trámite** con las observaciones. |
 | **No puedo subir un documento.** | Solo se aceptan documentos de la subetapa activa u observados, en PDF (foto en JPG) y de hasta 20 MB. |
 | **Quiero cambiar mis datos personales.** | Escriba a la Secretaría: los datos personales los corrige la administración. |

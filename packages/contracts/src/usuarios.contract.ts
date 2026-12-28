@@ -51,6 +51,35 @@ export const AccesoEnviadoSchema = z.object({
   email: z.string(),
 });
 
+/** Por qué se rechazó un ingreso (solo lo ve la administración). */
+export const MotivoAccesoFallidoSchema = z.enum([
+  "SIN_CUENTA",
+  "CLAVE_INCORRECTA",
+  "CUENTA_BLOQUEADA",
+  "CUENTA_INACTIVA",
+  "SIN_CLAVE",
+  "GOOGLE_INVALIDO",
+  "DOMINIO_NO_PERMITIDO",
+]);
+
+export const AccesoFallidoDTOSchema = z.object({
+  id: z.string().uuid(),
+  fecha: z.string(),
+  via: z.enum(["CLAVE", "GOOGLE"]),
+  motivo: MotivoAccesoFallidoSchema,
+  ip: z.string().nullable(),
+  agente: z.string().nullable(),
+  /** Cuenta afectada; null si lo escrito no corresponde a ninguna. */
+  usuario: z.object({ id: z.string().uuid(), nombre: z.string(), dni: z.string() }).nullable(),
+});
+
+export const AccesosFallidosDTOSchema = z.object({
+  /** Los más recientes primero, hasta 200. */
+  items: z.array(AccesoFallidoDTOSchema),
+  /** Total del periodo, aunque no quepa en `items`. */
+  total: z.number().int(),
+});
+
 const c = initContract();
 
 const errores = {
@@ -69,6 +98,13 @@ export const usuariosContract = c.router({
     path: "/api/usuarios",
     responses: { 200: z.object({ items: z.array(UsuarioDTOSchema) }), ...errores },
     summary: "Todas las cuentas con su rol y estado",
+  },
+  accesosFallidos: {
+    method: "GET",
+    path: "/api/usuarios/accesos-fallidos",
+    query: z.object({ dias: z.coerce.number().int().min(1).max(90).default(7) }),
+    responses: { 200: AccesosFallidosDTOSchema, ...errores },
+    summary: "Ingresos rechazados de los últimos días (se conservan 90)",
   },
   crear: {
     method: "POST",
@@ -103,6 +139,9 @@ export const usuariosContract = c.router({
   },
 });
 
+export type MotivoAccesoFallido = z.infer<typeof MotivoAccesoFallidoSchema>;
+export type AccesoFallidoDTO = z.infer<typeof AccesoFallidoDTOSchema>;
+export type AccesosFallidosDTO = z.infer<typeof AccesosFallidosDTOSchema>;
 export type UsuarioDTO = z.infer<typeof UsuarioDTOSchema>;
 export type CrearUsuarioInput = z.infer<typeof CrearUsuarioSchema>;
 export type EditarUsuarioInput = z.infer<typeof EditarUsuarioSchema>;

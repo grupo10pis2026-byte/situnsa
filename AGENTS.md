@@ -107,6 +107,11 @@ return r;
   (`cuentas-participantes.ts`); el tesista subsana autenticado desde el portal
   (`/api/v1/mi-solicitud`). No hay token de subsanación ni fecha límite.
   Lectura de solicitudes ajenas: nunca con `expedientes.ver` (lo tiene TESISTA).
+- Envío público: límites en `LIMITES_SOLICITUD` (`@pis/contracts`), lectura con
+  `conEnvio()` y prueba de trabajo en `reto-solicitud.ts` (cabeceras `x-reto` y
+  `x-reto-solucion`). Sin tope por DNI: una persona puede tener dos trámites.
+- Login: todo rechazo responde igual; el motivo real va a `intentos_acceso`.
+  Nunca guardar ahí (ni en el log) lo que se tecleó.
 - Archivos: `LocalStorageService` guarda rutas absolutas bajo
   `DOCS_VOLUME_PATH`; la entrega usa `entregarArchivo()` (X-Accel-Redirect a
   `/protected-files/` en prod, stream en dev; ver `DOCS_ENTREGA`). Pasar siempre

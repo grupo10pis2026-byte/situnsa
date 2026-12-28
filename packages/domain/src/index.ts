@@ -23,6 +23,7 @@ export * from "./jurados/sorteo-jurados.js";
 export * from "./numeracion/registro-numeracion.js";
 export * from "./reportes/consejo-facultad.js";
 export * from "./seguridad/cuentas.js";
+export * from "./seguridad/reto.js";
 export * from "./shared/domain-error.base.js";
 export * from "./shared/domain-event.base.js";
 export * from "./shared/result.js";

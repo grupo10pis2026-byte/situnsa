@@ -57,6 +57,7 @@ jobs:
       PDF_SANDBOX_QUEUE: ${{ github.workspace }}/../docker-volumes/grupo10-proyecto/sandbox/queue
       # La suite e2e supera el límite global de 500 peticiones/min (producción no cambia).
       RATE_LIMIT_MAX: "5000"
+      SOLICITUDES_POR_HORA: "1000"
       E2E_BASE_URL: http://localhost:3001
       E2E_MAILPIT_URL: http://localhost:8025
     steps:

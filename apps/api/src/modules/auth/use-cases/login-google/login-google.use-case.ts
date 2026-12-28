@@ -1,10 +1,13 @@
+import type { MotivoAccesoFallido } from "@pis/contracts";
 import { DomainError, fail, ok, type Result } from "@pis/domain";
 import { OAuth2Client } from "google-auth-library";
 import { ACCESO_MINUTOS, expiracionRefresh, firmarAcceso, nuevoRefresh } from "../../sesiones.js";
 import {
   type RepositorioCuentas,
+  type RepositorioIntentos,
   type RepositorioSesiones,
   repositorioCuentasDb,
+  repositorioIntentosDb,
   repositorioSesionesDb,
 } from "../repositorios.js";
 
@@ -40,6 +43,7 @@ export class LoginGoogleUseCase {
     private verificar: (idToken: string) => Promise<IdentidadGoogle> = verificarGoogle,
     private ahora: () => Date = () => new Date(),
     private dominio: string = dominioGooglePermitido(),
+    private intentos: RepositorioIntentos = repositorioIntentosDb,
   ) {}
 
   async execute(
@@ -56,17 +60,22 @@ export class LoginGoogleUseCase {
       DomainError
     >
   > {
+    const registrar = (motivo: MotivoAccesoFallido, usuarioId: string | null = null) =>
+      this.intentos.registrar({ usuarioId, via: "GOOGLE", motivo, ...contexto });
     let identidad: IdentidadGoogle;
     try {
       identidad = await this.verificar(idToken);
     } catch {
+      await registrar("GOOGLE_INVALIDO");
       return fail(new DomainError("GOOGLE_INVALIDO", "Token de Google inválido"));
     }
     if (!identidad.verificado || !identidad.email) {
+      await registrar("GOOGLE_INVALIDO");
       return fail(new DomainError("GOOGLE_INVALIDO", "Correo de Google no verificado"));
     }
     const email = identidad.email.trim().toLowerCase();
     if (identidad.dominio?.toLowerCase() !== this.dominio || !email.endsWith(`@${this.dominio}`)) {
+      await registrar("DOMINIO_NO_PERMITIDO");
       return fail(
         new DomainError(
           "DOMINIO_NO_PERMITIDO",
@@ -77,11 +86,13 @@ export class LoginGoogleUseCase {
     const cuenta = await this.cuentas.buscarPorGoogle(email, identidad.sub);
     // Cuenta ya vinculada a otra identidad de Google (p. ej. correo reasignado).
     if (cuenta?.googleSub && cuenta.googleSub !== identidad.sub) {
+      await registrar("GOOGLE_INVALIDO", cuenta.id);
       return fail(
         new DomainError("SIN_CUENTA", "Esta cuenta de Google no está vinculada a tu usuario"),
       );
     }
     if (!cuenta || !cuenta.activo) {
+      await registrar(cuenta ? "CUENTA_INACTIVA" : "SIN_CUENTA", cuenta?.id ?? null);
       return fail(
         new DomainError(
           "SIN_CUENTA",

@@ -9,6 +9,8 @@ export const COLA_SYNC_DRIVE = "sync-drive-institucional";
 export const COLA_INBOUND_EMAIL = "inbound-email-check";
 /** Taller de Tesis: cambios de estado por fecha (spec v1.0 §6). */
 export const COLA_ESTADOS_TALLER = "estados-taller";
+/** Borra los accesos fallidos que superan su plazo de conservación. */
+export const COLA_LIMPIEZA_ACCESOS = "limpieza-accesos";
 
 export const COLAS = {
   NOTIFICACIONES_CORREO: COLA_CORREOS,
@@ -17,6 +19,7 @@ export const COLAS = {
   SYNC_DRIVE_INSTITUCIONAL: COLA_SYNC_DRIVE,
   INBOUND_EMAIL: COLA_INBOUND_EMAIL,
   ESTADOS_TALLER: COLA_ESTADOS_TALLER,
+  LIMPIEZA_ACCESOS: COLA_LIMPIEZA_ACCESOS,
 } as const;
 
 /**

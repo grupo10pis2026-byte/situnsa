@@ -1,8 +1,8 @@
 ---
 titulo: Manual técnico
 sistema: SITUNSA · Sistema de Titulación de Segunda Especialidad (FIPS – UNSA)
-version: 1.3
-fecha: 2026-12-23
+version: 1.4
+fecha: 2026-12-27
 ---
 
 # Manual técnico
@@ -231,6 +231,11 @@ app.get<{ Params: { id: string } }>(url,
 - **Bearer JWT** de acceso (15 min, solo en memoria) y **refresh rotativo**
   en cookie HttpOnly (8 h). Bloqueo tras 5 intentos fallidos durante 15 minutos,
   controlado por `BLOQUEO_CUENTA` (apagado en la entrega inicial; ver §8).
+- **Respuesta única**: todo ingreso rechazado devuelve `CREDENCIALES_INVALIDAS`
+  con el mismo mensaje y hace la misma comparación bcrypt (contra un hash
+  señuelo si no hay cuenta o clave), para no revelar qué cuentas existen.
+- **Accesos fallidos**: el motivo real se guarda en `intentos_acceso` (cuenta,
+  vía, motivo, IP y navegador; **nunca lo tecleado**). Se borran a los 90 días.
 - **Google OIDC** (`login-google.use-case.ts`): solo cuentas del dominio
   `GOOGLE_DOMINIO` (claim `hd` + correo) que ya existen y están activas. No crea
   cuentas. La web obtiene el Client ID de `GET /api/auth/google/config`.
@@ -289,6 +294,7 @@ los tiene (implícitos).
 | Endpoint | Caso de uso |
 |---|---|
 | `GET /api/usuarios` | Todas las cuentas con estado (`ACTIVA`, `SIN_ACTIVAR`, `BLOQUEADA`, `DESACTIVADA`) y último acceso (máximo de `sesiones.creada_at`) |
+| `GET /api/usuarios/accesos-fallidos?dias=7` | Ingresos rechazados de los últimos 1–90 días: total y los 200 más recientes (`seguridad.ver`) |
 | `POST /api/usuarios` | Alta del personal (`ADMIN_FIPS`, `SECRETARIA`, `DECANO`) con sus roles RBAC y enlace de activación **tras el commit** |
 | `PATCH /api/usuarios/:id` | Activar/desactivar y cambio de rol del personal; revoca sesiones |
 | `POST /api/usuarios/:id/desbloquear` | Pone a cero los intentos y el bloqueo |
@@ -313,6 +319,17 @@ servidor con `deploy/servidor/crear-cuenta.sh` (ver 12.1).
   `contentType` si el archivo no es PDF.
 - La web descarga con Bearer (`abrirArchivoProtegido`), nunca con un enlace
   directo.
+- **Mesa de Partes, límites** (`LIMITES_SOLICITUD` en `@pis/contracts`): 40 MB
+  por archivo, 60 MB por envío y 20 archivos; hasta 5 envíos leídos a la vez
+  (`recepcion-archivos.ts`). Solo se admiten los documentos del trámite y los que
+  agregó el área, uno por requisito. Un mismo DNI puede tener varios trámites.
+  Nginx admite 64 MB (`client_max_body_size`): si se sube el límite, hay que
+  subirlo también en el proxy de entrada.
+- **Mesa de Partes, anti-robots** (`reto-solicitud.ts`): el navegador pide
+  `GET /api/v1/public/reto`, busca un número cuyo SHA-256 cumpla la dificultad y
+  lo envía en `x-reto` y `x-reto-solucion`. Cada reto sirve una vez y vence a los
+  10 minutos. No usa servicios externos. Los usados se recuerdan en memoria: con
+  más de una instancia de la API habría que guardarlos en la base.
 - **Mesa de Partes:** la fotografía solo en JPG y el resto en PDF, validados por
   *magic bytes* en `modules/solicitudes/archivos-solicitud.ts`.
 - **Generación de formatos:** las plantillas `.docx` tienen etiquetas `<<CAMPO>>`
@@ -335,6 +352,7 @@ servidor con `deploy/servidor/crear-cuenta.sh` (ver 12.1).
 | `revision-documentos` | Análisis documental (experimental, `ANALISIS_DOCUMENTAL_ENABLED`) |
 | `sync-drive-institucional` | Sincronización con Google Drive |
 | `inbound-email-check` | Lectura de correo entrante por IMAP cada 5 minutos (`INBOUND_EMAIL_ENABLED`) |
+| `limpieza-accesos` | Borra los accesos fallidos de más de 90 días (00:30 hora de Lima) |
 | `estados-taller` | Cambios de estado diarios del Taller de Tesis (00:10 hora de Lima, y también al arrancar) |
 
 ## 8. Variables de entorno
@@ -361,6 +379,7 @@ producción las inyecta el orquestador (Render o Compose).
 | `INBOUND_EMAIL_ENABLED`, `IMAP_*` | Correo entrante opcional |
 | `ANALISIS_DOCUMENTAL_ENABLED`, `PDF_EXTRACTOR_MODE`, `PDF_SANDBOX_QUEUE`, `GEMINI_*` | Análisis documental experimental |
 | `RATE_LIMIT_MAX` | Límite de peticiones por minuto e IP (500 por defecto) |
+| `SOLICITUDES_POR_HORA` | Envíos de la Mesa de Partes por hora e IP (30 por defecto). Requiere `TRUST_PROXY` correcto; si no, todos comparten el cupo |
 | `BLOQUEO_CUENTA` | `1` bloquea la cuenta 15 minutos tras 5 intentos fallidos; `0` lo apaga (no cuenta fallos e ignora bloqueos vigentes). Sin la variable queda activo; el instalador y `docker-compose.prod.yml` lo dejan en `0` en la entrega inicial |
 | `TRUST_PROXY` | Proxies de confianza para leer la IP real: lista de IPs, CIDR o nombres (`loopback`, `uniquelocal`). Ej.: `loopback,10.100.100.93`. Vacío = ninguno. No acepta `true` ni números |
 | `COOKIE_SECURE` | `true`/`false` fuerza el atributo `Secure` de la cookie de sesión. Vacío = según `NODE_ENV`. Con HTTP sin TLS: `false` |

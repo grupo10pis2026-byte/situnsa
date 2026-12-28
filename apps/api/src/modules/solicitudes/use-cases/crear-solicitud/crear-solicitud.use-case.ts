@@ -10,7 +10,15 @@ import {
   type CatalogoProgramas,
   catalogoProgramas,
 } from "../../../catalogos/programas.repository.js";
-import { nombreEnDisco, sha256Hex, validarArchivoSolicitud } from "../../archivos-solicitud.js";
+import { esDeMesaDePartes } from "../../../formatos/catalogo-formatos.js";
+import { catalogoVigente } from "../../../formatos/formatos.repository.js";
+import {
+  esRequisitoFijo,
+  nombreEnDisco,
+  requisitoDeTipo,
+  sha256Hex,
+  validarArchivoSolicitud,
+} from "../../archivos-solicitud.js";
 import { correoSolicitudRecibida } from "../../correos-solicitud.js";
 import { appendHistorialSolicitud, siguienteCodigoSol } from "../../solicitudes.repository.js";
 
@@ -27,9 +35,16 @@ export interface SolicitudCreada {
   codigo: string;
 }
 
+/** Documentos que el área agregó a Mesa de Partes (también los retirados mientras alguien llenaba el formulario). */
+async function tiposAgregadosDb(): Promise<ReadonlySet<string>> {
+  const catalogo = await catalogoVigente(undefined, { incluirArchivados: true });
+  return new Set(catalogo.filter((f) => f.agregado && esDeMesaDePartes(f)).map((f) => f.tipo));
+}
+
 /**
  * RF-02xx[001] — Crear Solicitud Pública:
  * - Valida que el programa esté vigente en el catálogo.
+ * - Solo admite los documentos previstos, uno por requisito.
  * - Valida el formato real (magic bytes): fotografía JPG, resto PDF.
  * - Genera código correlativo SOL-AAAA-NNNN con candado advisory.
  * - Guarda archivos en DOCS_VOLUME_PATH/solicitudes/SOL-AAAA-NNNN/.
@@ -37,7 +52,10 @@ export interface SolicitudCreada {
  * - Encola correo de confirmación post-commit.
  */
 export class CrearSolicitudUseCase {
-  constructor(private readonly programas: CatalogoProgramas = catalogoProgramas) {}
+  constructor(
+    private readonly programas: CatalogoProgramas = catalogoProgramas,
+    private readonly tiposAgregados: () => Promise<ReadonlySet<string>> = tiposAgregadosDb,
+  ) {}
 
   async execute(
     input: CrearSolicitudPayload,
@@ -52,6 +70,25 @@ export class CrearSolicitudUseCase {
           "Programa inválido: selecciona una de las segundas especialidades vigentes",
         ),
       );
+    }
+
+    const requisitos = new Set(archivos.map((a) => requisitoDeTipo(a.tipo)));
+    if (requisitos.size !== archivos.length) {
+      return fail(
+        new DomainError("VALIDACION_FALLIDA", "Cada documento solo puede adjuntarse una vez"),
+      );
+    }
+    const otros = archivos.filter((a) => !esRequisitoFijo(a.tipo));
+    if (otros.length > 0) {
+      const agregados = await this.tiposAgregados();
+      if (otros.some((a) => !agregados.has(a.tipo))) {
+        return fail(
+          new DomainError(
+            "VALIDACION_FALLIDA",
+            "Se adjuntó un documento que no corresponde al trámite. Recargue la página y vuelva a intentarlo.",
+          ),
+        );
+      }
     }
 
     // Formato real por magic bytes: fotografía JPG, el resto PDF (el MIME
@@ -85,17 +122,6 @@ export class CrearSolicitudUseCase {
     }
 
     // Validar documentos mínimos obligatorios según modalidad (Vía Regular)
-    const tiposPresentes = new Set(
-      archivos.map((a) => {
-        const t = a.tipo.toUpperCase();
-        if (t === "FUT" || t === "EXPEDIENTE_17") return "ANEXO_17";
-        if (t === "FOTO") return "FOTO_ESTUDIANTE";
-        if (t === "FOTO_ESTUDIANTE_2") return "FOTO_PARTICIPANTE_2";
-        if (t === "ARTICULO") return "ARTICULO_INDEXADO";
-        return t;
-      }),
-    );
-
     const docsBase = ["ANEXO_17", "ANEXO_18", "PAGO_TRAMITE", "FOTO_ESTUDIANTE"];
     if (input.cantidadTesistas === 2) {
       docsBase.push("FOTO_PARTICIPANTE_2");
@@ -110,7 +136,7 @@ export class CrearSolicitudUseCase {
       docsExigidos.push("ARTICULO_INDEXADO");
     }
 
-    const faltantes = docsExigidos.filter((tipo) => !tiposPresentes.has(tipo));
+    const faltantes = docsExigidos.filter((tipo) => !requisitos.has(tipo));
     if (faltantes.length > 0) {
       return fail(
         new DomainError(

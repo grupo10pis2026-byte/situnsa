@@ -1,5 +1,7 @@
 import {
   AccesoEnviadoSchema,
+  type AccesosFallidosDTO,
+  AccesosFallidosDTOSchema,
   type CrearUsuarioInput,
   type EditarUsuarioInput,
   type UsuarioDTO,
@@ -24,6 +26,17 @@ export function useUsuarios() {
       const res = await apiFetch(`${apiBaseUrl}/api/usuarios`);
       if (!res.ok) throw await errorDeRespuesta(res, "No se pudieron cargar los usuarios");
       return z.object({ items: z.array(UsuarioDTOSchema) }).parse(await res.json()).items;
+    },
+  });
+}
+
+export function useAccesosFallidos(dias: number) {
+  return useQuery({
+    queryKey: ["accesos-fallidos", dias],
+    queryFn: async (): Promise<AccesosFallidosDTO> => {
+      const res = await apiFetch(`${apiBaseUrl}/api/usuarios/accesos-fallidos?dias=${dias}`);
+      if (!res.ok) throw await errorDeRespuesta(res, "No se pudieron cargar los accesos fallidos");
+      return AccesosFallidosDTOSchema.parse(await res.json());
     },
   });
 }

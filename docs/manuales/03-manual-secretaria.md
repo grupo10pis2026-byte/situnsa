@@ -1,8 +1,8 @@
 ---
 titulo: Manual de uso — Secretaría y personal administrativo
 sistema: SITUNSA · Sistema de Titulación de Segunda Especialidad (FIPS – UNSA)
-version: 1.6
-fecha: 2026-12-23
+version: 1.7
+fecha: 2026-12-27
 ---
 
 # Manual de uso — Secretaría y personal administrativo
@@ -23,8 +23,8 @@ administración del sistema*.
 ## 1. Acceso y pantalla principal
 
 Ingrese con su **DNI o correo** y su clave, o con **Acceder con Google** usando
-su correo `@unsa.edu.pe`. Tras **5 intentos fallidos** la cuenta se bloquea
-**15 minutos**. La sesión dura hasta 8 horas.
+su correo `@unsa.edu.pe`. Tras **5 intentos fallidos** la cuenta puede
+bloquearse **15 minutos**. La sesión dura hasta 8 horas.
 
 Al entrar verá el **Panel de administración**: los totales de expedientes
 (*Total*, *En curso*, *Finalizados*, *Sin iniciar*) y la lista de expedientes en
@@ -372,7 +372,7 @@ frecuentes del día a día:
 |---|---|
 | «No me llegó el enlace para crear mi clave» | **Usuarios** → menú **⋯** de la persona → **Reenviar enlace de activación**. Pídale que revise *Spam*. |
 | «Olvidé mi clave» | Que use «¿Primera vez u olvidaste tu clave?» en el inicio de sesión, o envíele el enlace desde **Usuarios** (**Enviar enlace para restablecer la clave**). |
-| «Mi cuenta está bloqueada» | **Usuarios** → **Desbloquear** en su fila (o esperar 15 minutos). |
+| «Mi clave es correcta y no me deja entrar» | **Usuarios** → busque su cuenta. Si dice *Bloqueada*, **Desbloquear** en su fila (o esperar 15 minutos). En **Accesos fallidos** verá el motivo del rechazo. |
 | Un tesista no puede entrar al portal | En su expediente, **Datos → Acceso al portal del tesista**: compruebe que ya creó su clave y, si no, **Enviar enlace de acceso**. |
 
 ## 8. Cuando se actualiza el sistema

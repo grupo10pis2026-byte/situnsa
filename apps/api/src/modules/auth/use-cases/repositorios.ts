@@ -1,4 +1,5 @@
-import { db, sesiones, usuarios } from "@pis/db";
+import type { MotivoAccesoFallido } from "@pis/contracts";
+import { db, intentosAcceso, sesiones, usuarios } from "@pis/db";
 import { and, eq, isNull, or, sql } from "drizzle-orm";
 
 /** Cuenta mínima para autenticar (evita exponer la fila completa). */
@@ -40,6 +41,18 @@ export interface RepositorioSesiones {
   ): Promise<void>;
   buscarVigentePorHash(hash: string): Promise<SesionVigente | null>;
   revocar(id: string): Promise<void>;
+}
+
+export interface IntentoFallido {
+  usuarioId: string | null;
+  via: "CLAVE" | "GOOGLE";
+  motivo: MotivoAccesoFallido;
+  ip: string | null;
+  agente: string | null;
+}
+
+export interface RepositorioIntentos {
+  registrar(intento: IntentoFallido): Promise<void>;
 }
 
 const COLUMNAS = {
@@ -121,5 +134,16 @@ export const repositorioSesionesDb: RepositorioSesiones = {
   },
   async revocar(id) {
     await db.update(sesiones).set({ revocadaAt: new Date() }).where(eq(sesiones.id, id));
+  },
+};
+
+export const repositorioIntentosDb: RepositorioIntentos = {
+  /** Mejor esfuerzo: si el registro falla, el ingreso responde igual. */
+  async registrar({ agente, ...intento }) {
+    try {
+      await db.insert(intentosAcceso).values({ ...intento, agente: agente?.slice(0, 300) ?? null });
+    } catch (err) {
+      console.error("[auth] no se pudo registrar el acceso fallido", err);
+    }
   },
 };

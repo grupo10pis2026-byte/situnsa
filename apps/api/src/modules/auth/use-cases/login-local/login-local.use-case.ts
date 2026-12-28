@@ -1,5 +1,6 @@
+import type { MotivoAccesoFallido } from "@pis/contracts";
 import { DomainError, fail, ok, type Result } from "@pis/domain";
-import { verificarClave } from "../../hash.js";
+import { HASH_SENUELO, verificarClave } from "../../hash.js";
 import {
   ACCESO_MINUTOS,
   estaBloqueado,
@@ -10,8 +11,10 @@ import {
 } from "../../sesiones.js";
 import {
   type RepositorioCuentas,
+  type RepositorioIntentos,
   type RepositorioSesiones,
   repositorioCuentasDb,
+  repositorioIntentosDb,
   repositorioSesionesDb,
 } from "../repositorios.js";
 
@@ -29,42 +32,40 @@ export interface ParTokens {
   expiraEn: number;
 }
 
+/** Único mensaje de rechazo: no delata si la cuenta existe, está bloqueada o no tiene clave. */
+const MENSAJE_RECHAZO =
+  "DNI, correo o clave incorrectos. Si es tu primer ingreso u olvidaste tu clave, pide un enlace en «¿Primera vez u olvidaste tu clave?». Tras 5 intentos fallidos la cuenta puede bloquearse 15 minutos.";
+
 /**
  * Login local: DNI/CUI/correo + bcrypt, bloqueo 5×15min (S-FIPS).
- * Nunca distingue "usuario inexistente" de "clave errónea" (anti-enumeración).
+ * Todo rechazo responde igual y tarda lo mismo (anti-enumeración); el motivo
+ * real queda en `intentos_acceso`, que solo ve la administración.
  */
 export class LoginLocalUseCase {
   constructor(
     private cuentas: RepositorioCuentas = repositorioCuentasDb,
     private sesiones: RepositorioSesiones = repositorioSesionesDb,
     private ahora: () => Date = () => new Date(),
+    private intentos: RepositorioIntentos = repositorioIntentosDb,
   ) {}
 
   async execute(input: Credenciales): Promise<Result<ParTokens, DomainError>> {
+    const rechazar = async (motivo: MotivoAccesoFallido, usuarioId: string | null) => {
+      const { ip, agente } = input;
+      await this.intentos.registrar({ usuarioId, via: "CLAVE", motivo, ip, agente });
+      return fail(new DomainError("CREDENCIALES_INVALIDAS", MENSAJE_RECHAZO));
+    };
     const cuenta = await this.cuentas.buscarPorIdentificador(input.identificador.trim());
-    if (!cuenta || !cuenta.activo) {
-      return fail(new DomainError("CREDENCIALES_INVALIDAS", "Credenciales inválidas"));
-    }
+    const okClave = verificarClave(input.password, cuenta?.passwordHash ?? HASH_SENUELO);
+    if (!cuenta) return rechazar("SIN_CUENTA", null);
+    if (!cuenta.activo) return rechazar("CUENTA_INACTIVA", cuenta.id);
     if (estaBloqueado(cuenta.bloqueadoHasta, this.ahora())) {
-      return fail(
-        new DomainError("CUENTA_BLOQUEADA", "Cuenta bloqueada por intentos fallidos (15 min)"),
-      );
+      return rechazar("CUENTA_BLOQUEADA", cuenta.id);
     }
-    if (!cuenta.passwordHash) {
-      return fail(
-        new DomainError("SIN_CLAVE", "El usuario no tiene clave configurada: contacte al área"),
-      );
-    }
-    const okClave = verificarClave(input.password, cuenta.passwordHash);
+    if (!cuenta.passwordHash) return rechazar("SIN_CLAVE", cuenta.id);
     const estado = proximoEstadoIntento(cuenta.intentosFallidos, okClave, this.ahora());
     await this.cuentas.guardarIntento(cuenta.id, estado.fallidos, estado.bloqueadoHasta);
-    if (!okClave) {
-      const codigo = estado.bloqueadoHasta ? "CUENTA_BLOQUEADA" : "CREDENCIALES_INVALIDAS";
-      const mensaje = estado.bloqueadoHasta
-        ? "Cuenta bloqueada por intentos fallidos (15 min)"
-        : "Credenciales inválidas";
-      return fail(new DomainError(codigo, mensaje));
-    }
+    if (!okClave) return rechazar("CLAVE_INCORRECTA", cuenta.id);
     const refresh = nuevoRefresh();
     const expira = expiracionRefresh(this.ahora());
     await this.sesiones.crear(cuenta.id, refresh.hash, expira, input.ip, input.agente);

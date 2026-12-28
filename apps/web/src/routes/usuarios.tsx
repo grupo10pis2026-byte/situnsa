@@ -6,6 +6,7 @@ import {
   Plus,
   RotateCw,
   Search,
+  ShieldAlert,
   ShieldCheck,
   UserCheck,
   UserCog,
@@ -23,6 +24,7 @@ import {
   useEnviarAcceso,
   useUsuarios,
 } from "../api/usuarios.js";
+import { AccesosFallidosDialogo } from "../components/domain/usuarios/accesos-fallidos-dialogo.js";
 import {
   accionesCuenta,
   ETIQUETA_ESTADO,
@@ -66,6 +68,7 @@ export function UsuariosPage() {
   const query = useUsuarios();
   const { sesion } = useSession();
   const [nuevo, setNuevo] = useState(false);
+  const [verFallidos, setVerFallidos] = useState(false);
   const [pendiente, setPendiente] = useState<Pendiente>(null);
   const [texto, setTexto] = useState("");
   const [rol, setRol] = useState("");
@@ -79,7 +82,11 @@ export function UsuariosPage() {
         titulo="Usuarios"
         descripcion="Cuentas de acceso al sistema. Registra al personal, envía enlaces de acceso y desbloquea o desactiva cuentas. Ninguna cuenta se borra."
         acciones={
-          <span className="flex gap-2">
+          <span className="flex flex-wrap gap-2">
+            <Button variante="contorno" onClick={() => setVerFallidos(true)} type="button">
+              <ShieldAlert size={15} />
+              Accesos fallidos
+            </Button>
             <Button variante="contorno" onClick={() => void query.refetch()} type="button">
               <RotateCw size={15} />
               RECARGAR
@@ -219,6 +226,7 @@ export function UsuariosPage() {
         filas={filas}
       />
 
+      {verFallidos && <AccesosFallidosDialogo onCerrar={() => setVerFallidos(false)} />}
       {nuevo && <NuevoUsuarioDialogo onCerrar={() => setNuevo(false)} />}
       {pendiente?.tipo === "alternar" && (
         <ConfirmarAlternar usuario={pendiente.usuario} onCerrar={() => setPendiente(null)} />

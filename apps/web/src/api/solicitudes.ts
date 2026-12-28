@@ -1,6 +1,8 @@
 import {
   type AceptarSolicitudInput,
   type ActualizarDatosMenoresInput,
+  CABECERA_RETO,
+  CABECERA_RETO_SOLUCION,
   type EstadoConformidadDocumento,
   type FiltrosSolicitudesQuery,
   type KpisSolicitudes,
@@ -8,6 +10,7 @@ import {
   MiSolicitudDTOSchema,
   type ObservarSolicitudInput,
   type RechazarSolicitudInput,
+  RetoSolicitudSchema,
   type SolicitudDetalleDTO,
   SolicitudDetalleDTOSchema,
   type SolicitudResumen,
@@ -16,6 +19,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiBaseUrl } from "./client.js";
 import { errorDeRespuesta, mensajeDeCuerpo } from "./errores.js";
+import { resolverReto } from "./reto.js";
 import { apiFetch } from "./session.js";
 
 export const solicitudesKey = ["solicitudes"] as const;
@@ -207,8 +211,14 @@ export async function crearSolicitudPublica(formData: FormData): Promise<{
   id: string;
   codigo: string;
 }> {
+  // Comprobación anti-robots: un reto nuevo por envío, resuelto en el navegador.
+  const resReto = await fetch(`${apiBaseUrl}/api/v1/public/reto`);
+  if (!resReto.ok) throw await errorDeRespuesta(resReto, "No se pudo enviar la solicitud");
+  const reto = RetoSolicitudSchema.parse(await resReto.json());
+  const solucion = await resolverReto(reto);
   const res = await fetch(`${apiBaseUrl}/api/v1/public/solicitudes`, {
     method: "POST",
+    headers: { [CABECERA_RETO]: reto.reto, [CABECERA_RETO_SOLUCION]: String(solucion) },
     body: formData,
   });
   if (!res.ok) throw await errorDeRespuesta(res, "No se pudo enviar la solicitud");

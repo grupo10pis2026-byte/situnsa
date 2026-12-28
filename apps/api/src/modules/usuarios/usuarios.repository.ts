@@ -1,7 +1,14 @@
-import type { UsuarioDTO } from "@pis/contracts";
-import { type DbExecutor, db, sesiones, usuarios } from "@pis/db";
+import { type AccesosFallidosDTO, AccesosFallidosDTOSchema, type UsuarioDTO } from "@pis/contracts";
+import {
+  type DbExecutor,
+  db,
+  intentosAcceso,
+  RETENCION_INTENTOS_DIAS,
+  sesiones,
+  usuarios,
+} from "@pis/db";
 import { estadoCuenta } from "@pis/domain";
-import { asc, eq, sql } from "drizzle-orm";
+import { asc, count, desc, eq, gte, lt, sql } from "drizzle-orm";
 
 /**
  * Lectura de cuentas para la página Usuarios. Nunca devuelve el hash de la
@@ -78,4 +85,46 @@ export async function usuarioPorId(
 ): Promise<UsuarioDTO | null> {
   const [f] = await consulta(tx).where(eq(usuarios.id, id)).limit(1);
   return f ? aDTO(f, ahora) : null;
+}
+
+const MAX_ACCESOS_FALLIDOS = 200;
+const haceDias = (dias: number, ahora: Date) => new Date(ahora.getTime() - dias * 86_400_000);
+
+/** Ingresos rechazados de los últimos `dias`, los más recientes primero. */
+export async function listarAccesosFallidos(
+  dias: number,
+  tx: DbExecutor = db,
+  ahora: Date = new Date(),
+): Promise<AccesosFallidosDTO> {
+  const enPeriodo = gte(intentosAcceso.ocurridoAt, haceDias(dias, ahora));
+  const [total] = await tx.select({ n: count() }).from(intentosAcceso).where(enPeriodo);
+  const filas = await tx
+    .select({ i: intentosAcceso, u: usuarios })
+    .from(intentosAcceso)
+    .leftJoin(usuarios, eq(usuarios.id, intentosAcceso.usuarioId))
+    .where(enPeriodo)
+    .orderBy(desc(intentosAcceso.ocurridoAt))
+    .limit(MAX_ACCESOS_FALLIDOS);
+  return AccesosFallidosDTOSchema.parse({
+    total: total?.n ?? 0,
+    items: filas.map(({ i, u }) => ({
+      id: i.id,
+      fecha: i.ocurridoAt.toISOString(),
+      via: i.via,
+      motivo: i.motivo,
+      ip: i.ip,
+      agente: i.agente,
+      usuario: u ? { id: u.id, nombre: `${u.nombres} ${u.apellidos}`, dni: u.dni } : null,
+    })),
+  });
+}
+
+/** Tarea diaria: borra los intentos que superan el plazo de conservación. */
+export async function purgarAccesosFallidos(
+  tx: DbExecutor = db,
+  ahora: Date = new Date(),
+): Promise<void> {
+  await tx
+    .delete(intentosAcceso)
+    .where(lt(intentosAcceso.ocurridoAt, haceDias(RETENCION_INTENTOS_DIAS, ahora)));
 }

@@ -1,8 +1,8 @@
 ---
 titulo: Manual de uso — Administración del sistema
 sistema: SITUNSA · Sistema de Titulación de Segunda Especialidad (FIPS – UNSA)
-version: 1.4
-fecha: 2026-12-23
+version: 1.5
+fecha: 2026-12-27
 ---
 
 # Manual de uso — Administración del sistema
@@ -322,6 +322,22 @@ El sistema impide quedarse sin acceso:
 
 Ninguna cuenta se borra: desactivarla conserva su historial y su firma en la
 cadena de custodia.
+
+#### Accesos fallidos
+
+El botón **Accesos fallidos** (arriba, en **Usuarios**) muestra los intentos de
+ingreso rechazados del último día, 7, 30 o 90 días: fecha, cuenta, motivo y
+dirección IP de origen. Sirve para dos cosas:
+
+- **Ayudar a alguien que no puede entrar.** En pantalla solo ve un mensaje
+  general; aquí aparece el motivo real (*Clave incorrecta*, *Cuenta bloqueada*,
+  *Aún no creó su clave*…).
+- **Detectar un ataque.** Muchos intentos seguidos desde la misma IP, o contra
+  la misma cuenta, no son un olvido: avise al área de sistemas.
+
+Si la columna **Cuenta** dice *Ninguna*, lo escrito no corresponde a ningún
+usuario. El sistema no guarda lo que la persona escribió. Los registros se
+borran solos a los 90 días.
 
 ### 5.3 Segundas especialidades
 

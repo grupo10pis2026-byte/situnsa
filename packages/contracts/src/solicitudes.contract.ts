@@ -53,6 +53,26 @@ export const ParticipanteSolicitudInputSchema = z.object({
 });
 export type ParticipanteSolicitudInput = z.infer<typeof ParticipanteSolicitudInputSchema>;
 
+/** Límites del envío de Mesa de Partes (los aplican la web y la API). */
+export const LIMITES_SOLICITUD = {
+  mbPorArchivo: 40,
+  /** Suma de todos los archivos; Nginx admite 64 MB (`client_max_body_size`). */
+  mbPorEnvio: 60,
+  archivos: 20,
+} as const;
+
+/**
+ * Reto anti-robots: antes de enviar, el navegador busca un número tal que
+ * SHA-256(`reto:numero`) empiece por `dificultad` bits en cero.
+ */
+export const RetoSolicitudSchema = z.object({
+  reto: z.string(),
+  dificultad: z.number().int().min(0).max(32),
+});
+export type RetoSolicitud = z.infer<typeof RetoSolicitudSchema>;
+export const CABECERA_RETO = "x-reto";
+export const CABECERA_RETO_SOLUCION = "x-reto-solucion";
+
 export const CrearSolicitudPayloadSchema = z
   .object({
     modalidad: ModalidadSchema,

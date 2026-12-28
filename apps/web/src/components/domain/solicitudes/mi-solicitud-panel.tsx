@@ -18,14 +18,13 @@ import { Button } from "../../ui/button.js";
 import { Card, CardEncabezado } from "../../ui/card.js";
 import { Dropzone } from "../../ui/dropzone.js";
 import { StatusBadge } from "../../ui/status-badge.js";
+import { errorPesoArchivo, TEXTO_PESO_MAXIMO } from "./peso-archivos.js";
 
 /**
  * Portal del tesista antes de tener expediente: estado de su solicitud de
  * Mesa de Partes y, si está OBSERVADA, reemplazo de documentos y reenvío a
  * revisión (sustituye al antiguo enlace de subsanación; sin fecha límite).
  */
-
-const PESO_MAXIMO_BYTES = 20 * 1024 * 1024;
 
 const MODALIDAD: Record<string, string> = {
   TESIS: "Tesis",
@@ -46,8 +45,7 @@ function validarReemplazo(file: File, esFoto: boolean): string | null {
   } else if (!/\.pdf$/i.test(file.name)) {
     return `"${file.name}" no es un PDF. Solo se aceptan archivos PDF.`;
   }
-  if (file.size > PESO_MAXIMO_BYTES) return `"${file.name}" supera el límite de 20 MB.`;
-  return null;
+  return errorPesoArchivo(file);
 }
 
 export function MiSolicitudPanel({ solicitud }: { solicitud: MiSolicitudDTO }) {
@@ -276,7 +274,7 @@ function FormularioSubsanacion({ solicitud }: { solicitud: MiSolicitudDTO }) {
   return (
     <Card>
       <CardEncabezado
-        descripcion="Reemplaza solo los documentos que necesites corregir. Fotografía en JPG; el resto en PDF (máx. 20 MB)."
+        descripcion={`Reemplaza solo los documentos que necesites corregir. Fotografía en JPG; el resto en PDF (${TEXTO_PESO_MAXIMO} por archivo).`}
         titulo="Corregir documentos"
       />
       <ul className="space-y-2 p-4 md:p-5">
@@ -295,7 +293,7 @@ function FormularioSubsanacion({ solicitud }: { solicitud: MiSolicitudDTO }) {
                   error={errores[doc.id] ?? null}
                   etiqueta={`Nuevo archivo: ${tipoLegible(doc.tipo)}`}
                   onArchivo={(f) => cambiarArchivo(doc, f)}
-                  restricciones={doc.esFoto ? "Solo JPG · máx. 20 MB" : "PDF · máx. 20 MB"}
+                  restricciones={`${doc.esFoto ? "Solo JPG" : "PDF"} · ${TEXTO_PESO_MAXIMO}`}
                   tipo={doc.esFoto ? "foto" : "documento"}
                 />
               ) : (

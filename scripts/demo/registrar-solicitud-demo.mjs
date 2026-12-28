@@ -15,6 +15,8 @@
  * Sin dependencias: los PDF de una página y la foto JPG se generan en memoria.
  */
 
+import { createHash } from "node:crypto";
+
 const API_URL = process.env.API_URL ?? "http://localhost:3001";
 const DNI = process.env.DEMO_DNI ?? "71234568";
 const EMAIL = process.env.DEMO_EMAIL ?? "lquispem@unsa.edu.pe";
@@ -118,7 +120,20 @@ for (const [tipo, nombre, bytes] of adjuntos) {
   form.append(`archivo_${tipo}_1`, new Blob([bytes], { type: mime }), nombre);
 }
 
-const res = await fetch(`${API_URL}/api/v1/public/solicitudes`, { method: "POST", body: form });
+// Comprobación anti-robots: SHA-256(reto:n) con `dificultad` bits en cero.
+const { reto, dificultad } = await (await fetch(`${API_URL}/api/v1/public/reto`)).json();
+let n = 0;
+while (
+  createHash("sha256").update(`${reto}:${n}`).digest().readUInt32BE(0) >>> (32 - dificultad) !==
+  0
+)
+  n++;
+
+const res = await fetch(`${API_URL}/api/v1/public/solicitudes`, {
+  method: "POST",
+  headers: { "x-reto": reto, "x-reto-solucion": String(n) },
+  body: form,
+});
 const cuerpo = await res.text();
 if (!res.ok) {
   console.error(`Error ${res.status}: ${cuerpo}`);

@@ -9,6 +9,8 @@ overrides:
   # Herramientas transitivas: parches verificados con build y drizzle-kit check.
   esbuild@0.18.20: 0.25.12
   source-map-js@1.2.1: 1.2.2
+  # Solo lo usa la instalación de @tailwindcss/oxide.
+  tar@7: 8.2.0
 minimumReleaseAgeExclude:
   - fastify@5.12.7
   - '@turbo/darwin-64@2.11.8'
@@ -18,3 +20,11 @@ minimumReleaseAgeExclude:
   - '@turbo/windows-64@2.11.8'
   - '@turbo/windows-arm64@2.11.8'
   - turbo@2.11.8
+# Avisos aceptados: revisarlos al actualizar la dependencia que los trae.
+auditConfig:
+  ignoreGhsas:
+    # zod 3: el arreglo exige zod 4, que ts-rest aún no admite en versión estable.
+    # Riesgo acotado por el tope de 1 MB por cuerpo JSON y los límites de Mesa de Partes.
+    - GHSA-mrhx-c7xc-m3w5
+    # cron-parser 4 (pg-boss 10): las expresiones cron son fijas en el código.
+    - GHSA-r9w7-75q6-r884

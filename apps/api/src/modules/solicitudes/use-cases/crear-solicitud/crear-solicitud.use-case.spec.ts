@@ -145,4 +145,24 @@ describe("CrearSolicitudUseCase (validaciones de dominio)", () => {
       expect(r.error.message).toContain("ARTICULO_INDEXADO");
     }
   });
+
+  it("rechaza documentos ajenos al trámite y repetidos; admite los que agregó el área", async () => {
+    const conArea = new CrearSolicitudUseCase(programas, async () => new Set(["AREA_CONSTANCIA"]));
+    const pdf = (tipo: string) => ({
+      tipo,
+      participanteOrden: 1,
+      filename: "a.pdf",
+      bytes: pdfValido,
+      mimeType: "application/pdf",
+    });
+    const mensaje = async (...tipos: string[]) => {
+      const r = await conArea.execute(basePayload, tipos.map(pdf), {});
+      return r.ok ? "" : r.error.message;
+    };
+    expect(await mensaje("CUALQUIER_COSA")).toContain("no corresponde al trámite");
+    // FUT es el nombre antiguo del ANEXO_17.
+    expect(await mensaje("FUT", "ANEXO_17")).toContain("solo puede adjuntarse una vez");
+    // Con tipos admitidos la validación continúa hasta los obligatorios que faltan.
+    expect(await mensaje("AREA_CONSTANCIA", "ANEXO_17")).toContain("Faltan documentos");
+  });
 });
