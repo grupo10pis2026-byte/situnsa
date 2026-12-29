@@ -1,13 +1,15 @@
 import { tesistasContract } from "@pis/contracts";
-import { db, expedientes, usuarios } from "@pis/db";
-import { DomainError } from "@pis/domain";
+import { db, expedientes, usuarios, usuariosRoles } from "@pis/db";
+import { DomainError, fail, ok } from "@pis/domain";
 import { initServer } from "@ts-rest/fastify";
 import { and, desc, eq, ilike, or } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { autorizar, denegado } from "../../infra/auth/autorizacion.js";
+import { DrizzleUnitOfWork } from "../../infra/db/unit-of-work.js";
 import { errorEnvelope } from "../../infra/http/errores.js";
 import { OPCIONES_TS_REST } from "../../infra/http/manejador-errores.js";
 import { requireAuth } from "../../middleware/require-auth.js";
+import { asignarRol } from "../seguridad/roles.repository.js";
 
 const s = initServer();
 
@@ -112,8 +114,11 @@ export function registerTesistasRoutes(app: FastifyInstance): void {
       const a = await autorizar(request.actor, { permiso: ["expediente", "editar"] });
       if (!a.ok) return denegado(a);
 
-      try {
-        const [creado] = await db
+      // DNI o correo repetido: lo traduce a 409 el manejador global de errores.
+      // Cuenta y rol RBAC en la misma transacción: sin el rol TESISTA el alumno
+      // entra al portal, pero no puede ver su taller ni sus pagos.
+      const r = await new DrizzleUnitOfWork(db).run(async (tx) => {
+        const [fila] = await tx
           .insert(usuarios)
           .values({
             dni: body.dni,
@@ -132,41 +137,45 @@ export function registerTesistasRoutes(app: FastifyInstance): void {
             passwordHash: null,
           })
           .returning();
+        if (!fila)
+          return fail(new DomainError("VALIDACION_FALLIDA", "No se pudo registrar el tesista"));
+        if (!(await asignarRol(tx, fila.id, "TESISTA")))
+          return fail(new DomainError("VALIDACION_FALLIDA", "El rol TESISTA no está configurado"));
+        return ok(fila);
+      });
 
-        if (!creado) {
-          return {
-            status: 400 as const,
-            body: errorEnvelope("VALIDACION_FALLIDA", "No se pudo registrar el tesista"),
-          };
-        }
-
+      if (!r.ok) {
         return {
-          status: 201 as const,
-          body: {
-            id: creado.id,
-            dni: creado.dni,
-            cui: creado.cui,
-            nombres: creado.nombres,
-            apellidoPaterno: creado.apellidoPaterno,
-            apellidoMaterno: creado.apellidoMaterno,
-            apellidos: creado.apellidos,
-            email: creado.email,
-            telefono: creado.telefono,
-            nacionalidad: creado.nacionalidad,
-            ciudad: creado.ciudad,
-            direccion: creado.direccion,
-            grado: creado.grado,
-            activo: creado.activo,
-            expedienteCodigo: null,
-            programa: null,
-            modalidad: null,
-            titulo: null,
-            createdAt: creado.createdAt.toISOString(),
-          },
+          status: 400 as const,
+          body: errorEnvelope(r.error.code, r.error.message),
         };
-      } catch {
-        throw new DomainError("VALIDACION_FALLIDA", "DNI o correo ya registrado para otro usuario");
       }
+      const creado = r.value;
+
+      return {
+        status: 201 as const,
+        body: {
+          id: creado.id,
+          dni: creado.dni,
+          cui: creado.cui,
+          nombres: creado.nombres,
+          apellidoPaterno: creado.apellidoPaterno,
+          apellidoMaterno: creado.apellidoMaterno,
+          apellidos: creado.apellidos,
+          email: creado.email,
+          telefono: creado.telefono,
+          nacionalidad: creado.nacionalidad,
+          ciudad: creado.ciudad,
+          direccion: creado.direccion,
+          grado: creado.grado,
+          activo: creado.activo,
+          expedienteCodigo: null,
+          programa: null,
+          modalidad: null,
+          titulo: null,
+          createdAt: creado.createdAt.toISOString(),
+        },
+      };
     },
 
     actualizar: async ({ params, body, request }) => {
@@ -200,66 +209,62 @@ export function registerTesistasRoutes(app: FastifyInstance): void {
       if (body.grado !== undefined) updateData.grado = body.grado?.trim() ?? null;
       if (body.activo !== undefined) updateData.activo = body.activo;
 
-      try {
-        const [modificado] = await db
-          .update(usuarios)
-          .set(updateData)
-          .where(eq(usuarios.id, params.id))
-          .returning();
+      const [modificado] = await db
+        .update(usuarios)
+        .set(updateData)
+        .where(eq(usuarios.id, params.id))
+        .returning();
 
-        if (!modificado) {
-          return {
-            status: 400 as const,
-            body: errorEnvelope("VALIDACION_FALLIDA", "No se pudo actualizar el tesista"),
-          };
-        }
-
-        // Obtener expediente asociado si existe
-        const expFilas = await db
-          .select({
-            codigo: expedientes.codigo,
-            programa: expedientes.programa,
-            modalidad: expedientes.modalidad,
-            titulo: expedientes.titulo,
-          })
-          .from(expedientes)
-          .where(
-            or(
-              eq(expedientes.participante1Id, modificado.id),
-              eq(expedientes.participante2Id, modificado.id),
-            ),
-          )
-          .limit(1);
-
-        const exp = expFilas[0];
-
+      if (!modificado) {
         return {
-          status: 200 as const,
-          body: {
-            id: modificado.id,
-            dni: modificado.dni,
-            cui: modificado.cui,
-            nombres: modificado.nombres,
-            apellidoPaterno: modificado.apellidoPaterno,
-            apellidoMaterno: modificado.apellidoMaterno,
-            apellidos: modificado.apellidos,
-            email: modificado.email,
-            telefono: modificado.telefono,
-            nacionalidad: modificado.nacionalidad,
-            ciudad: modificado.ciudad,
-            direccion: modificado.direccion,
-            grado: modificado.grado,
-            activo: modificado.activo,
-            expedienteCodigo: exp?.codigo ?? null,
-            programa: exp?.programa ?? null,
-            modalidad: exp?.modalidad ?? null,
-            titulo: exp?.titulo ?? null,
-            createdAt: modificado.createdAt.toISOString(),
-          },
+          status: 400 as const,
+          body: errorEnvelope("VALIDACION_FALLIDA", "No se pudo actualizar el tesista"),
         };
-      } catch {
-        throw new DomainError("VALIDACION_FALLIDA", "DNI o correo duplicado");
       }
+
+      // Obtener expediente asociado si existe
+      const expFilas = await db
+        .select({
+          codigo: expedientes.codigo,
+          programa: expedientes.programa,
+          modalidad: expedientes.modalidad,
+          titulo: expedientes.titulo,
+        })
+        .from(expedientes)
+        .where(
+          or(
+            eq(expedientes.participante1Id, modificado.id),
+            eq(expedientes.participante2Id, modificado.id),
+          ),
+        )
+        .limit(1);
+
+      const exp = expFilas[0];
+
+      return {
+        status: 200 as const,
+        body: {
+          id: modificado.id,
+          dni: modificado.dni,
+          cui: modificado.cui,
+          nombres: modificado.nombres,
+          apellidoPaterno: modificado.apellidoPaterno,
+          apellidoMaterno: modificado.apellidoMaterno,
+          apellidos: modificado.apellidos,
+          email: modificado.email,
+          telefono: modificado.telefono,
+          nacionalidad: modificado.nacionalidad,
+          ciudad: modificado.ciudad,
+          direccion: modificado.direccion,
+          grado: modificado.grado,
+          activo: modificado.activo,
+          expedienteCodigo: exp?.codigo ?? null,
+          programa: exp?.programa ?? null,
+          modalidad: exp?.modalidad ?? null,
+          titulo: exp?.titulo ?? null,
+          createdAt: modificado.createdAt.toISOString(),
+        },
+      };
     },
 
     eliminar: async ({ params, request }) => {
@@ -292,7 +297,11 @@ export function registerTesistasRoutes(app: FastifyInstance): void {
         await db.update(usuarios).set({ activo: false }).where(eq(usuarios.id, params.id));
       } else {
         try {
-          await db.delete(usuarios).where(eq(usuarios.id, params.id));
+          // Los roles referencian a la cuenta: se borran juntos o no se borra nada.
+          await db.transaction(async (tx) => {
+            await tx.delete(usuariosRoles).where(eq(usuariosRoles.usuarioId, params.id));
+            await tx.delete(usuarios).where(eq(usuarios.id, params.id));
+          });
         } catch {
           await db.update(usuarios).set({ activo: false }).where(eq(usuarios.id, params.id));
         }

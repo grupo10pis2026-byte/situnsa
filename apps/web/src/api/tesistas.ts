@@ -24,6 +24,12 @@ export interface Tesista {
   createdAt: string;
 }
 
+/** Mensaje del sobre de errores de la API (por ejemplo, «El DNI ya está registrado»). */
+async function mensajeDeError(res: Response, porDefecto: string): Promise<string> {
+  const b = (await res.json().catch(() => null)) as { error?: { mensaje?: string } } | null;
+  return b?.error?.mensaje ?? porDefecto;
+}
+
 export function useTesistas(filtro?: { q?: string; activo?: string }) {
   const queryParams = new URLSearchParams();
   if (filtro?.q) queryParams.set("q", filtro.q);
@@ -63,10 +69,7 @@ export function useCrearTesista() {
         body: JSON.stringify(input),
       });
       if (!res.ok) {
-        const b = (await res.json().catch(() => ({ message: "No se pudo crear" }))) as {
-          message?: string;
-        };
-        throw new Error(b.message ?? "No se pudo registrar al tesista");
+        throw new Error(await mensajeDeError(res, "No se pudo registrar al tesista"));
       }
       qc.invalidateQueries({ queryKey: ["tesistas"] });
       return (await res.json()) as Tesista;
@@ -101,10 +104,7 @@ export function useActualizarTesista() {
         body: JSON.stringify(body),
       });
       if (!res.ok) {
-        const b = (await res.json().catch(() => ({ message: "No se pudo actualizar" }))) as {
-          message?: string;
-        };
-        throw new Error(b.message ?? "No se pudo actualizar los datos del tesista");
+        throw new Error(await mensajeDeError(res, "No se pudo actualizar los datos del tesista"));
       }
       qc.invalidateQueries({ queryKey: ["tesistas"] });
       qc.invalidateQueries({ queryKey: ["expediente"] });
@@ -122,10 +122,7 @@ export function useEliminarTesista() {
         method: "DELETE",
       });
       if (!res.ok) {
-        const b = (await res.json().catch(() => ({ message: "No se pudo eliminar" }))) as {
-          message?: string;
-        };
-        throw new Error(b.message ?? "No se pudo eliminar al tesista");
+        throw new Error(await mensajeDeError(res, "No se pudo eliminar al tesista"));
       }
       qc.invalidateQueries({ queryKey: ["tesistas"] });
       qc.invalidateQueries({ queryKey: ["expediente"] });
