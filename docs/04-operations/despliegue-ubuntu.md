@@ -320,7 +320,8 @@ deja de responder uno o dos minutos, al reiniciar.
    aplicarse**: hay que pasarlos al repositorio o al `.env`.
 4. Descarga y compila la versión nueva. En el `.env` solo agrega `COOKIE_SECURE` y
    `TRUST_PROXY` si faltan. Detrás de un proxy en otra máquina, pasar su IP la
-   primera vez: `TRUST_PROXY="loopback,<IP del proxy>"` (§6.3).
+   primera vez: `TRUST_PROXY="loopback,<IP del proxy>"` (§6.3). También agrega
+   `NO_NEW_PRIVILEGES`: `true` si este Docker lo admite, `false` si no (snap).
 5. Respalda la base y los documentos.
 6. Reinicia, espera a que el sistema responda y verifica la cadena de custodia.
 
@@ -430,6 +431,7 @@ bash ~/situnsa/deploy/servidor/crear-cuenta.sh
 | Falla `pnpm install` en la compilación | Sin salida a internet o límite de Docker Hub | `curl -I https://registry.npmjs.org`; reintentar |
 | La API no responde tras el arranque | Migraciones o error de base de datos | `$DC logs --tail=80 web`; buscar `Migraciones aplicadas OK` |
 | `password authentication failed` | Se cambió `POSTGRES_PASSWORD` | Restituir el valor anterior del `.env` |
+| `web` en `Restarting (255)` y sin registros | Docker por snap no admite `no-new-privileges` | `NO_NEW_PRIVILEGES=false` en el `.env` y repetir `actualizar.sh` |
 | `TRUST_PROXY inválido` | Se puso `true` o un número | Lista de IP: `loopback,10.0.0.5` |
 | F5 cierra la sesión | `COOKIE_SECURE=true` sirviendo por HTTP | `COOKIE_SECURE=false` o activar HTTPS (§6.2) |
 | `429 Too Many Requests` con mucha gente | `TRUST_PROXY` no reconoce al proxy | §6.3 |

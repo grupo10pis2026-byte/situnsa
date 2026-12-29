@@ -35,8 +35,10 @@ services:
       context: ..
       dockerfile: deploy/Dockerfile.render
     restart: unless-stopped
-    # Ningún proceso del contenedor puede ganar privilegios (la API no es root).
-    security_opt: ["no-new-privileges:true"]
+    # true = ningún proceso del contenedor puede ganar privilegios. Con Docker por
+    # snap, AppArmor puede impedir así que el contenedor arranque: actualizar.sh
+    # lo prueba en cada servidor y guarda el resultado en el .env.
+    security_opt: ["no-new-privileges:${NO_NEW_PRIVILEGES:-false}"]
     ports:
       - "${PROD_PORT:-80}:80"
     environment:

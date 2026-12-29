@@ -151,6 +151,18 @@ agregar TRUST_PROXY "${TRUST_PROXY:-loopback}"
 paso "4/7  Compilación (varios minutos; el sistema sigue atendiendo)"
 "${DC[@]}" build web
 
+# ¿Arranca un programa en la imagen nueva? Se prueba antes de tocar el servicio.
+arranca() { "${DC[@]}" run --rm --no-deps -T --entrypoint /bin/true web </dev/null; }
+if [ -z "$(leer_env NO_NEW_PRIVILEGES)" ]; then
+  if NO_NEW_PRIVILEGES=true arranca >/dev/null 2>&1; then
+    agregar NO_NEW_PRIVILEGES true
+  else
+    echo "Este Docker no admite no-new-privileges (ocurre con Docker por snap): se desactiva."
+    agregar NO_NEW_PRIVILEGES false
+  fi
+fi
+arranca || fallar "el contenedor web no puede arrancar con esta configuración (motivo arriba; si el .env tiene NO_NEW_PRIVILEGES=true, probar con false)."
+
 # ---------------------------------------------------------------------------
 paso "5/7  Respaldo de la base y los documentos"
 # --no-deps: no recrear la base de datos todavía.
@@ -186,18 +198,23 @@ AVISO
 
 # ---------------------------------------------------------------------------
 paso "7/7  Comprobación"
-puerto=$("${DC[@]}" port web 80 | head -1); puerto="${puerto##*:}"
-[ -n "$puerto" ] || no_termino "el contenedor web no está publicado."
-SALUD="http://127.0.0.1:$puerto/api/health"
-echo "Esperando a que el sistema responda en $SALUD (hasta 5 minutos)..."
+echo "Esperando a que el sistema responda (hasta 5 minutos)..."
 codigo=000
 for _ in $(seq 1 60); do
-  codigo=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "$SALUD" || true)
-  [ "$codigo" = 200 ] && break
+  # El puerto tarda en publicarse tras recrear el contenedor, y desaparece si
+  # este se reinicia: se consulta en cada intento y su ausencia no es un error.
+  puerto=$("${DC[@]}" port web 80 2>/dev/null | head -1 || true); puerto="${puerto##*:}"
+  if [[ "$puerto" =~ ^[1-9][0-9]*$ ]]; then
+    codigo=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "http://127.0.0.1:$puerto/api/health" || true)
+    [ "$codigo" = 200 ] && break
+  fi
   sleep 5
 done
 "${DC[@]}" ps
-[ "$codigo" = 200 ] || no_termino "el sistema no responde (último código: $codigo)."
+if [ "$codigo" != 200 ]; then
+  "${DC[@]}" logs --tail=40 web || true
+  no_termino "el sistema no responde (último código: $codigo)."
+fi
 echo "El sistema responde (HTTP 200)."
 
 AUDITORIA=ok
