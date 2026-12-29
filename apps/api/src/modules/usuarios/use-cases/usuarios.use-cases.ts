@@ -1,5 +1,13 @@
 import type { UsuarioDTO } from "@pis/contracts";
-import { type DbExecutor, db, roles, sesiones, usuarios, usuariosRoles } from "@pis/db";
+import {
+  type DbExecutor,
+  db,
+  roles,
+  sesiones,
+  tokensAcceso,
+  usuarios,
+  usuariosRoles,
+} from "@pis/db";
 import {
   DomainError,
   fail,
@@ -10,7 +18,7 @@ import {
   validarAltaPersonal,
   validarCambioCuenta,
 } from "@pis/domain";
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { DrizzleUnitOfWork } from "../../../infra/db/unit-of-work.js";
 import { EmitirAccesoUseCase } from "../../auth/use-cases/acceso/emitir-acceso.use-case.js";
 import { usuarioPorId } from "../usuarios.repository.js";
@@ -127,15 +135,19 @@ export class CrearUsuarioUseCase {
   }
 }
 
-// ── Activar / desactivar / cambiar rol ─────────────────────────────────
+// ── Activar / desactivar / cambiar rol o correo ────────────────────────
 
 export interface CambiosUsuario {
   activo?: boolean;
   rol?: RolPersonal;
+  email?: string;
 }
 
 export class EditarUsuarioUseCase {
-  constructor(private readonly ahora: () => Date = () => new Date()) {}
+  constructor(
+    private readonly ahora: () => Date = () => new Date(),
+    private readonly emitirAcceso = new EmitirAccesoUseCase(),
+  ) {}
 
   async execute(
     id: string,
@@ -153,7 +165,12 @@ export class EditarUsuarioUseCase {
           .where(and(eq(usuarios.activo, true), inArray(usuarios.rol, [...ROLES_ADMINISTRACION])))
           .for("update");
         const [objetivo] = await tx
-          .select({ id: usuarios.id, rol: usuarios.rol, activo: usuarios.activo })
+          .select({
+            id: usuarios.id,
+            rol: usuarios.rol,
+            activo: usuarios.activo,
+            email: usuarios.email,
+          })
           .from(usuarios)
           .where(eq(usuarios.id, id))
           .for("update");
@@ -178,11 +195,25 @@ export class EditarUsuarioUseCase {
         const efectivo = gate.value;
 
         const nuevoRol = efectivo.rol as RolPersonal | undefined;
+        const { email } = efectivo;
+        if (email !== undefined) {
+          const [otro] = await tx
+            .select({ id: usuarios.id })
+            .from(usuarios)
+            .where(and(sql`lower(${usuarios.email}) = ${email}`, ne(usuarios.id, id)))
+            .limit(1);
+          if (otro) return duplicado(`El correo ${email} ya está registrado`);
+          // Los enlaces enviados al correo anterior (quizá de otra persona)
+          // dejan de servir, y no cuentan para el tope por hora del nuevo.
+          await tx.delete(tokensAcceso).where(eq(tokensAcceso.usuarioId, id));
+        }
         await tx
           .update(usuarios)
           .set({
             ...(efectivo.activo !== undefined ? { activo: efectivo.activo } : {}),
             ...(nuevoRol !== undefined ? { rol: nuevoRol } : {}),
+            // El vínculo con Google era del correo anterior: se rehace al entrar.
+            ...(email !== undefined ? { email, googleSub: null } : {}),
           })
           .where(eq(usuarios.id, id));
         if (nuevoRol !== undefined) {
@@ -201,8 +232,12 @@ export class EditarUsuarioUseCase {
       const partes = [
         cambios.activo === undefined ? null : cambios.activo ? "activar" : "desactivar",
         cambios.rol ? `rol ${cambios.rol}` : null,
+        cambios.email === undefined ? null : "correo",
       ].filter((p) => p !== null);
       registrar(actor, `editar usuario ${r.value.dni}: ${partes.join(", ")}`);
+      // Aún sin clave: su enlace de activación acaba de anularse, va uno nuevo.
+      if (cambios.email !== undefined && r.value.activo && !r.value.tieneClave)
+        await this.emitirAcceso.execute([id], "ACTIVACION");
     }
     return r;
   }

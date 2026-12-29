@@ -307,6 +307,7 @@ En cada fila, el menú **⋯** ofrece las acciones que corresponden a esa cuenta
 | **Reenviar enlace de activación** | La persona aún no creó su clave o el enlace venció. |
 | **Enviar enlace para restablecer la clave** | La persona olvidó su clave. |
 | **Desbloquear** (botón en la fila) | La cuenta está bloqueada y no quiere esperar los 15 minutos. |
+| **Cambiar correo** | Solo para el personal: el correo está mal escrito o cambió. Los enlaces enviados al anterior dejan de servir; si aún no creó su clave, recibe uno nuevo. El de tesistas y asesores se corrige en su propia ficha. |
 | **Cambiar rol** | Solo para el personal: pasar entre Administración, Secretaría y Decanato. Cierra sus sesiones abiertas. |
 | **Desactivar cuenta** / **Activar cuenta** | La persona deja de trabajar en la Facultad o vuelve. Al desactivarla pierde el acceso **de inmediato** y se cierran sus sesiones. |
 

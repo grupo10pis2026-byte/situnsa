@@ -73,6 +73,7 @@ export function registerUsuariosRoutes(app: FastifyInstance): void {
         {
           ...(body.activo !== undefined ? { activo: body.activo } : {}),
           ...(body.rol !== undefined ? { rol: body.rol } : {}),
+          ...(body.email !== undefined ? { email: body.email } : {}),
         },
         actorDe(request),
       );

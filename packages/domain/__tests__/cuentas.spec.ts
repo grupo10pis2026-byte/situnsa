@@ -75,8 +75,8 @@ describe("validarAltaPersonal", () => {
 });
 
 describe("validarCambioCuenta", () => {
-  const admin = { id: "a", rol: "ADMIN_FIPS", activo: true };
-  const sec = { id: "s", rol: "SECRETARIA", activo: true };
+  const admin = { id: "a", rol: "ADMIN_FIPS", activo: true, email: "a@unsa.edu.pe" };
+  const sec = { id: "s", rol: "SECRETARIA", activo: true, email: "s@unsa.edu.pe" };
 
   it("nadie se desactiva ni se cambia el rol a sí mismo", () => {
     const r1 = validarCambioCuenta({
@@ -131,7 +131,7 @@ describe("validarCambioCuenta", () => {
   });
 
   it("el rol solo cambia dentro del personal", () => {
-    const tesista = { id: "t", rol: "TESISTA", activo: true };
+    const tesista = { id: "t", rol: "TESISTA", activo: true, email: "t@unsa.edu.pe" };
     const r1 = validarCambioCuenta({
       actorId: "a",
       objetivo: tesista,
@@ -149,7 +149,7 @@ describe("validarCambioCuenta", () => {
   });
 
   it("se puede desactivar y reactivar a cualquier otra cuenta; sin cambios no hay nada que guardar", () => {
-    const tesista = { id: "t", rol: "TESISTA", activo: true };
+    const tesista = { id: "t", rol: "TESISTA", activo: true, email: "t@unsa.edu.pe" };
     expect(
       validarCambioCuenta({
         actorId: "a",
@@ -173,5 +173,26 @@ describe("validarCambioCuenta", () => {
       administracionActivas: 2,
     });
     expect(!igual.ok && igual.error.code).toBe("VALIDACION_FALLIDA");
+  });
+
+  it("corrige el correo del personal, normalizado, incluido el propio", () => {
+    const cambiar = (objetivo: typeof admin, email: string, actorId = "a") =>
+      validarCambioCuenta({ actorId, objetivo, cambio: { email }, administracionActivas: 1 });
+    expect(cambiar(sec, " Nuevo@UNSA.edu.pe ")).toEqual({
+      ok: true,
+      value: { email: "nuevo@unsa.edu.pe" },
+    });
+    expect(cambiar(admin, "otro@unsa.edu.pe").ok).toBe(true);
+    // El mismo correo con otras mayúsculas no es un cambio.
+    const igual = cambiar(sec, "S@unsa.edu.pe");
+    expect(!igual.ok && igual.error.message).toMatch(/No hay cambios/);
+    const invalido = cambiar(sec, "sin-arroba");
+    expect(!invalido.ok && invalido.error).toMatchObject({
+      code: "VALIDACION_FALLIDA",
+      errores: [{ campo: "email" }],
+    });
+    const tesista = { id: "t", rol: "TESISTA", activo: true, email: "t@unsa.edu.pe" };
+    const ajeno = cambiar(tesista, "x@unsa.edu.pe");
+    expect(!ajeno.ok && ajeno.error.message).toMatch(/personal/);
   });
 });

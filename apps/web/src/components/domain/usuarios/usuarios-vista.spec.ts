@@ -80,6 +80,16 @@ describe("accionesCuenta", () => {
   });
 });
 
+describe("accionesCuenta: correo", () => {
+  it("se corrige en el personal, incluida la cuenta propia; no en tesistas ni asesores", () => {
+    const propia = u({});
+    expect(accionesCuenta(propia, propia.id).cambiarCorreo).toBe(true);
+    expect(accionesCuenta(u({ rol: "DECANO" }), "x").cambiarCorreo).toBe(true);
+    expect(accionesCuenta(u({ rol: "TESISTA" }), "x").cambiarCorreo).toBe(false);
+    expect(accionesCuenta(u({ rol: "ASESOR" }), "x").cambiarCorreo).toBe(false);
+  });
+});
+
 describe("textoUltimoAcceso", () => {
   const ahora = new Date("2026-12-10T12:00:00Z");
   it("relativo y nunca", () => {

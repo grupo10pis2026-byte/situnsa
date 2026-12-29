@@ -3,6 +3,7 @@ import { ROLES_PERSONAL } from "@pis/domain/dist/seguridad/cuentas.js";
 import {
   KeyRound,
   Lock,
+  Mail,
   Plus,
   RotateCw,
   Search,
@@ -49,7 +50,7 @@ import { cn } from "../utils/cn.js";
 
 /**
  * Usuarios (solo administración): alta del personal, activar/desactivar,
- * desbloquear, cambio de rol y envío de enlaces de acceso. Las cuentas no se
+ * desbloquear, cambio de rol o correo y envío de enlaces de acceso. Las cuentas no se
  * borran; tesistas y asesores nacen en sus flujos. El servidor revalida todo.
  */
 
@@ -62,6 +63,7 @@ const AYUDA_ROL: Record<RolPersonal, string> = {
 type Pendiente =
   | { tipo: "alternar"; usuario: UsuarioDTO }
   | { tipo: "rol"; usuario: UsuarioDTO }
+  | { tipo: "correo"; usuario: UsuarioDTO }
   | null;
 
 export function UsuariosPage() {
@@ -219,6 +221,7 @@ export function UsuariosPage() {
                 actorId={sesion?.userId ?? ""}
                 onAlternar={() => setPendiente({ tipo: "alternar", usuario: u })}
                 onCambiarRol={() => setPendiente({ tipo: "rol", usuario: u })}
+                onCambiarCorreo={() => setPendiente({ tipo: "correo", usuario: u })}
               />
             ),
           },
@@ -234,6 +237,9 @@ export function UsuariosPage() {
       {pendiente?.tipo === "rol" && (
         <CambiarRolDialogo usuario={pendiente.usuario} onCerrar={() => setPendiente(null)} />
       )}
+      {pendiente?.tipo === "correo" && (
+        <CambiarCorreoDialogo usuario={pendiente.usuario} onCerrar={() => setPendiente(null)} />
+      )}
     </AppShell>
   );
 }
@@ -247,11 +253,13 @@ function Acciones({
   actorId,
   onAlternar,
   onCambiarRol,
+  onCambiarCorreo,
 }: {
   usuario: UsuarioDTO;
   actorId: string;
   onAlternar: () => void;
   onCambiarRol: () => void;
+  onCambiarCorreo: () => void;
 }) {
   const avisar = useToast();
   const enviarAcceso = useEnviarAcceso();
@@ -291,6 +299,13 @@ function Acciones({
       ...(a.enviarAcceso.motivo ? { ayuda: a.enviarAcceso.motivo } : {}),
     },
   ];
+  if (a.cambiarCorreo)
+    items.push({
+      clave: "correo",
+      etiqueta: "Cambiar correo",
+      icono: <Mail size={14} />,
+      onSelect: onCambiarCorreo,
+    });
   if (a.cambiarRol.visible)
     items.push({
       clave: "rol",
@@ -405,6 +420,88 @@ function CambiarRolDialogo({ usuario, onCerrar }: { usuario: UsuarioDTO; onCerra
   );
 }
 
+const CORREO_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function CambiarCorreoDialogo({
+  usuario,
+  onCerrar,
+}: {
+  usuario: UsuarioDTO;
+  onCerrar: () => void;
+}) {
+  const avisar = useToast();
+  const editar = useEditarUsuario();
+  const [email, setEmail] = useState(usuario.email);
+  const [error, setError] = useState<string | undefined>();
+  const limpio = email.trim().toLowerCase();
+  const recibeEnlace = usuario.activo && !usuario.tieneClave;
+
+  async function guardar(): Promise<void> {
+    if (!CORREO_RE.test(limpio)) {
+      setError("Escribe un correo válido");
+      return;
+    }
+    try {
+      const u = await editar.mutateAsync({ id: usuario.id, cambios: { email: limpio } });
+      avisar(
+        recibeEnlace
+          ? `Correo actualizado. Enviamos el enlace para crear su clave a ${u.email}`
+          : `Correo actualizado: ${u.email}`,
+      );
+      onCerrar();
+    } catch (e) {
+      setError(mensajeDe(e, "No se pudo cambiar el correo"));
+    }
+  }
+
+  return (
+    <Dialogo
+      abierto
+      onAbierto={(v) => {
+        if (!v) onCerrar();
+      }}
+      titulo={`Cambiar el correo de ${usuario.nombres} ${usuario.apellidos}`}
+      descripcion="Los enlaces enviados al correo anterior dejan de servir."
+    >
+      <div className="mt-4 space-y-4">
+        <Field
+          etiqueta="Correo *"
+          error={error}
+          ayuda={
+            recibeEnlace
+              ? "Aquí llegará un nuevo enlace para crear su clave"
+              : "Con este correo inicia sesión y recibe los avisos"
+          }
+        >
+          <input
+            aria-label="Correo"
+            className={cn(controlClase, "h-10", error && "border-red-400")}
+            type="email"
+            value={email}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              setError(undefined);
+            }}
+          />
+        </Field>
+        <div className="flex justify-end gap-2">
+          <Button variante="contorno" onClick={onCerrar} type="button">
+            Cancelar
+          </Button>
+          <Button
+            variante="oscuro"
+            disabled={editar.isPending || limpio === usuario.email}
+            onClick={() => void guardar()}
+            type="button"
+          >
+            Guardar correo
+          </Button>
+        </div>
+      </div>
+    </Dialogo>
+  );
+}
+
 function SelectorRol({
   rol,
   onCambiar,
@@ -447,7 +544,7 @@ function validarAlta(f: typeof VACIO): CamposAlta {
   if (!/^\d{8}$/.test(f.dni.trim())) e.dni = "El DNI tiene 8 dígitos";
   if (f.nombres.trim().length < 2) e.nombres = "Escribe los nombres";
   if (f.apellidoPaterno.trim().length < 2) e.apellidoPaterno = "Escribe el apellido paterno";
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim())) e.email = "Escribe un correo válido";
+  if (!CORREO_RE.test(f.email.trim())) e.email = "Escribe un correo válido";
   return e;
 }
 

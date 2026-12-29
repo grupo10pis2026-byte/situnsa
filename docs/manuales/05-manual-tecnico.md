@@ -296,7 +296,7 @@ los tiene (implícitos).
 | `GET /api/usuarios` | Todas las cuentas con estado (`ACTIVA`, `SIN_ACTIVAR`, `BLOQUEADA`, `DESACTIVADA`) y último acceso (máximo de `sesiones.creada_at`) |
 | `GET /api/usuarios/accesos-fallidos?dias=7` | Ingresos rechazados de los últimos 1–90 días: total y los 200 más recientes (`seguridad.ver`) |
 | `POST /api/usuarios` | Alta del personal (`ADMIN_FIPS`, `SECRETARIA`, `DECANO`) con sus roles RBAC y enlace de activación **tras el commit** |
-| `PATCH /api/usuarios/:id` | Activar/desactivar y cambio de rol del personal; revoca sesiones |
+| `PATCH /api/usuarios/:id` | Activar/desactivar y cambio de rol del personal (revocan sesiones) o de su correo (anula sus enlaces y el vínculo con Google; sin clave, emite otra activación) |
 | `POST /api/usuarios/:id/desbloquear` | Pone a cero los intentos y el bloqueo |
 | `POST /api/usuarios/:id/enviar-acceso` | Enlace de activación (sin clave) o de restablecimiento (con clave) |
 
@@ -307,6 +307,11 @@ simultáneos no dejen el sistema sin administradores, el caso de uso bloquea las
 filas de administración activas con `SELECT … FOR UPDATE` antes de contar. La
 auditoría de cuentas va al log estructurado (canal `auditoria-usuarios`), no a
 la cadena de custodia, que es solo de expedientes.
+
+«Olvidé mi clave» (`POST /api/auth/restablecer`, público) envía como máximo
+`MAX_ENLACES_RESTABLECER_HORA` (3) enlaces por cuenta y hora. Pasado el tope
+responde igual (202), no envía nada y el último enlace sigue vigente. Los envíos
+de la administración no tienen tope, pero cuentan para el de la cuenta.
 
 La **primera** cuenta de administración de una base vacía se crea desde el
 servidor con `deploy/servidor/crear-cuenta.sh` (ver 12.1).

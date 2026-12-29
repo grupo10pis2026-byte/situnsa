@@ -1,3 +1,4 @@
+import { MAX_ENLACES_RESTABLECER_HORA } from "@pis/contracts";
 import { Link } from "@tanstack/react-router";
 import { MailCheck, Send } from "lucide-react";
 import { useId, useState } from "react";
@@ -41,6 +42,10 @@ export function RestablecerPage() {
           <p className="text-sm text-navy-950">
             Si los datos corresponden a una cuenta registrada, enviamos un enlace al correo
             asociado. Vence en 72 horas y solo puede usarse una vez.
+          </p>
+          <p className="text-xs text-grafito-600">
+            ¿No llegó? Revisa Spam. Se envían hasta {MAX_ENLACES_RESTABLECER_HORA} enlaces por hora
+            y solo sirve el último.
           </p>
           <Link className={cn(botonClases({ variante: "contorno" }), "w-full")} to="/login">
             Volver al inicio de sesión

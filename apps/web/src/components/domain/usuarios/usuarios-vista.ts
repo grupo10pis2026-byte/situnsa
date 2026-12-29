@@ -60,6 +60,8 @@ export interface AccionesCuenta {
   desbloquear: boolean;
   alternarActivo: { etiqueta: "Activar" | "Desactivar"; motivo: string | null };
   cambiarRol: { visible: boolean; motivo: string | null };
+  /** Solo el personal (incluida la cuenta propia); el resto, en su ficha. */
+  cambiarCorreo: boolean;
 }
 
 export function accionesCuenta(u: UsuarioDTO, actorId: string): AccionesCuenta {
@@ -85,6 +87,7 @@ export function accionesCuenta(u: UsuarioDTO, actorId: string): AccionesCuenta {
       visible: esPersonal(u.rol),
       motivo: propia ? "No puedes cambiar tu propio rol" : null,
     },
+    cambiarCorreo: esPersonal(u.rol),
   };
 }
 

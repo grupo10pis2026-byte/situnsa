@@ -117,18 +117,24 @@ e2e_api() {
   return $r
 }
 # /api/auth/* tiene su propio tope de 60 peticiones/min por IP (no lo cambia
-# RATE_LIMIT_MAX). Las suites de API lo agotan: la UI espera a que se renueve.
+# RATE_LIMIT_MAX). Cada grupo casi lo agota: el siguiente espera a que se renueve.
 FIN_E2E_API=""
+esperar_cupo_auth() { # esperar_cupo_auth <SECONDS al terminar el grupo anterior>
+  [ -n "$1" ] || return 0
+  local espera=$((65 - (SECONDS - $1)))
+  [ "$espera" -gt 0 ] || return 0
+  echo "Esperando ${espera}s a que se renueve el límite de /api/auth (60/min)…"
+  sleep "$espera"
+}
 e2e_ui() {
   preparar_e2e || return 1
-  if [ -n "$FIN_E2E_API" ]; then
-    local espera=$((65 - (SECONDS - FIN_E2E_API)))
-    if [ "$espera" -gt 0 ]; then
-      echo "Esperando ${espera}s a que se renueve el límite de /api/auth (60/min)…"
-      sleep "$espera"
-    fi
-  fi
-  E2E_BASE_URL="$E2E_WEB" playwright taller-ui
+  local r=0
+  esperar_cupo_auth "$FIN_E2E_API"
+  E2E_BASE_URL="$E2E_WEB" playwright taller-ui || r=1
+  # Cuentas (API e interfaz): «olvidé mi clave» y correo del personal.
+  esperar_cupo_auth "$SECONDS"
+  E2E_BASE_URL="$E2E_WEB" playwright cuentas || r=1
+  return $r
 }
 legado()  { requiere_entorno && E2E_BASE_URL="$BASE_URL" playwright smoke.spec solicitudes.api solicitudes.ui; }
 auditoria() {

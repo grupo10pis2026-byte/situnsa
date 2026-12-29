@@ -43,6 +43,8 @@ export const CrearUsuarioSchema = z.object({
 export const EditarUsuarioSchema = z.object({
   activo: z.boolean().optional(),
   rol: RolPersonalSchema.optional(),
+  /** Solo del personal: tesistas y asesores lo corrigen en su propia ficha. */
+  email: z.string().max(255).optional(),
 });
 
 export const AccesoEnviadoSchema = z.object({
@@ -119,7 +121,7 @@ export const usuariosContract = c.router({
     pathParams: idUsuario,
     body: EditarUsuarioSchema,
     responses: { 200: UsuarioDTOSchema, ...errores },
-    summary: "Activar/desactivar (cierra sus sesiones) o cambiar el rol del personal",
+    summary: "Activar/desactivar (cierra sus sesiones) o cambiar el rol o el correo del personal",
   },
   desbloquear: {
     method: "POST",

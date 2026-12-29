@@ -1,3 +1,4 @@
+import { MAX_ENLACES_RESTABLECER_HORA } from "@pis/contracts";
 import { db, sesiones, tokensAcceso, usuarios } from "@pis/db";
 import { DomainError, fail, ok, type Result } from "@pis/domain";
 import { and, eq, isNull, or, sql } from "drizzle-orm";
@@ -59,7 +60,8 @@ export class ActivarCuentaUseCase {
 /**
  * «¿Olvidaste tu clave?»: si el identificador corresponde a una cuenta
  * activa, envía un enlace de restablecimiento. La respuesta al cliente es
- * siempre la misma (anti-enumeración, igual que el login).
+ * siempre la misma (anti-enumeración, igual que el login), también al
+ * alcanzar el tope de enlaces por hora de la cuenta.
  */
 export class SolicitarRestablecimientoUseCase {
   constructor(private readonly emitir = new EmitirAccesoUseCase()) {}
@@ -81,6 +83,9 @@ export class SolicitarRestablecimientoUseCase {
       )
       .limit(1);
     const u = rows[0];
-    if (u) await this.emitir.execute([u.id], "RESTABLECER");
+    if (u)
+      await this.emitir.execute([u.id], "RESTABLECER", new Date(), {
+        maximoPorHora: MAX_ENLACES_RESTABLECER_HORA,
+      });
   }
 }

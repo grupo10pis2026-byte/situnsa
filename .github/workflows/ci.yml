@@ -110,6 +110,11 @@ jobs:
       - run: pnpm --filter pis-e2e test taller-ui
         env:
           E2E_BASE_URL: http://localhost:5173
+      # «Olvidé mi clave» y correo del personal (API e interfaz). /api/auth admite
+      # 60 peticiones/min por IP: espera a que se renueve tras las suites previas.
+      - run: sleep 65 && pnpm --filter pis-e2e test cuentas
+        env:
+          E2E_BASE_URL: http://localhost:5173
       # La cadena de custodia de todo lo creado por el flujo debe verificarse íntegra.
       - run: pnpm --filter @pis/api verificar-auditoria
       - name: Logs de la API y la web

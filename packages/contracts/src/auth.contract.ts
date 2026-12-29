@@ -43,6 +43,12 @@ export const CambiarClaveSchema = z.object({
   nueva: ClaveNuevaSchema,
 });
 
+/**
+ * Enlaces de «olvidé mi clave» que admite una cuenta por hora. Pasado el tope no
+ * se envía otro (la respuesta es la misma) y el último enviado sigue sirviendo.
+ */
+export const MAX_ENLACES_RESTABLECER_HORA = 3;
+
 export const SolicitarRestablecimientoSchema = z.object({
   identificador: z.string().min(2).max(255).describe("DNI, CUI o correo"),
 });

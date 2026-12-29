@@ -51,6 +51,12 @@ export interface ErrorCampoCuenta {
 
 const CORREO_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+/** Correo en minúsculas y sin espacios alrededor, o null si no es válido. */
+export function normalizarCorreo(t: string): string | null {
+  const email = t.trim().toLowerCase();
+  return CORREO_RE.test(email) && email.length <= 255 ? email : null;
+}
+
 function normalizar(t: string): string {
   return t.trim().replace(/\s+/g, " ");
 }
@@ -64,18 +70,17 @@ export function validarAltaPersonal(
   const nombres = normalizar(input.nombres);
   const apellidoPaterno = normalizar(input.apellidoPaterno);
   const apellidoMaterno = normalizar(input.apellidoMaterno);
-  const email = input.email.trim().toLowerCase();
+  const email = normalizarCorreo(input.email);
   if (!/^\d{8}$/.test(dni)) errores.push({ campo: "dni", mensaje: "El DNI tiene 8 dígitos" });
   if (nombres.length < 2) errores.push({ campo: "nombres", mensaje: "Escribe los nombres" });
   if (apellidoPaterno.length < 2)
     errores.push({ campo: "apellidoPaterno", mensaje: "Escribe el apellido paterno" });
   if (nombres.length > 160 || apellidoPaterno.length + apellidoMaterno.length > 160)
     errores.push({ campo: "nombres", mensaje: "El nombre es demasiado largo" });
-  if (!CORREO_RE.test(email) || email.length > 255)
-    errores.push({ campo: "email", mensaje: "Escribe un correo válido" });
+  if (email === null) errores.push({ campo: "email", mensaje: "Escribe un correo válido" });
   if (!esRolPersonal(input.rol))
     errores.push({ campo: "rol", mensaje: "Elige Administración, Secretaría o Decanato" });
-  if (errores.length > 0 || !esRolPersonal(input.rol)) {
+  if (errores.length > 0 || email === null || !esRolPersonal(input.rol)) {
     return fail(
       Object.assign(new DomainError("VALIDACION_FALLIDA", errores[0]?.mensaje ?? ""), {
         errores,
@@ -88,17 +93,19 @@ export function validarAltaPersonal(
 export interface CambioCuenta {
   activo?: boolean;
   rol?: string;
+  email?: string;
 }
 
 /**
  * ¿Se puede aplicar el cambio? Protege contra quedarse fuera del sistema:
  * nadie se desactiva ni se cambia el rol a sí mismo, y siempre queda al menos
  * una cuenta de administración activa. El rol solo cambia entre roles del
- * personal (un tesista no se convierte en administrador).
+ * personal (un tesista no se convierte en administrador). El correo también se
+ * corrige solo en el personal, incluido el propio; se devuelve normalizado.
  */
 export function validarCambioCuenta(o: {
   actorId: string;
-  objetivo: { id: string; rol: string; activo: boolean };
+  objetivo: { id: string; rol: string; activo: boolean; email: string };
   cambio: CambioCuenta;
   /** Cuentas de administración activas en total, incluida la objetivo. */
   administracionActivas: number;
@@ -106,7 +113,15 @@ export function validarCambioCuenta(o: {
   const { objetivo, cambio } = o;
   const cambiaActivo = cambio.activo !== undefined && cambio.activo !== objetivo.activo;
   const cambiaRol = cambio.rol !== undefined && cambio.rol !== objetivo.rol;
-  if (!cambiaActivo && !cambiaRol)
+  const email = cambio.email === undefined ? undefined : normalizarCorreo(cambio.email);
+  if (email === null)
+    return fail(
+      Object.assign(new DomainError("VALIDACION_FALLIDA", "Escribe un correo válido"), {
+        errores: [{ campo: "email", mensaje: "Escribe un correo válido" }],
+      }),
+    );
+  const cambiaEmail = email !== undefined && email !== objetivo.email;
+  if (!cambiaActivo && !cambiaRol && !cambiaEmail)
     return fail(new DomainError("VALIDACION_FALLIDA", "No hay cambios que guardar"));
 
   if (o.actorId === objetivo.id) {
@@ -129,6 +144,14 @@ export function validarCambioCuenta(o: {
       );
   }
 
+  if (cambiaEmail && !esRolPersonal(objetivo.rol))
+    return fail(
+      new DomainError(
+        "VALIDACION_FALLIDA",
+        "Aquí solo se cambia el correo del personal (Administración, Secretaría o Decanato)",
+      ),
+    );
+
   const dejaDeAdministrar =
     objetivo.activo &&
     esRolAdministracion(objetivo.rol) &&
@@ -145,5 +168,6 @@ export function validarCambioCuenta(o: {
   return ok({
     ...(cambiaActivo ? { activo: cambio.activo } : {}),
     ...(cambiaRol ? { rol: cambio.rol } : {}),
+    ...(cambiaEmail ? { email } : {}),
   });
 }

@@ -1,5 +1,5 @@
 import { db, TOKEN_ACCESO_HORAS, tokensAcceso, usuarios } from "@pis/db";
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, count, eq, gt, inArray, isNull } from "drizzle-orm";
 import { DrizzleUnitOfWork } from "../../../../infra/db/unit-of-work.js";
 import { type CorreoPayload, enqueueCorreo } from "../../../../infra/jobs/colas.js";
 import { urlPortal } from "../../../../infra/mail/correo.service.js";
@@ -31,6 +31,12 @@ export interface ContextoAcceso {
   correo?: (d: DestinatarioAcceso) => CorreoPayload;
   /** Taller de Tesis: el asesor recibe su propio texto de activación. */
   perfil?: PerfilAcceso;
+  /**
+   * Tope de enlaces del mismo propósito por cuenta en la última hora. Lo fija
+   * la solicitud pública, para que nadie llene de correos la bandeja de otro;
+   * la cuenta que lo alcanza se omite y conserva su último enlace.
+   */
+  maximoPorHora?: number;
 }
 
 /**
@@ -49,9 +55,10 @@ export class EmitirAccesoUseCase {
     contexto: ContextoAcceso = {},
   ): Promise<AccesoEmitido[]> {
     if (usuarioIds.length === 0) return [];
+    const { maximoPorHora } = contexto;
     const uow = new DrizzleUnitOfWork(db);
     const emitidos = await uow.run(async (tx) => {
-      const gente = await tx
+      const consulta = tx
         .select({
           id: usuarios.id,
           email: usuarios.email,
@@ -60,8 +67,23 @@ export class EmitirAccesoUseCase {
         })
         .from(usuarios)
         .where(and(inArray(usuarios.id, [...usuarioIds]), eq(usuarios.activo, true)));
+      // Con tope se bloquea la cuenta: dos solicitudes a la vez no lo superan.
+      const gente = await (maximoPorHora === undefined ? consulta : consulta.for("update"));
       const out: Array<AccesoEmitido & { token: string; nombres: string; dni: string }> = [];
       for (const u of gente) {
+        if (maximoPorHora !== undefined) {
+          const [recientes] = await tx
+            .select({ n: count() })
+            .from(tokensAcceso)
+            .where(
+              and(
+                eq(tokensAcceso.usuarioId, u.id),
+                eq(tokensAcceso.proposito, proposito),
+                gt(tokensAcceso.createdAt, new Date(ahora.getTime() - 3_600_000)),
+              ),
+            );
+          if ((recientes?.n ?? 0) >= maximoPorHora) continue;
+        }
         await tx
           .update(tokensAcceso)
           .set({ usadoAt: ahora })

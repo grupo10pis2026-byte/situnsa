@@ -273,7 +273,7 @@ desacuerdo) al 5 (muy de acuerdo) y, si quiere, deje un comentario. Es
 |---|---|
 | **No me llegó el correo para crear la clave.** | Revise *Spam* o *Correo no deseado*. Si no está, pida uno nuevo con «¿Primera vez u olvidaste tu clave?». |
 | **El enlace dice que venció o que ya se usó.** | Los enlaces duran 72 horas y sirven una vez. Pida uno nuevo con «¿Primera vez u olvidaste tu clave?». |
-| **Olvidé mi clave.** | En la pantalla de ingreso, «¿Primera vez u olvidaste tu clave?». Le llega un enlace para crear una nueva. |
+| **Olvidé mi clave.** | En la pantalla de ingreso, «¿Primera vez u olvidaste tu clave?». Le llega un enlace para crear una nueva. Puede pedir hasta 3 por hora; solo sirve el último. |
 | **Mi clave es correcta y no me deja entrar.** | Tras 5 intentos fallidos la cuenta puede bloquearse 15 minutos, sin avisarlo en pantalla. Espere o pida a la Secretaría que la desbloquee. |
 | **Dice que se recibieron demasiadas solicitudes desde esta conexión.** | La Mesa de Partes limita los envíos por hora desde una misma red. Espere una hora o envíe desde otra red (por ejemplo, los datos del celular). |
 | **Dice «Sin expediente asociado».** | Su solicitud aún no fue aceptada o su inscripción al taller no fue validada. Si fue observada, la verá en **Mi Trámite** con las observaciones. |
