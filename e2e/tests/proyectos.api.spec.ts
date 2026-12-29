@@ -231,3 +231,18 @@ test("permisos: asigna la Secretaría; el asesor ve solo su taller", async () =>
   );
   expect((await llamar("GET", `/api/talleres/${tallerId}/proyectos`, asesorDemo)).status).toBe(403);
 });
+
+test("P5: la lista del asesor cuenta los proyectos de cada taller", async () => {
+  const mios = await llamar<{ items: Array<{ id: string; proyectos: number }> }>(
+    "GET",
+    "/api/asesor/talleres",
+    asesorDemo,
+  );
+  expect(mios.status).toBe(200);
+  expect(mios.json.items.length).toBeGreaterThan(0);
+  for (const t of mios.json.items) {
+    const detalle = await llamar<Lista>("GET", `/api/talleres/${t.id}/proyectos`, asesorDemo);
+    expect(t.proyectos, t.id).toBe(detalle.json.items.length);
+  }
+  expect(mios.json.items.find((t) => t.id === taller06)?.proyectos).toBeGreaterThanOrEqual(3);
+});

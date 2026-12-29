@@ -230,6 +230,36 @@ test("lanzamientos: fecha y plazo validados, sin cruces y cancelables antes de a
   ).toBe(400);
 });
 
+test("programar y cancelar a la vez no se bloquea ni deja encuestas cruzadas", async () => {
+  const programadas = (c: Config) =>
+    c.lanzamientos.filter((l) => l.tallerId === taller06 && l.estado === "PROGRAMADA");
+  const leer = async () =>
+    programadas((await llamar<Config>("GET", "/api/encuestas/configuracion", ADMIN)).json);
+  const previas = new Set((await leer()).map((l) => l.id));
+  const propias = async () => (await leer()).filter((l) => !previas.has(l.id));
+  const cancelar = (l: { id: string }) =>
+    llamar("DELETE", `/api/encuestas/lanzamientos/${l.id}`, ADMIN, {});
+
+  for (let vuelta = 0; vuelta < 8; vuelta++) {
+    const base = 200 + (vuelta % 2) * 10;
+    // La primera fecha va repetida: solo una de las dos puede quedar.
+    const respuestas = await Promise.all([
+      ...(await propias()).map(cancelar),
+      ...[0, 0, 20, 40].map((d) =>
+        llamar("POST", "/api/encuestas/lanzamientos", ADMIN, {
+          tallerId: taller06,
+          fecha: sumarDias(hoy, base + d),
+          dias: 5,
+        }),
+      ),
+    ]);
+    expect(respuestas.map((r) => r.status).filter((s) => s >= 500)).toEqual([]);
+    const fechas = (await propias()).map((l) => l.fechaLanzamiento);
+    expect(new Set(fechas).size).toBe(fechas.length);
+  }
+  for (const l of await propias()) expect((await cancelar(l)).status).toBe(200);
+});
+
 test("dashboard: satisfacción por taller, oculta bajo el mínimo de respuestas", async () => {
   const d = await llamar<{
     encuestas: {

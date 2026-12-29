@@ -40,7 +40,7 @@ import { urlPortal } from "../../../infra/mail/correo.service.js";
 import { crearNotificaciones } from "../../notificaciones/notificaciones.js";
 import { leerParametrosTaller } from "../../taller-config/taller-config.repository.js";
 import { hoyLima } from "../sesiones/sesiones.repository.js";
-import { appendAuditoriaTaller } from "../taller-auditoria.js";
+import { appendAuditoriaTaller, bloquearTaller } from "../taller-auditoria.js";
 
 /**
  * Encuesta configurable (pedido del cliente): una sola encuesta para todos
@@ -276,8 +276,8 @@ export async function lanzarEncuesta(
         "REQUISITO_PENDIENTE",
         "El taller no tiene asesor: la encuesta es sobre el asesor",
       );
-    // Un lanzamiento a la vez por taller (bloqueo del taller durante la validación).
-    await tx.execute(sql`select 1 from ${talleres} where ${talleres.id} = ${t.id} for update`);
+    // Un lanzamiento a la vez por taller durante la validación.
+    await bloquearTaller(tx, t.id);
     const existentes = await tx
       .select({
         fechaLanzamiento: encuestaLanzamientos.fechaLanzamiento,

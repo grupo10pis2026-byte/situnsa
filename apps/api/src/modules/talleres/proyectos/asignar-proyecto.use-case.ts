@@ -30,7 +30,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { DrizzleUnitOfWork } from "../../../infra/db/unit-of-work.js";
 import { enqueueCorreo } from "../../../infra/jobs/colas.js";
 import { urlPortal } from "../../../infra/mail/correo.service.js";
-import { appendAuditoriaTaller } from "../taller-auditoria.js";
+import { appendAuditoriaTaller, bloquearTaller } from "../taller-auditoria.js";
 import { listarProyectos, proyectosEnCupo, tallerActivoDe } from "./proyectos.repository.js";
 import {
   type VerificadorInscripcion,
@@ -113,6 +113,7 @@ export class AsignarProyectoUseCase {
         >
       > => {
         // Bloquea el taller: dos asignaciones a la vez no pueden pasar del cupo.
+        await bloquearTaller(tx, tallerId);
         const [t] = await tx
           .select({
             nombre: talleres.nombre,
@@ -123,8 +124,7 @@ export class AsignarProyectoUseCase {
           })
           .from(talleres)
           .where(eq(talleres.id, tallerId))
-          .limit(1)
-          .for("update");
+          .limit(1);
         if (!t) return fail(new DomainError("NO_ENCONTRADO", "Taller no encontrado"));
         const asignados = await proyectosEnCupo(tx, tallerId);
 

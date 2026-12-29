@@ -21,7 +21,7 @@ import {
   textoHorario,
 } from "@pis/domain";
 import { initServer } from "@ts-rest/fastify";
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, sql } from "drizzle-orm";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { autorizar, denegado } from "../../../infra/auth/autorizacion.js";
 import { OPCIONES_TS_REST } from "../../../infra/http/manejador-errores.js";
@@ -199,17 +199,19 @@ export function registerMiTallerRoutes(app: FastifyInstance): void {
           estado: talleres.estado,
           periodo: talleres.periodo,
           fechaInicio: talleres.fechaInicio,
-          proyectos: sql<number>`(select count(*)::int from ${proyectosTaller} where ${proyectosTaller.tallerId} = ${talleres.id})`,
+          proyectos: count(proyectosTaller.id),
         })
         .from(talleres)
+        .leftJoin(proyectosTaller, eq(proyectosTaller.tallerId, talleres.id))
         .where(eq(talleres.asesorId, actorDe(request).id))
+        .groupBy(talleres.id)
         .orderBy(sql`${talleres.fechaInicio} desc nulls last`);
       const vigente = (e: string) =>
         ["EN_CURSO", "ABIERTO_INSCRIPCIONES", "COMPLETO"].includes(e) ? 0 : 1;
       filas.sort((x, y) => vigente(x.estado) - vigente(y.estado));
       return {
         status: 200 as const,
-        body: { items: filas.map((f) => ({ ...f, proyectos: Number(f.proyectos) })) },
+        body: { items: filas },
       };
     },
   });

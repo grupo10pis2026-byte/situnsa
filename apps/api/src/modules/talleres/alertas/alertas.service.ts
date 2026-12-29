@@ -48,7 +48,7 @@ import { escribirXlsx } from "../../../infra/xlsx/escribir-xlsx.js";
 import { leerParametrosTaller } from "../../taller-config/taller-config.repository.js";
 import { proyectosEnCupo } from "../proyectos/proyectos.repository.js";
 import { hoyLima } from "../sesiones/sesiones.repository.js";
-import { appendAuditoriaTaller } from "../taller-auditoria.js";
+import { appendAuditoriaTaller, bloquearTaller } from "../taller-auditoria.js";
 import { avisar, correoAsesor, correosProyecto, correosSecretaria } from "../taller-avisos.js";
 
 /**
@@ -176,6 +176,8 @@ export class RegistrarRetiroUseCase {
     actor: Actor,
   ): Promise<Result<true, DomainError>> {
     const r = await new DrizzleUnitOfWork(db).run(async (tx) => {
+      // El retiro puede reabrir el cupo: la fila del taller va antes que la auditoría.
+      await bloquearTaller(tx, tallerId);
       const [t] = await tx
         .select({
           id: proyectoTesistas.id,

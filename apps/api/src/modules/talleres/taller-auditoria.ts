@@ -1,5 +1,5 @@
 import type { DbExecutor } from "@pis/db";
-import { auditoriaTaller } from "@pis/db";
+import { auditoriaTaller, talleres } from "@pis/db";
 import { hashTransicion } from "@pis/domain";
 import { and, desc, eq, notExists, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
@@ -31,6 +31,21 @@ export async function ultimoHashTaller(db: DbExecutor, tallerId: string): Promis
     .orderBy(desc(auditoriaTaller.createdAt))
     .limit(1);
   return rows[0]?.hash ?? null;
+}
+
+/**
+ * Reserva la fila del taller hasta el fin de la transacción. Se pide siempre
+ * ANTES de `appendAuditoriaTaller`; en el orden inverso dos operaciones se
+ * esperan entre sí (deadlock 40P01). `no key update` y no `update`: el
+ * registro de auditoría referencia al taller por clave foránea y un `for
+ * update` lo haría esperar con el candado de la cadena ya tomado.
+ */
+export async function bloquearTaller(tx: DbExecutor, tallerId: string): Promise<void> {
+  await tx
+    .select({ id: talleres.id })
+    .from(talleres)
+    .where(eq(talleres.id, tallerId))
+    .for("no key update");
 }
 
 export async function appendAuditoriaTaller(
