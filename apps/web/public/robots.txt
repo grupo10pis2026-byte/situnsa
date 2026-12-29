@@ -1,0 +1,4 @@
+User-agent: *
+Disallow: /api/
+
+Sitemap: https://usefcfips.unsa.edu.pe/sitemap.xml

@@ -23,10 +23,9 @@ import { ExpedienteDetallePage } from "./routes/expedientes.$id.js";
 import { NuevoExpedientePage } from "./routes/expedientes-nuevo.js";
 import { FormatosPage } from "./routes/formatos.js";
 import { GruposDocumentosPage } from "./routes/grupos-documentos.js";
-import { HomePage } from "./routes/index.js";
 import { InscripcionesPage } from "./routes/inscripciones.js";
 import { LandingPage } from "./routes/landing.js";
-import { LoginPage } from "./routes/login.js";
+import { IngresoTallerPage, LoginPage } from "./routes/login.js";
 import { MesaDePartesPage } from "./routes/mesa-de-partes.js";
 import { MiTallerPage } from "./routes/mi-taller.js";
 import { MiTramitePage } from "./routes/mi-tramite.js";
@@ -68,11 +67,20 @@ function guard(path: string) {
     if (destino) throw redirect({ to: destino });
   };
 }
-const indexRoute = createRoute({ getParentRoute: () => rootRoute, path: "/", component: HomePage });
+const indexRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/",
+  component: () => <LandingPage />,
+});
 const loginRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/login",
   component: LoginPage,
+});
+const ingresoTallerRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/ingreso-taller",
+  component: IngresoTallerPage,
 });
 const activarRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -315,7 +323,9 @@ const mesaDePartesRoute = createRoute({
 const landingRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/landing",
-  component: LandingPage,
+  beforeLoad: () => {
+    throw redirect({ to: "/" });
+  },
 });
 const solicitudesRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -334,6 +344,7 @@ const routeTree = rootRoute.addChildren([
   usuariosRoute,
   indexRoute,
   loginRoute,
+  ingresoTallerRoute,
   activarRoute,
   restablecerRoute,
   configuracionRoute,

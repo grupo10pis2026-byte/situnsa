@@ -151,3 +151,10 @@ export function destinoPorRol(rol: string): string {
   if (rol === "ASESOR" || rol === "JURADO") return "/asesor";
   return "/admin";
 }
+
+/** Destino por rol al entrar por el acceso del Taller de Titulación. */
+export function destinoTallerPorRol(rol: string): string {
+  if (rol === "TESISTA") return "/mi-taller";
+  if (rol === "ASESOR" || rol === "JURADO") return "/asesor/taller";
+  return "/talleres";
+}

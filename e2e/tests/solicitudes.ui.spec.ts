@@ -3,7 +3,7 @@ import { expect, type Page, test } from "@playwright/test";
 /**
  * Pruebas E2E de interfaz de usuario (UI) para el Módulo de Obtención de Datos.
  * Ejercita:
- * 1. Acceso y renderizado del Wizard de Mesa de Partes Virtual (/mesa-de-partes)
+ * 1. Página principal (/) y paso al formulario de Mesa de Partes (/mesa-de-partes)
  * 2. Visualización de la Bandeja Administrativa de Solicitudes (/solicitudes)
  * 3. Métricas KPIs y filtros multicriterio
  * 4. Navegación hacia el Detalle de Solicitud con checklist documentario
@@ -17,22 +17,44 @@ async function loginAdmin(page: Page): Promise<void> {
   await page.waitForURL((url) => !url.pathname.startsWith("/login"));
 }
 
-test("UI 01: Portal público de Mesa de Partes Virtual renderiza correctamente", async ({
-  page,
-}) => {
-  await page.goto("/mesa-de-partes");
-  await expect(page.getByText("Mesa de Partes Virtual")).toBeVisible();
-  await expect(page.getByText("Facultad de Ingeniería de Producción y Servicios")).toBeVisible();
+test("UI 01: de la página principal al formulario de Mesa de Partes", async ({ page }) => {
+  await page.goto("/");
+  await expect(page).toHaveTitle(/^Segunda Especialidad FIPS – UNSA/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Obtén tu título de Segunda Especialidad",
+  );
+  await expect(page.locator("body")).not.toContainText(/\bPIS\b/);
 
-  // Verificar la presencia de los 4 pasos del wizard
-  await expect(page.getByText("1. Modalidad")).toBeVisible();
-  await expect(page.getByText("2. Trámite y Tesistas")).toBeVisible();
-  await expect(page.getByText("3. Requisitos")).toBeVisible();
-  await expect(page.getByText("4. Confirmación")).toBeVisible();
+  // Los requisitos cambian con la modalidad y la cantidad de participantes.
+  await expect(page.getByText("Fotografía del Estudiante")).toBeVisible();
+  await page.getByRole("button", { name: "Dos personas" }).click();
+  await expect(page.getByText("Fotografía del Participante 2")).toBeVisible();
+  await page.getByRole("tab", { name: "Trabajo académico" }).click();
+  await expect(page.getByText("expedido por SUNARP")).toBeVisible();
+  await expect(page.getByText("Fotografía del Participante 2")).toBeHidden();
 
-  // El botón "Continuar al Paso 2" debe existir
-  const btnContinuar = page.getByRole("button", { name: /Continuar al Paso 2/i });
-  await expect(btnContinuar).toBeVisible();
+  await page.getByRole("link", { name: "Iniciar solicitud" }).click();
+  await expect(page).toHaveURL(/\/mesa-de-partes$/);
+  await expect(page.getByRole("heading", { name: "Paso 1: Modalidad" })).toBeVisible();
+
+  // «Ver requisitos» vuelve a la presentación sin perder lo escrito.
+  const titulo = page.getByPlaceholder(/Implementación de una plataforma/);
+  await titulo.fill("Título de prueba del formulario");
+  await page.getByRole("button", { name: "Ver requisitos" }).click();
+  await page.getByRole("button", { name: "Continuar con mi solicitud" }).click();
+  await expect(titulo).toHaveValue("Título de prueba del formulario");
+});
+
+test("UI 01a: el Taller de Titulación tiene su propia entrada", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "Ingresar al Taller de Titulación" }).click();
+  await expect(page).toHaveURL(/\/ingreso-taller$/);
+  await expect(page.getByRole("heading", { name: "TALLER DE TITULACIÓN" })).toBeVisible();
+});
+
+test("UI 01b: la dirección anterior /landing lleva a la página principal", async ({ page }) => {
+  await page.goto("/landing");
+  await expect(page).toHaveURL(/\/$/);
 });
 
 test("UI 02: Bandeja administrativa de Solicitudes accesible para STAFF con KPIs", async ({

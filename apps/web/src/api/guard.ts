@@ -21,7 +21,14 @@ export function esAdministrador(rol: string | null | undefined): boolean {
 }
 
 /** Rutas sin sesión: login, enlaces de acceso y mesa de partes pública. */
-const PUBLICAS = new Set(["/", "/login", "/activar", "/restablecer", "/mesa-de-partes"]);
+const PUBLICAS = new Set([
+  "/",
+  "/login",
+  "/ingreso-taller",
+  "/activar",
+  "/restablecer",
+  "/mesa-de-partes",
+]);
 
 /** Ruta → roles legacy permitidos (`*` = cualquier autenticado). */
 const REGLAS: Array<{ prefijo: string; roles: Set<string> | "*" }> = [

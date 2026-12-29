@@ -9,7 +9,7 @@
 | **Estado** | Propuesta para Aprobación Técnica (Draft for Review) |
 | **Requerimientos Cubiertos** | `RF-02xx[000]` al `RF-02xx[015]` |
 | **Mockup Base** | `docs/06-mockups/prototipos_modulo_obtencion_de_datos/prototipo_version2/` (Vistas 0, 1, 2 y 3) |
-| **Arquitectura de Referencia** | Monorepo PIS-UNSA (`AGENTS.md`, Fastify 5, React 19, ts-rest, Drizzle ORM, Postgres 16) |
+| **Arquitectura de Referencia** | Monorepo SITUNSA (`AGENTS.md`, Fastify 5, React 19, ts-rest, Drizzle ORM, Postgres 16) |
 | **Solicitudes de Cambio** | [`cambios-cliente-2026-11.md`](./cambios-cliente-2026-11.md) (`CR-MOD-OBT-001`: dropzones, correos, corrector de título, vista previa) · [`cambios-cliente-2026-11-26.md`](./cambios-cliente-2026-11-26.md) (`CR-MOD-OBT-002`: OAuth Google, cuenta al observar, sin plazo, foto JPG) |
 
 > **Revisión 2026-11-26 — [`CR-MOD-OBT-002`](./cambios-cliente-2026-11-26.md) prevalece sobre

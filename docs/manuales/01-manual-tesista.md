@@ -1,8 +1,8 @@
 ---
 titulo: Manual de uso — Tesista
 sistema: SITUNSA · Sistema de Titulación de Segunda Especialidad (FIPS – UNSA)
-version: 1.2
-fecha: 2026-12-27
+version: 1.3
+fecha: 2026-12-28
 ---
 
 # Manual de uso — Tesista
@@ -29,10 +29,15 @@ Taller de Tesis, los pagos y la encuesta.
 
 ## 2. Presentar la solicitud en la Mesa de Partes Virtual
 
-La Mesa de Partes es pública: **no necesita cuenta**. Desde la página principal
-pulse **Iniciar Solicitud de Inscripción**.
+La Mesa de Partes es pública: **no necesita cuenta**. En la página
+principal pulse **Iniciar solicitud**.
 
-![Figura 1. Página de la Mesa de Partes Virtual](img/tesista/01-mesa-de-partes.png)
+Antes de empezar, revise en esa misma página la sección **Qué documentos
+necesitas**: muestra los requisitos de cada modalidad y permite descargar los
+formatos oficiales. El formulario no guarda borradores, así que conviene tener
+todo listo.
+
+![Figura 1. Página principal](img/tesista/01-mesa-de-partes.png)
 
 El formulario tiene cuatro pasos. Arriba siempre ve en qué paso está, y con
 **Atrás** puede volver a corregir algo sin perder lo ya escrito.
@@ -119,6 +124,9 @@ olvidaste tu clave?»**, escriba su DNI, CUI o correo y le llegará un enlace nu
 En **Iniciar sesión** escriba su **DNI, CUI o correo** y su clave, y pulse
 **Ingresar**. También puede usar **Acceder con Google** con su correo
 `@unsa.edu.pe`.
+
+Si participa en el taller, en la página principal use **Ingresar al Taller de
+Titulación**: es la misma cuenta y lo lleva directo a **Mi Taller**.
 
 ![Figura 9. Pantalla de inicio de sesión](img/tesista/07-inicio-de-sesion.png)
 

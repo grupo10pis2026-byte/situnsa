@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { destinoTallerPorRol } from "./auth.js";
 import { esStaff, redirigirSiNoPuede } from "./guard.js";
 
 describe("redirigirSiNoPuede", () => {
@@ -18,6 +19,15 @@ describe("redirigirSiNoPuede", () => {
   it("raíz y login siempre pasan", () => {
     expect(redirigirSiNoPuede(null, "/")).toBeNull();
     expect(redirigirSiNoPuede(null, "/login")).toBeNull();
+    expect(redirigirSiNoPuede(null, "/ingreso-taller")).toBeNull();
+  });
+  it("el acceso del taller lleva a cada rol a una pantalla que puede ver", () => {
+    expect(destinoTallerPorRol("TESISTA")).toBe("/mi-taller");
+    expect(destinoTallerPorRol("ASESOR")).toBe("/asesor/taller");
+    expect(destinoTallerPorRol("SECRETARIA")).toBe("/talleres");
+    for (const rol of ["TESISTA", "ASESOR", "JURADO", "SECRETARIA", "ADMIN_FIPS", "DECANO"]) {
+      expect(redirigirSiNoPuede(rol, destinoTallerPorRol(rol))).toBeNull();
+    }
   });
   it("staff entra a admin; tesista es redirigido a su panel", () => {
     expect(redirigirSiNoPuede("ADMIN_FIPS", "/admin")).toBeNull();

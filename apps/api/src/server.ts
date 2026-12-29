@@ -71,7 +71,7 @@ export async function buildServer() {
   const salud = async () => ({ ok: true as const, version: "0.1.0" });
   app.get("/api/health", salud);
   app.get("/health", salud);
-  app.get("/docs", async () => ({ contract: "pis @ts-rest", version: "0.1.0" }));
+  app.get("/docs", async () => ({ contract: "situnsa @ts-rest", version: "0.1.0" }));
 
   registerAuthRoutes(app);
   registerSeguridadRoutes(app);

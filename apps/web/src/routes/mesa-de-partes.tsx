@@ -27,6 +27,13 @@ import {
   errorPesoEnvio,
   TEXTO_PESO_MAXIMO,
 } from "../components/domain/solicitudes/peso-archivos.js";
+import {
+  CORREO_SOPORTE_UNSA,
+  type Modalidad,
+  REQUISITOS_POR_MODALIDAD,
+  type RequisitoDoc,
+  requisitosFoto,
+} from "../components/domain/solicitudes/requisitos.js";
 import { Button } from "../components/ui/button.js";
 import { Card } from "../components/ui/card.js";
 import { Dropzone } from "../components/ui/dropzone.js";
@@ -34,12 +41,8 @@ import { Field } from "../components/ui/field.js";
 import { FormSection } from "../components/ui/form-section.js";
 import { Select } from "../components/ui/select.js";
 import { TextareaCorrector } from "../components/ui/textarea-corrector.js";
+import { useTituloPagina } from "../utils/titulo-pagina.js";
 import { LandingPage } from "./landing.js";
-
-type Modalidad = "TESIS" | "TRABAJO_ACADEMICO" | "ARTICULO";
-
-/** Soporte general de la UNSA (no de SITUNSA) para crear o activar el correo institucional. */
-const CORREO_SOPORTE_UNSA = "soportecorreo@unsa.edu.pe";
 
 interface DatosParticipante {
   nombres: string;
@@ -67,30 +70,10 @@ const participanteInicial: DatosParticipante = {
   direccion: "",
 };
 
-interface RequisitoDoc {
-  clave: string;
-  nombre: string;
-  requerido: boolean;
-  esFoto?: boolean;
-  formatos?: string;
-  guiaTexto?: string;
-  guiaCorreo?: string;
-  guiaEnlaces?: Array<{ texto: string; url: string }>;
-  guiaManual?: {
-    texto: string;
-    enlace: { texto: string; url: string };
-    correoSoporte: string;
-  };
-}
-
 export function MesaDePartesPage() {
-  const [enWizard, setEnWizard] = useState(() => {
-    if (typeof window !== "undefined") {
-      const params = new URLSearchParams(window.location.search);
-      return params.get("iniciar") === "true";
-    }
-    return false;
-  });
+  useTituloPagina("Presentar solicitud de titulación");
+  // «Ver requisitos» muestra la página principal sin perder lo ya escrito.
+  const [enWizard, setEnWizard] = useState(true);
   const [paso, setPaso] = useState<1 | 2 | 3 | 4>(1);
 
   // Paso 1: Académicos
@@ -139,187 +122,9 @@ export function MesaDePartesPage() {
 
   // Requisitos documentarios según la modalidad seleccionada
   const docsRequeridos: RequisitoDoc[] = [
-    ...(modalidad === "TESIS"
-      ? [
-          {
-            clave: "ANEXO_17",
-            nombre: "Solicitud de Inscripción de Proyecto Plan de Tesis (ANEXO 17)",
-            requerido: true,
-            guiaTexto:
-              "Completar y adjuntar el formato oficial Anexo 17 debidamente firmado por el/los tesista(s).",
-          },
-          {
-            clave: "ANEXO_18",
-            nombre: "Carta de Aceptación de Asesoramiento (ANEXO 18)",
-            requerido: true,
-            guiaTexto: "Carta de aceptación de asesoramiento firmada por el asesor propuesto.",
-          },
-          {
-            clave: "PLAN_TESIS",
-            nombre: "Proyecto Plan de Tesis en PDF",
-            requerido: true,
-            guiaTexto: "Se adjunta esquema. Utilizar el formato oficial actualizado:",
-            guiaEnlaces: [
-              {
-                texto: "Descargar Formato Plan de Tesis (Google Docs)",
-                url: "https://docs.google.com/document/d/1rHSCqSIEXVKPxxQYG0jAPfF9hhZVCxbJ/edit?usp=drive_web&ouid=106454452671119045265&rtpof=true",
-              },
-            ],
-          },
-          {
-            clave: "AUTORIZACION_EMPRESA",
-            nombre: "Autorización de Uso de Información de Empresa / Institución",
-            requerido: false,
-            guiaTexto:
-              "En caso se haga uso del nombre o información de una empresa o institución, adjuntar la autorización suscrita por su representante o titular.",
-          },
-          {
-            clave: "PAGO_TRAMITE",
-            nombre: "Recibo por Trámite Documentario (S/. 6.00)",
-            requerido: true,
-            guiaTexto:
-              "Adjuntar el abono correspondiente por trámite documentario (S/. 6.00), generando su ticket con el correo institucional indicando PENSIÓN a través de UNSAPay.",
-            guiaEnlaces: [
-              {
-                texto: "Acceder a UNSAPay (ouis.unsa.edu.pe/unsapay/login)",
-                url: "https://ouis.unsa.edu.pe/unsapay/login",
-              },
-            ],
-            guiaManual: {
-              texto:
-                "Para conocer el paso a paso sobre cómo generar tu código de ticket, ingresa al manual:",
-              enlace: {
-                texto: "Manual de Procedimientos: Pagos UNSAPay",
-                url: "https://fips.unsa.edu.pe/usefc/pagos-unsapay/",
-              },
-              correoSoporte: `En caso de no poder ingresar a su correo institucional, solicite soporte a: ${CORREO_SOPORTE_UNSA}`,
-            },
-          },
-        ]
-      : modalidad === "TRABAJO_ACADEMICO"
-        ? [
-            {
-              clave: "ANEXO_17",
-              nombre: "Solicitud de Inscripción de Proyecto de Trabajo Académico (ANEXO 17)",
-              requerido: true,
-              guiaTexto: "Completar y adjuntar el formato oficial Anexo 17 debidamente firmado.",
-            },
-            {
-              clave: "CONSTANCIA_TRABAJO",
-              nombre: "Constancia o Certificado de Trabajo (≥ 2 años desde egreso)",
-              requerido: true,
-              guiaTexto:
-                "Acreditar la experiencia en la especialidad con una constancia o certificado de trabajo de al menos 2 años a partir de la fecha de egreso.",
-            },
-            {
-              clave: "CERTIFICADO_SUNARP",
-              nombre: "Certificado de Vigencia de Personas Jurídicas expedido por SUNARP",
-              requerido: true,
-              guiaTexto:
-                "Certificado de vigencia de personas jurídicas expedida por SUNARP del registro de la entidad donde desarrolló el trabajo.",
-            },
-            {
-              clave: "AUTORIZACION_EMPRESA",
-              nombre: "Autorización de Uso de Información de Empresa / Institución",
-              requerido: false,
-              guiaTexto:
-                "En caso se haga uso del nombre o información de una empresa o institución, adjuntar la autorización suscrita por su representante o titular.",
-            },
-            {
-              clave: "ANEXO_18",
-              nombre: "Carta de Aceptación de Asesoramiento (ANEXO 18)",
-              requerido: true,
-              guiaTexto: "Carta de aceptación debidamente suscrita por el docente asesor.",
-            },
-            {
-              clave: "PLAN_TRABAJO_ACADEMICO",
-              nombre: "Proyecto de Trabajo Académico en PDF",
-              requerido: true,
-              guiaTexto: "Descargar y completar el esquema oficial de Plan de Trabajo Académico:",
-              guiaEnlaces: [
-                {
-                  texto: "Descargar Plan de Trabajo Académico (Google Docs)",
-                  url: "https://docs.google.com/document/d/1e3RGNju998E4rWh2pgwahXNyI269a0Ri/edit?rtpof=true&tab=t.0",
-                },
-              ],
-            },
-            {
-              clave: "PAGO_TRAMITE",
-              nombre: "Recibo por Trámite Documentario (S/. 6.00)",
-              requerido: true,
-              guiaTexto:
-                "Recibo de trámite documentario por S/. 6.00 emitido mediante el portal UNSAPay.",
-              guiaEnlaces: [
-                {
-                  texto: "Acceder a UNSAPay",
-                  url: "https://ouis.unsa.edu.pe/unsapay/login",
-                },
-              ],
-            },
-          ]
-        : [
-            {
-              clave: "ANEXO_17",
-              nombre: "Solicitud de Inscripción de Proyecto de Tesis Formato Artículo (ANEXO 17)",
-              requerido: true,
-              guiaTexto:
-                "Solicitud de inscripción de proyecto formato artículo Anexo 17 suscrita por el postulante.",
-            },
-            {
-              clave: "ANEXO_18",
-              nombre: "Carta de Aceptación de Asesoramiento (ANEXO 18)",
-              requerido: true,
-              guiaTexto:
-                "Si el asesor es externo nacional o internacional, debe contar con índice H5, con reconocida trayectoria y refrendado con CV documentado.",
-            },
-            {
-              clave: "ARTICULO_INDEXADO",
-              nombre: "Artículo en Revista Indexada (Scopus o Web of Science)",
-              requerido: true,
-              guiaTexto:
-                "Publicación del artículo en revista indexada en Scopus o Web of Science, con filiación a la UNSA.",
-            },
-            {
-              clave: "PAGO_TRAMITE",
-              nombre: "Recibo por Trámite Documentario (S/. 6.00)",
-              requerido: true,
-              guiaTexto:
-                "Recibo de pago por trámite documentario S/. 6.00 emitido mediante UNSAPay.",
-              guiaEnlaces: [
-                {
-                  texto: "Acceder a UNSAPay",
-                  url: "https://ouis.unsa.edu.pe/unsapay/login",
-                },
-              ],
-            },
-          ]),
+    ...REQUISITOS_POR_MODALIDAD[modalidad],
     ...requisitosDelArea,
-    // Fotografías obligatorias para todas las modalidades
-    {
-      clave: "FOTO_ESTUDIANTE",
-      nombre:
-        cantidadTesistas === 2
-          ? "Fotografía del Participante 1 (Fondo blanco, JPG)"
-          : "Fotografía del Estudiante (Fondo blanco, JPG)",
-      requerido: true,
-      esFoto: true,
-      formatos: "image/jpeg,.jpg,.jpeg",
-      guiaTexto:
-        "Fotografía reciente, de frente, a color con fondo blanco digitalizada, vestimenta formal – Formato JPG.",
-    },
-    ...(cantidadTesistas === 2
-      ? [
-          {
-            clave: "FOTO_PARTICIPANTE_2",
-            nombre: "Fotografía del Participante 2 (Fondo blanco, JPG)",
-            requerido: true,
-            esFoto: true,
-            formatos: "image/jpeg,.jpg,.jpeg",
-            guiaTexto:
-              "Fotografía reciente, de frente, a color con fondo blanco digitalizada del segundo participante – Formato JPG.",
-          },
-        ]
-      : []),
+    ...requisitosFoto(cantidadTesistas),
   ];
 
   function handleFileChange(clave: string, file: File | null, esFoto = false) {
@@ -529,7 +334,7 @@ export function MesaDePartesPage() {
       <main className="min-h-screen bg-slate-50 py-16 px-4 sm:px-6 lg:px-8 flex items-center justify-center">
         <div className="w-full max-w-xl">
           <Card className="p-8 sm:p-10 text-center shadow-lg border border-slate-200/80 bg-white rounded-2xl">
-            <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-verde-inst-50 text-verde-inst-600 mb-6">
+            <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-verde-inst-100 text-verde-inst-700 mb-6">
               <CheckCircle size={48} className="stroke-[2.2]" />
             </div>
 
@@ -561,15 +366,15 @@ export function MesaDePartesPage() {
             {/* Resumen sutil de la postulación */}
             <div className="my-6 rounded-xl border border-slate-200 bg-slate-50/70 p-4 text-left space-y-2 text-xs">
               <div className="flex justify-between items-center py-1 border-b border-slate-200">
-                <span className="text-grafito-500 font-medium">Modalidad elegida:</span>
+                <span className="text-grafito-600 font-medium">Modalidad elegida:</span>
                 <span className="font-bold text-navy-950">{resultadoExitoso.modalidad}</span>
               </div>
               <div className="flex justify-between items-center py-1 border-b border-slate-200">
-                <span className="text-grafito-500 font-medium">Fecha de registro:</span>
+                <span className="text-grafito-600 font-medium">Fecha de registro:</span>
                 <span className="font-semibold text-slate-800">{resultadoExitoso.fecha}</span>
               </div>
               <div className="flex justify-between items-center py-1">
-                <span className="text-grafito-500 font-medium">Notificación:</span>
+                <span className="text-grafito-600 font-medium">Notificación:</span>
                 <span className="font-semibold text-verde-inst-700">
                   Enviada al correo institucional
                 </span>
@@ -578,7 +383,7 @@ export function MesaDePartesPage() {
 
             {/* Siguientes pasos */}
             <div className="rounded-xl border border-blue-100 bg-blue-50/60 p-4 text-left text-xs text-blue-950 space-y-2 mb-8">
-              <p className="font-bold text-navy-900 flex items-center gap-1.5">
+              <p className="font-bold text-navy-950 flex items-center gap-1.5">
                 <Info size={14} className="text-blue-700" /> ¿Qué sucede ahora?
               </p>
               <ul className="list-disc pl-5 space-y-1 text-slate-700">
@@ -619,6 +424,7 @@ export function MesaDePartesPage() {
               type="button"
               onClick={() => setEnWizard(false)}
               className="flex h-11 w-11 items-center justify-center rounded-xl bg-navy-950 text-white font-bold text-lg shadow-sm hover:bg-navy-800 transition-colors"
+              aria-label="Volver a la presentación"
               title="Volver a la presentación"
             >
               <GraduationCap size={24} />
@@ -626,7 +432,7 @@ export function MesaDePartesPage() {
             <div>
               <h1 className="text-lg font-bold text-navy-950">Mesa de Partes Virtual</h1>
               <p className="text-xs text-grafito-600">
-                Segunda Especialidad en Ingeniería de Sistemas · FIPS UNSA
+                Titulación de Segunda Especialidad · FIPS – UNSA
               </p>
             </div>
           </div>
@@ -637,11 +443,11 @@ export function MesaDePartesPage() {
               type="button"
               onClick={() => setEnWizard(false)}
             >
-              Ver Requisitos
+              Ver requisitos
             </Button>
             <Link to="/login">
               <Button tamano="sm" variante="contorno">
-                Ingreso Personal
+                Iniciar sesión
               </Button>
             </Link>
           </div>
@@ -660,8 +466,8 @@ export function MesaDePartesPage() {
                 paso === item.num
                   ? "border-navy-800 bg-navy-950 text-white shadow-md"
                   : paso > item.num
-                    ? "border-verde-inst-300 bg-verde-inst-50 text-verde-inst-800"
-                    : "border-slate-200 bg-white text-grafito-500"
+                    ? "border-verde-inst-700/40 bg-verde-inst-100 text-verde-inst-700"
+                    : "border-slate-200 bg-white text-grafito-600"
               }`}
               key={item.num}
             >
@@ -670,7 +476,7 @@ export function MesaDePartesPage() {
                   paso === item.num
                     ? "bg-white text-navy-950"
                     : paso > item.num
-                      ? "bg-verde-inst-600 text-white"
+                      ? "bg-verde-inst-700 text-white"
                       : "bg-slate-100 text-slate-600"
                 }`}
               >
@@ -765,7 +571,7 @@ export function MesaDePartesPage() {
                     <button
                       className={`flex items-center justify-center gap-1.5 rounded-lg border p-2 text-xs font-semibold ${
                         cantidadTesistas === 1
-                          ? "border-navy-800 bg-navy-50 text-navy-950 font-bold"
+                          ? "border-navy-800 bg-navy-100/60 text-navy-950 font-bold"
                           : "border-slate-200 bg-white text-grafito-600 hover:bg-slate-50"
                       }`}
                       onClick={() => setCantidadTesistas(1)}
@@ -776,7 +582,7 @@ export function MesaDePartesPage() {
                     <button
                       className={`flex items-center justify-center gap-1.5 rounded-lg border p-2 text-xs font-semibold ${
                         cantidadTesistas === 2
-                          ? "border-navy-800 bg-navy-50 text-navy-950 font-bold"
+                          ? "border-navy-800 bg-navy-100/60 text-navy-950 font-bold"
                           : "border-slate-200 bg-white text-grafito-600 hover:bg-slate-50"
                       }`}
                       onClick={() => setCantidadTesistas(2)}
@@ -1159,7 +965,7 @@ export function MesaDePartesPage() {
               <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-5 space-y-3 text-xs">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pb-3 border-b border-slate-200">
                   <div>
-                    <span className="text-grafito-500 uppercase text-[10px] font-bold">
+                    <span className="text-grafito-600 uppercase text-[10px] font-bold">
                       Modalidad:
                     </span>
                     <p className="font-semibold text-navy-950">
@@ -1171,7 +977,7 @@ export function MesaDePartesPage() {
                     </p>
                   </div>
                   <div>
-                    <span className="text-grafito-500 uppercase text-[10px] font-bold">
+                    <span className="text-grafito-600 uppercase text-[10px] font-bold">
                       Programa:
                     </span>
                     <p className="font-semibold text-navy-950">{programa}</p>
@@ -1179,12 +985,12 @@ export function MesaDePartesPage() {
                 </div>
 
                 <div>
-                  <span className="text-grafito-500 uppercase text-[10px] font-bold">Título:</span>
+                  <span className="text-grafito-600 uppercase text-[10px] font-bold">Título:</span>
                   <p className="font-semibold text-navy-950">{titulo}</p>
                 </div>
 
                 <div className="pt-3 border-t border-slate-200">
-                  <span className="text-grafito-500 uppercase text-[10px] font-bold">
+                  <span className="text-grafito-600 uppercase text-[10px] font-bold">
                     Participante(s):
                   </span>
                   <p className="font-semibold text-navy-950 mt-0.5">
@@ -1200,7 +1006,7 @@ export function MesaDePartesPage() {
                 </div>
 
                 <div className="pt-3 border-t border-slate-200">
-                  <span className="text-grafito-500 uppercase text-[10px] font-bold">
+                  <span className="text-grafito-600 uppercase text-[10px] font-bold">
                     Documentos listos:
                   </span>
                   <p className="text-grafito-700 font-medium mt-0.5">
@@ -1210,7 +1016,7 @@ export function MesaDePartesPage() {
               </div>
 
               {/* Declaración Jurada */}
-              <label className="flex items-start gap-2.5 rounded-xl border border-navy-200 bg-navy-50/40 p-4 text-xs text-navy-950 cursor-pointer">
+              <label className="flex items-start gap-2.5 rounded-xl border border-navy-100 bg-navy-100/30 p-4 text-xs text-navy-950 cursor-pointer">
                 <input
                   checked={declaracionJurada}
                   className="mt-0.5 rounded border-navy-300 text-navy-800 focus:ring-navy-800"

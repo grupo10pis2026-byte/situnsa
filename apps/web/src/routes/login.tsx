@@ -1,17 +1,35 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { GraduationCap, LockKeyhole } from "lucide-react";
+import { ArrowLeft, GraduationCap, LockKeyhole } from "lucide-react";
 import { useId, useState } from "react";
-import { destinoPorRol } from "../api/auth.js";
+import { destinoPorRol, destinoTallerPorRol } from "../api/auth.js";
 import { useSession } from "../api/session.js";
 import { BotonGoogle } from "../components/domain/boton-google.js";
 import { Button } from "../components/ui/button.js";
 import { controlClase, Field } from "../components/ui/field.js";
+import { useTituloPagina } from "../utils/titulo-pagina.js";
+
+/** Ingreso general: cada rol va a su panel. */
+export function LoginPage() {
+  return <FormularioIngreso destino={destinoPorRol} />;
+}
+
+/** Ingreso del Taller de Titulación: mismas cuentas, cada rol va a su taller. */
+export function IngresoTallerPage() {
+  return <FormularioIngreso destino={destinoTallerPorRol} taller />;
+}
 
 /**
  * §3 Login: identidad UNSA/FIPS + acceso (clave o Google institucional) +
  * error controlado + navegación por rol.
  */
-export function LoginPage() {
+function FormularioIngreso({
+  destino,
+  taller = false,
+}: {
+  destino: (rol: string) => string;
+  taller?: boolean;
+}) {
+  useTituloPagina(taller ? "Taller de Titulación" : "Iniciar sesión");
   const { entrar, entrarConGoogle, sesion } = useSession();
   const navigate = useNavigate();
   const [identificador, setIdentificador] = useState("");
@@ -22,7 +40,7 @@ export function LoginPage() {
   const idClave = useId();
 
   if (sesion) {
-    void navigate({ to: destinoPorRol(sesion.rol) });
+    void navigate({ to: destino(sesion.rol) });
     return null;
   }
 
@@ -33,7 +51,7 @@ export function LoginPage() {
     setCargando(true);
     try {
       const s = await entrar(identificador.trim(), password);
-      void navigate({ to: destinoPorRol(s.rol) });
+      void navigate({ to: destino(s.rol) });
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo iniciar sesión");
     } finally {
@@ -47,7 +65,7 @@ export function LoginPage() {
     setCargando(true);
     try {
       const s = await entrarConGoogle(idToken);
-      void navigate({ to: destinoPorRol(s.rol) });
+      void navigate({ to: destino(s.rol) });
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo iniciar sesión con Google");
     } finally {
@@ -72,13 +90,15 @@ export function LoginPage() {
             Facultad de Ingeniería de Producción y Servicios
           </p>
           <div className="mx-auto mt-3 h-px w-24 bg-dorado-500/70" aria-hidden />
-          <h1 className="mt-3 text-xl font-bold tracking-wide">SISTEMA DE TITULACIÓN</h1>
+          <h1 className="mt-3 text-xl font-bold tracking-wide">
+            {taller ? "TALLER DE TITULACIÓN" : "SISTEMA DE TITULACIÓN"}
+          </h1>
           <p className="mt-0.5 text-xs text-navy-100">
             Segunda Especialidad · Acceso institucional
           </p>
         </div>
         <form
-          aria-label="Iniciar sesión"
+          aria-label={taller ? "Ingresar al Taller de Titulación" : "Iniciar sesión"}
           className="space-y-4 rounded-2xl bg-white p-6 shadow-flotante"
           onSubmit={(e) => {
             void onSubmit(e);
@@ -134,7 +154,21 @@ export function LoginPage() {
             </Link>
           </p>
         </form>
-        <p className="mt-5 text-center text-[11px] text-navy-100/70">
+        <div className="mt-5 flex flex-col items-center gap-2.5 text-sm">
+          <Link
+            className="font-semibold text-dorado-500 hover:underline"
+            to={taller ? "/login" : "/ingreso-taller"}
+          >
+            {taller ? "Ir al ingreso general" : "Ingresar al Taller de Titulación"}
+          </Link>
+          <Link
+            className="inline-flex items-center gap-1.5 text-navy-100 hover:text-white hover:underline"
+            to="/"
+          >
+            <ArrowLeft size={14} aria-hidden /> Volver a la página principal
+          </Link>
+        </div>
+        <p className="mt-3 text-center text-[11px] text-navy-100/70">
           Uso institucional · Segunda Especialidad FIPS — UNSA
         </p>
       </div>
