@@ -9,7 +9,8 @@
     "test": "vitest run",
     "dev": "tsx --watch src/server.ts",
     "verificar-auditoria": "tsx src/scripts/verificar-auditoria.ts",
-    "sanear-formatos": "tsx src/scripts/sanear-formatos.ts"
+    "sanear-formatos": "tsx src/scripts/sanear-formatos.ts",
+    "crear-cuentas": "tsx src/scripts/crear-cuentas.ts"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.2",
